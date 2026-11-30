@@ -147,6 +147,27 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Widget _section(BuildContext context, String title, IconData icon, Color color, List<Widget> children) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              AccentIcon(icon, color: color, size: 36),
+              const SizedBox(width: 10),
+              Text(title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 14),
+            ...children,
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget body;
@@ -154,87 +175,93 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
       body = const Center(child: CircularProgressIndicator());
     } else {
       body = ListView(padding: const EdgeInsets.all(16), children: [
-        if (_error != null) ErrorBox(_error!),
-        TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Student full name *')),
-        const SizedBox(height: 12),
-        TextField(controller: _dob, keyboardType: TextInputType.datetime, decoration: const InputDecoration(labelText: 'Date of birth (YYYY-MM-DD)')),
-        const SizedBox(height: 12),
-        TextField(controller: _address, decoration: const InputDecoration(labelText: 'Address')),
-        const SizedBox(height: 12),
-        TextField(controller: _parent, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Parent / guardian name')),
-        const SizedBox(height: 12),
-        TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Parent phone')),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<int>(
-          value: _sessionId,
-          decoration: const InputDecoration(labelText: 'Session *'),
-          items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
-          onChanged: (v) {
-            setState(() {
-              _sessionId = v;
-              final ts = _termsOfSession;
-              _termId = ts.isEmpty ? null : (ts.first['id'] as num).toInt();
-            });
-            _loadFees();
-          },
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<int>(
-          value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
-          decoration: const InputDecoration(labelText: 'Term *'),
-          items: _termsOfSession.map((t) => DropdownMenuItem(value: (t['id'] as num).toInt(), child: Text('${t['name']}'))).toList(),
-          onChanged: (v) {
-            setState(() => _termId = v);
-            _loadFees();
-          },
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<int>(
-          value: _classId,
-          decoration: const InputDecoration(labelText: 'Class *'),
-          items: _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
-          onChanged: (v) {
-            setState(() => _classId = v);
-            _loadFees();
-          },
-        ),
-        const SizedBox(height: 8),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Scholarship admission'),
-          value: _scholarship,
-          onChanged: (v) => setState(() => _scholarship = v),
-        ),
-        if (!_scholarship) ...[
-          if (_feesLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
-          if (!_feesLoading && _classId != null && _feeLines.isEmpty)
-            const Text('No fee is set for this class and term. Set it on the website first.'),
-          for (final l in _feeLines)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('${l['name']}'),
-              secondary: Text(naira(l['amount'] as num)),
-              value: _picked.contains(l['name']),
-              onChanged: (v) => setState(() {
-                if (v == true) {
-                  _picked.add(l['name'] as String);
-                } else {
-                  _picked.remove(l['name']);
-                }
-                _syncAmount();
-              }),
-            ),
-          const SizedBox(height: 8),
-          TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount paid (₦) *')),
-        ],
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            onPressed: _busy ? null : _submit,
-            child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Admit student'),
+        if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 12)],
+        _section(context, 'Student details', Icons.person, accentAt(0), [
+          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Student full name *')),
+          const SizedBox(height: 12),
+          TextField(controller: _dob, keyboardType: TextInputType.datetime, decoration: const InputDecoration(labelText: 'Date of birth (YYYY-MM-DD)')),
+          const SizedBox(height: 12),
+          TextField(controller: _address, decoration: const InputDecoration(labelText: 'Address')),
+        ]),
+        _section(context, 'Parent or guardian', Icons.family_restroom, accentAt(3), [
+          TextField(controller: _parent, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Parent / guardian name')),
+          const SizedBox(height: 12),
+          TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Parent phone')),
+        ]),
+        _section(context, 'Class and session', Icons.class_, accentAt(4), [
+          DropdownButtonFormField<int>(
+            value: _sessionId,
+            decoration: const InputDecoration(labelText: 'Session *'),
+            items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
+            onChanged: (v) {
+              setState(() {
+                _sessionId = v;
+                final ts = _termsOfSession;
+                _termId = ts.isEmpty ? null : (ts.first['id'] as num).toInt();
+              });
+              _loadFees();
+            },
           ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
+            decoration: const InputDecoration(labelText: 'Term *'),
+            items: _termsOfSession.map((t) => DropdownMenuItem(value: (t['id'] as num).toInt(), child: Text('${t['name']}'))).toList(),
+            onChanged: (v) {
+              setState(() => _termId = v);
+              _loadFees();
+            },
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            value: _classId,
+            decoration: const InputDecoration(labelText: 'Class *'),
+            items: _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
+            onChanged: (v) {
+              setState(() => _classId = v);
+              _loadFees();
+            },
+          ),
+        ]),
+        _section(context, 'Fees and payment', Icons.payments, accentAt(2), [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Scholarship admission'),
+            value: _scholarship,
+            onChanged: (v) => setState(() => _scholarship = v),
+          ),
+          if (!_scholarship) ...[
+            if (_feesLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+            if (!_feesLoading && _classId != null && _feeLines.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('No fee is set for this class and term. Set it on the website first.'),
+              ),
+            for (final l in _feeLines)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${l['name']}'),
+                secondary: Text(naira(l['amount'] as num)),
+                value: _picked.contains(l['name']),
+                onChanged: (v) => setState(() {
+                  if (v == true) {
+                    _picked.add(l['name'] as String);
+                  } else {
+                    _picked.remove(l['name']);
+                  }
+                  _syncAmount();
+                }),
+              ),
+            const SizedBox(height: 8),
+            TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount paid (₦) *')),
+          ],
+        ]),
+        const SizedBox(height: 6),
+        FilledButton(
+          onPressed: _busy ? null : _submit,
+          child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Admit student'),
         ),
+        const SizedBox(height: 16),
       ]);
     }
     return Scaffold(appBar: AppBar(title: const Text('Admit student')), body: body);

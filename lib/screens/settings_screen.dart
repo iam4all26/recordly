@@ -25,12 +25,25 @@ class SettingsScreen extends ConsumerWidget {
     return r == true;
   }
 
+  Widget _info(BuildContext context, IconData icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(children: [
+        Icon(icon, size: 15, color: Theme.of(context).colorScheme.outline),
+        const SizedBox(width: 6),
+        Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final app = ref.watch(appProvider);
     final p = app.profile;
     final school = app.school;
     final ctrl = ref.read(appProvider.notifier);
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
 
     Future<void> run(Future<void> Function() action) async {
       Navigator.of(context).popUntil((r) => r.isFirst);
@@ -47,46 +60,57 @@ class SettingsScreen extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundImage: (p.photoUrl != null && p.photoUrl!.isNotEmpty)
-                        ? NetworkImage(p.photoUrl!)
-                        : null,
-                    child: (p.photoUrl == null || p.photoUrl!.isEmpty)
-                        ? const Icon(Icons.person)
-                        : null,
-                  ),
+                  PersonAvatar(photoUrl: p.photoUrl, name: p.name, radius: 34),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(p.name, style: Theme.of(context).textTheme.titleMedium),
-                        Text(p.roleLabel),
-                        if (p.regNumber != null && p.regNumber!.isNotEmpty) Text(p.regNumber!),
-                        if (p.email != null && p.email!.isNotEmpty) Text(p.email!),
-                        if (p.phone != null && p.phone!.isNotEmpty) Text(p.phone!),
+                        Text(p.name, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(p.roleLabel,
+                              style: TextStyle(
+                                  color: cs.onPrimaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12)),
+                        ),
+                        const SizedBox(height: 6),
+                        if (p.regNumber != null && p.regNumber!.isNotEmpty)
+                          _info(context, Icons.badge_outlined, p.regNumber!),
+                        if (p.email != null && p.email!.isNotEmpty)
+                          _info(context, Icons.mail_outline, p.email!),
+                        if (p.phone != null && p.phone!.isNotEmpty)
+                          _info(context, Icons.phone_outlined, p.phone!),
                       ],
                     ),
                   ),
                 ]),
               ),
             ),
-          const SizedBox(height: 12),
-          if (school != null)
+          if (school != null) ...[
+            const SectionTitle('School'),
             Card(
               child: ListTile(
-                leading: SchoolLogo(url: school.logoUrl, size: 40),
-                title: Text(school.name),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                leading: SchoolLogo(url: school.logoUrl, size: 44),
+                title: Text(school.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('School code: ${school.code}'),
               ),
             ),
-          const SizedBox(height: 12),
+          ],
+          const SectionTitle('Account'),
           Card(
             child: Column(children: [
               ListTile(
-                leading: const Icon(Icons.swap_horiz),
+                leading: AccentIcon(Icons.swap_horiz, color: accentAt(0), size: 38),
                 title: const Text('Change school'),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   if (await _confirm(context, 'Change school?',
                       'You will be signed out and asked for a new school code.', 'Change')) {
@@ -94,10 +118,11 @@ class SettingsScreen extends ConsumerWidget {
                   }
                 },
               ),
-              const Divider(height: 1),
+              const Divider(),
               ListTile(
-                leading: const Icon(Icons.logout),
+                leading: AccentIcon(Icons.logout, color: accentAt(2), size: 38),
                 title: const Text('Sign out'),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   if (await _confirm(context, 'Sign out?',
                       'You will need to sign in again on this phone.', 'Sign out')) {
@@ -105,10 +130,11 @@ class SettingsScreen extends ConsumerWidget {
                   }
                 },
               ),
-              const Divider(height: 1),
+              const Divider(),
               ListTile(
-                leading: const Icon(Icons.devices),
+                leading: const AccentIcon(Icons.devices, color: Color(0xFFD64545), size: 38),
                 title: const Text('Sign out on all devices'),
+                trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   if (await _confirm(context, 'Sign out everywhere?',
                       'Every phone signed in to your account will be signed out.', 'Sign out all')) {
