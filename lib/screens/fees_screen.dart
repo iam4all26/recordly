@@ -1,0 +1,586 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/api.dart';
+import '../core/state.dart';
+import 'widgets.dart';
+
+String naira(num v) {
+  final neg = v < 0;
+  final s = v.abs().toStringAsFixed(2);
+  final parts = s.split('.');
+  final whole = parts[0].replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+  final dec = parts[1] == '00' ? '' : '.${parts[1]}';
+  return '${neg ? '-' : ''}\u20A6$whole$dec';
+}
+
+Color statusColor(BuildContext c, String s) {
+  switch (s) {
+    case 'paid':
+      return Colors.green.shade600;
+    case 'scholarship':
+      return Colors.blue.shade600;
+    default:
+      return Colors.red.shade600;
+  }
+}
+
+String statusLabel(Map<String, dynamic> s) {
+  switch (s['status']) {
+    case 'paid':
+      return 'Paid';
+    case 'scholarship':
+      return 'Scholarship';
+    default:
+      return ((s['paid'] as num?) ?? 0) > 0 ? 'Part paid' : 'Unpaid';
+  }
+}
+
+class FeesScreen extends ConsumerStatefulWidget {
+  const FeesScreen({super.key});
+
+  @override
+  ConsumerState<FeesScreen> createState() => _FeesScreenState();
+}
+
+class _FeesScreenState extends ConsumerState<FeesScreen> {
+  List<Map<String, dynamic>> _sessions = [], _terms = [], _classes = [];
+  int? _sessionId, _termId, _classId;
+  Map<String, dynamic> _summary = {};
+  List<Map<String, dynamic>> _students = [];
+  String _query = '';
+  bool _loading = true;
+  bool _loadingRoster = false;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  List<Map<String, dynamic>> _maps(dynamic l) =>
+      ((l as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+  List<Map<String, dynamic>> get _termsOfSession =>
+      _terms.where((t) => t['session_id'] == _sessionId).toList();
+
+  Future<void> _init() async {
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'fees/options') as Map);
+      _sessions = _maps(d['sessions']);
+      _terms = _maps(d['terms']);
+      _classes = _maps(d['classes']);
+      _sessionId = (d['current_session_id'] as num?)?.toInt() ??
+          (_sessions.isNotEmpty ? _sessions.first['id'] as int : null);
+      final ts = _termsOfSession;
+      _termId = (d['current_term_id'] as num?)?.toInt();
+      if (!ts.any((t) => t['id'] == _termId)) _termId = ts.isNotEmpty ? ts.first['id'] as int : null;
+      if (_classes.isNotEmpty) _classId = _classes.first['id'] as int;
+      if (mounted) setState(() => _loading = false);
+      await _loadRoster();
+    } on ApiException catch (e) {
+      if (mounted) setState(() {
+        _loading = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  Future<void> _loadRoster() async {
+    if (_sessionId == null || _termId == null || _classId == null) return;
+    setState(() {
+      _loadingRoster = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'fees/roster', query: {
+        'session_id': _sessionId,
+        'term_id': _termId,
+        'class_id': _classId,
+      }) as Map);
+      _summary = Map<String, dynamic>.from(d['summary'] as Map);
+      _students = _maps(d['students']);
+    } on ApiException catch (e) {
+      _error = e.message;
+      _students = [];
+      _summary = {};
+    }
+    if (mounted) setState(() => _loadingRoster = false);
+  }
+
+  void _snack(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  Future<void> _openStudent(Map<String, dynamic> s) async {
+    final done = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _PaySheet(
+        student: s,
+        sessionId: _sessionId!,
+        termId: _termId!,
+        classId: _classId!,
+      ),
+    );
+    if (done != null) {
+      _snack(done);
+      await _loadRoster();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _students
+        .where((s) => _query.isEmpty || s['name'].toString().toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Collect fees'),
+        actions: [
+          IconButton(
+            tooltip: 'Debtors',
+            icon: const Icon(Icons.warning_amber),
+            onPressed: (_sessionId == null || _termId == null)
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => DebtorsScreen(
+                        sessionId: _sessionId!, termId: _termId!, classes: _classes, classId: _classId))),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Column(children: [
+                  Row(children: [
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        value: _sessionId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Session'),
+                        items: [
+                          for (final s in _sessions)
+                            DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString())),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() {
+                            _sessionId = v;
+                            final ts = _termsOfSession;
+                            _termId = ts.isNotEmpty ? ts.first['id'] as int : null;
+                          });
+                          _loadRoster();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        value: _termId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Term'),
+                        items: [
+                          for (final t in _termsOfSession)
+                            DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString())),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() => _termId = v);
+                          _loadRoster();
+                        },
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    value: _classId,
+                    decoration: const InputDecoration(labelText: 'Class'),
+                    items: [
+                      for (final c in _classes)
+                        DropdownMenuItem(value: c['id'] as int, child: Text(c['name'].toString())),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setState(() => _classId = v);
+                      _loadRoster();
+                    },
+                  ),
+                ]),
+              ),
+              if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)),
+              if (_summary.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(child: _stat('Expected', naira(_summary['expected'] as num))),
+                          Expanded(child: _stat('Collected', naira(_summary['paid'] as num))),
+                          Expanded(child: _stat('Balance', naira(_summary['balance'] as num))),
+                        ]),
+                        const SizedBox(height: 8),
+                        Text(
+                            '${_summary['paid_count']} paid, ${_summary['unpaid_count']} not fully paid'
+                            '${(_summary['scholarship_count'] ?? 0) > 0 ? ', ${_summary['scholarship_count']} scholarship' : ''}',
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ]),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: TextField(
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  decoration: const InputDecoration(
+                    hintText: 'Search student',
+                    prefixIcon: Icon(Icons.search),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: _loadingRoster
+                    ? const Center(child: CircularProgressIndicator())
+                    : shown.isEmpty
+                        ? const Center(child: Text('No students found.'))
+                        : RefreshIndicator(
+                            onRefresh: _loadRoster,
+                            child: ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                              itemCount: shown.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 8),
+                              itemBuilder: (_, i) {
+                                final s = shown[i];
+                                final c = statusColor(context, s['status'].toString());
+                                return Card(
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(16),
+                                    onTap: () => _openStudent(s),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Row(children: [
+                                        Expanded(
+                                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                            Text(s['name'].toString(), style: Theme.of(context).textTheme.titleSmall),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              s['status'] == 'scholarship'
+                                                  ? 'Scholarship'
+                                                  : 'Paid ${naira(s['paid'] as num)} of ${naira(s['expected'] as num)}',
+                                              style: Theme.of(context).textTheme.bodySmall,
+                                            ),
+                                          ]),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: c.withValues(alpha: 0.14),
+                                            border: Border.all(color: c),
+                                            borderRadius: BorderRadius.circular(20),
+                                          ),
+                                          child: Text(statusLabel(s),
+                                              style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600)),
+                                        ),
+                                      ]),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+              ),
+            ]),
+    );
+  }
+
+  Widget _stat(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        Text(value, style: Theme.of(context).textTheme.titleSmall),
+      ]);
+}
+
+/// Bottom sheet for one student: breakdown, add a payment, view history.
+class _PaySheet extends ConsumerStatefulWidget {
+  final Map<String, dynamic> student;
+  final int sessionId, termId, classId;
+  const _PaySheet({required this.student, required this.sessionId, required this.termId, required this.classId});
+
+  @override
+  ConsumerState<_PaySheet> createState() => _PaySheetState();
+}
+
+class _PaySheetState extends ConsumerState<_PaySheet> {
+  final _amount = TextEditingController();
+  final _reason = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  List<Map<String, dynamic>>? _logs;
+  bool _loadingLogs = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pay() async {
+    final balance = (widget.student['balance'] as num).toDouble();
+    final amt = double.tryParse(_amount.text.trim().replaceAll(',', ''));
+    if (amt == null || amt <= 0) {
+      setState(() => _error = 'Enter an amount above zero.');
+      return;
+    }
+    if (amt > balance + 0.001) {
+      setState(() => _error = 'That is more than the balance of ${naira(balance)}.');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Record payment?'),
+        content: Text('Add ${naira(amt)} cash for ${widget.student['name']}. This is saved to the school records and the audit log.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Record'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('POST', 'fees/pay', body: {
+        'student_id': widget.student['id'],
+        'class_id': widget.classId,
+        'session_id': widget.sessionId,
+        'term_id': widget.termId,
+        'amount': amt,
+        'reason': _reason.text.trim(),
+      }) as Map);
+      if (!mounted) return;
+      Navigator.pop(context, 'Recorded ${naira(amt)}. Receipt no. ${d['receipt_number']}. Balance ${naira(d['balance'] as num)}.');
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _history() async {
+    setState(() => _loadingLogs = true);
+    try {
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'fees/audit',
+          query: {'student_id': widget.student['id'], 'term_id': widget.termId}) as Map);
+      _logs = ((d['logs'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } on ApiException catch (e) {
+      _error = e.message;
+    }
+    if (mounted) setState(() => _loadingLogs = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.student;
+    final items = Map<String, dynamic>.from((s['items'] as Map?) ?? const {});
+    final balance = (s['balance'] as num).toDouble();
+    final scholar = s['status'] == 'scholarship';
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      child: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(s['name'].toString(), style: Theme.of(context).textTheme.titleLarge),
+          if ((s['reg_number'] ?? '').toString().isNotEmpty) Text(s['reg_number'].toString()),
+          const SizedBox(height: 12),
+          for (final e in items.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(children: [Expanded(child: Text(e.key)), Text(naira(e.value as num))]),
+            ),
+          const Divider(height: 20),
+          Row(children: [const Expanded(child: Text('Expected')), Text(naira(s['expected'] as num))]),
+          Row(children: [const Expanded(child: Text('Paid')), Text(naira(s['paid'] as num))]),
+          Row(children: [
+            const Expanded(child: Text('Balance', style: TextStyle(fontWeight: FontWeight.w700))),
+            Text(naira(balance), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ]),
+          if ((s['receipt_number']) != null) Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Receipt no. ${s['receipt_number']}', style: Theme.of(context).textTheme.bodySmall),
+          ),
+          const SizedBox(height: 16),
+          if (scholar)
+            const Text('This student is on a scholarship. No payment is needed.')
+          else if (balance <= 0)
+            const Text('Fully paid. Nothing more to collect.')
+          else ...[
+            TextField(
+              controller: _amount,
+              enabled: !_busy,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              decoration: InputDecoration(
+                labelText: 'Amount received',
+                prefixText: '\u20A6 ',
+                suffixIcon: TextButton(
+                  onPressed: _busy ? null : () => _amount.text = balance.toStringAsFixed(2).replaceAll(RegExp(r'\.00$'), ''),
+                  child: const Text('Full balance'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _reason,
+              enabled: !_busy,
+              decoration: const InputDecoration(labelText: 'Note (optional)'),
+            ),
+            if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _busy ? null : _pay,
+              child: _busy
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                  : const Text('Record payment'),
+            ),
+          ],
+          const SizedBox(height: 8),
+          if (_logs == null)
+            TextButton(
+              onPressed: _loadingLogs ? null : _history,
+              child: _loadingLogs ? const Text('Loading') : const Text('Payment history'),
+            )
+          else if (_logs!.isEmpty)
+            const Padding(padding: EdgeInsets.all(8), child: Text('No history for this term yet.'))
+          else
+            for (final l in _logs!)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${naira(l['old_amount'] as num)} to ${naira(l['new_amount'] as num)}'),
+                subtitle: Text('${l['by']} (${l['role']}), ${l['at']}'
+                    '${(l['reason'] ?? '').toString().isNotEmpty ? '\n${l['reason']}' : ''}'),
+              ),
+        ]),
+      ),
+    );
+  }
+}
+
+class DebtorsScreen extends ConsumerStatefulWidget {
+  final int sessionId, termId;
+  final List<Map<String, dynamic>> classes;
+  final int? classId;
+  const DebtorsScreen({super.key, required this.sessionId, required this.termId, required this.classes, this.classId});
+
+  @override
+  ConsumerState<DebtorsScreen> createState() => _DebtorsScreenState();
+}
+
+class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
+  int? _classId; // null = whole school
+  List<Map<String, dynamic>> _rows = [];
+  num _total = 0;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _classId = widget.classId;
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'fees/debtors', query: {
+        'session_id': widget.sessionId,
+        'term_id': widget.termId,
+        if (_classId != null) 'class_id': _classId,
+      }) as Map);
+      _total = d['total_owed'] as num;
+      _rows = ((d['debtors'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } on ApiException catch (e) {
+      _error = e.message;
+      _rows = [];
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Debtors')),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: DropdownButtonFormField<int?>(
+            value: _classId,
+            decoration: const InputDecoration(labelText: 'Class'),
+            items: [
+              const DropdownMenuItem<int?>(value: null, child: Text('Whole school')),
+              for (final c in widget.classes) DropdownMenuItem<int?>(value: c['id'] as int, child: Text(c['name'].toString())),
+            ],
+            onChanged: (v) {
+              setState(() => _classId = v);
+              _load();
+            },
+          ),
+        ),
+        if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)),
+        if (!_loading && _error == null)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Card(
+              child: ListTile(
+                title: Text('${_rows.length} student${_rows.length == 1 ? '' : 's'} owing'),
+                trailing: Text(naira(_total), style: Theme.of(context).textTheme.titleMedium),
+              ),
+            ),
+          ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _rows.isEmpty
+                  ? const Center(child: Text('Nobody owes for this term.'))
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      itemCount: _rows.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, i) {
+                        final r = _rows[i];
+                        return Card(
+                          child: ListTile(
+                            title: Text(r['name'].toString()),
+                            subtitle: Text('${r['class_name']}  |  Paid ${naira(r['paid'] as num)} of ${naira(r['expected'] as num)}'),
+                            trailing: Text(naira(r['balance'] as num),
+                                style: TextStyle(color: Colors.red.shade600, fontWeight: FontWeight.w700)),
+                          ),
+                        );
+                      },
+                    ),
+        ),
+      ]),
+    );
+  }
+}
