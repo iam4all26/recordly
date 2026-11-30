@@ -1,0 +1,377 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/api.dart';
+import '../core/state.dart';
+import 'widgets.dart';
+
+class _Student {
+  final int id;
+  final String name;
+  final String? reg;
+  String? morning;
+  String? afternoon;
+  _Student(this.id, this.name, this.reg, this.morning, this.afternoon);
+}
+
+String _fmt(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+String _pretty(DateTime d) => '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]} ${d.year}';
+
+class AttendanceScreen extends ConsumerStatefulWidget {
+  const AttendanceScreen({super.key});
+
+  @override
+  ConsumerState<AttendanceScreen> createState() => _AttendanceScreenState();
+}
+
+class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
+  List<Map<String, dynamic>> _classes = [];
+  int? _classId;
+  DateTime _date = DateTime.now();
+  List<_Student> _students = [];
+  String? _closed;
+  bool _loadingClasses = true;
+  bool _loadingDay = false;
+  bool _saving = false;
+  bool _dirty = false;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadClasses();
+  }
+
+  Future<void> _loadClasses() async {
+    setState(() {
+      _loadingClasses = true;
+      _error = null;
+    });
+    try {
+      final d = await _ctrl.authed('GET', 'staff/classes', query: {'feature': 'attendance'});
+      final list = ((d as Map)['classes'] as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _classes = list;
+      if (list.isNotEmpty) _classId = list.first['id'] as int;
+      _loadingClasses = false;
+      if (mounted) setState(() {});
+      if (_classId != null) await _loadDay();
+    } on ApiException catch (e) {
+      if (mounted) setState(() {
+        _loadingClasses = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  Future<void> _loadDay() async {
+    if (_classId == null) return;
+    setState(() {
+      _loadingDay = true;
+      _error = null;
+    });
+    try {
+      final d = await _ctrl.authed('GET', 'attendance/class',
+          query: {'class_id': _classId, 'date': _fmt(_date)});
+      final m = Map<String, dynamic>.from(d as Map);
+      _closed = m['closed_reason']?.toString();
+      _students = ((m['students'] as List?) ?? const []).map((e) {
+        final r = Map<String, dynamic>.from(e as Map);
+        return _Student(r['id'] as int, r['name'].toString(), r['reg_number']?.toString(),
+            r['morning']?.toString(), r['afternoon']?.toString());
+      }).toList();
+      _dirty = false;
+    } on ApiException catch (e) {
+      _error = e.message;
+      _students = [];
+    }
+    if (mounted) setState(() => _loadingDay = false);
+  }
+
+  Future<bool> _confirmDiscard() async {
+    if (!_dirty) return true;
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('You have marks that are not saved.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep editing')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Discard')),
+        ],
+      ),
+    );
+    return r == true;
+  }
+
+  Future<void> _changeDate(DateTime d) async {
+    if (d.isAfter(DateTime.now())) return;
+    if (!await _confirmDiscard()) return;
+    setState(() => _date = d);
+    await _loadDay();
+  }
+
+  Future<void> _pickDate() async {
+    final p = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+    );
+    if (p != null) await _changeDate(p);
+  }
+
+  String _next(String? s) {
+    switch (s) {
+      case null:
+        return 'present';
+      case 'present':
+        return 'late';
+      case 'late':
+        return 'absent';
+      default:
+        return 'present';
+    }
+  }
+
+  void _markAll(String status) {
+    setState(() {
+      for (final s in _students) {
+        s.morning = status;
+        s.afternoon = status;
+      }
+      _dirty = true;
+    });
+  }
+
+  int get _unset => _students.where((s) => s.morning == null || s.afternoon == null).length;
+
+  Future<void> _save() async {
+    if (_unset > 0) {
+      _snack('$_unset student${_unset == 1 ? ' has' : 's have'} no mark yet. Tap Mark all present, then change the exceptions.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await _ctrl.authed('POST', 'attendance/save', body: {
+        'class_id': _classId,
+        'date': _fmt(_date),
+        'entries': [
+          for (final s in _students)
+            {'student_id': s.id, 'morning': s.morning, 'afternoon': s.afternoon}
+        ],
+      });
+      _dirty = false;
+      _snack('Attendance saved.');
+    } on ApiException catch (e) {
+      _snack(e.message);
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  void _snack(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  Color _color(BuildContext c, String? s) {
+    switch (s) {
+      case 'present':
+        return Colors.green.shade600;
+      case 'late':
+        return Colors.orange.shade700;
+      case 'absent':
+        return Colors.red.shade600;
+      default:
+        return Theme.of(c).colorScheme.outline;
+    }
+  }
+
+  String _label(String? s) {
+    switch (s) {
+      case 'present':
+        return 'Present';
+      case 'late':
+        return 'Late';
+      case 'absent':
+        return 'Absent';
+      default:
+        return 'Not set';
+    }
+  }
+
+  Widget _chip(_Student s, bool morning) {
+    final v = morning ? s.morning : s.afternoon;
+    final c = _color(context, v);
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: (_closed != null || _saving)
+            ? null
+            : () => setState(() {
+                  if (morning) {
+                    s.morning = _next(s.morning);
+                  } else {
+                    s.afternoon = _next(s.afternoon);
+                  }
+                  _dirty = true;
+                }),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: c.withValues(alpha: 0.14),
+            border: Border.all(color: c),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(children: [
+            Text(morning ? 'Morning' : 'Afternoon',
+                style: Theme.of(context).textTheme.labelSmall),
+            Text(_label(v), style: TextStyle(color: c, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isToday = _fmt(_date) == _fmt(DateTime.now());
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Take attendance')),
+        body: _loadingClasses
+            ? const Center(child: CircularProgressIndicator())
+            : _classes.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: _error != null
+                        ? ErrorBox(_error!)
+                        : const Text('You are not assigned to any class. Please contact the school administrator.'),
+                  )
+                : Column(children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Column(children: [
+                        DropdownButtonFormField<int>(
+                          value: _classId,
+                          decoration: const InputDecoration(labelText: 'Class'),
+                          items: [
+                            for (final c in _classes)
+                              DropdownMenuItem(
+                                value: c['id'] as int,
+                                child: Text('${c['name']}  (${c['student_count']})'),
+                              ),
+                          ],
+                          onChanged: _saving
+                              ? null
+                              : (v) async {
+                                  if (v == null || v == _classId) return;
+                                  if (!await _confirmDiscard()) return;
+                                  setState(() => _classId = v);
+                                  await _loadDay();
+                                },
+                        ),
+                        const SizedBox(height: 8),
+                        Row(children: [
+                          IconButton(
+                            onPressed: _saving ? null : () => _changeDate(_date.subtract(const Duration(days: 1))),
+                            icon: const Icon(Icons.chevron_left),
+                          ),
+                          Expanded(
+                            child: TextButton(
+                              onPressed: _saving ? null : _pickDate,
+                              child: Text(_pretty(_date) + (isToday ? '  (today)' : '')),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: (_saving || isToday) ? null : () => _changeDate(_date.add(const Duration(days: 1))),
+                            icon: const Icon(Icons.chevron_right),
+                          ),
+                        ]),
+                      ]),
+                    ),
+                    if (_error != null)
+                      Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)),
+                    if (_closed != null)
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: ErrorBox('$_closed. Attendance is not taken on this day.'),
+                      ),
+                    Expanded(
+                      child: _loadingDay
+                          ? const Center(child: CircularProgressIndicator())
+                          : _students.isEmpty
+                              ? const Center(child: Text('No students in this class.'))
+                              : ListView.separated(
+                                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                                  itemCount: _students.length,
+                                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                  itemBuilder: (_, i) {
+                                    final s = _students[i];
+                                    return Card(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(12),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('${i + 1}. ${s.name}',
+                                                style: Theme.of(context).textTheme.titleSmall),
+                                            const SizedBox(height: 8),
+                                            Row(children: [
+                                              _chip(s, true),
+                                              const SizedBox(width: 8),
+                                              _chip(s, false),
+                                            ]),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                    ),
+                    if (_students.isNotEmpty && _closed == null)
+                      SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          child: Row(children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                                onPressed: _saving ? null : () => _markAll('present'),
+                                child: const Text('Mark all present'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: _saving ? null : _save,
+                                child: _saving
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(strokeWidth: 2.5))
+                                    : const Text('Save'),
+                              ),
+                            ),
+                          ]),
+                        ),
+                      ),
+                  ]),
+      ),
+    );
+  }
+}

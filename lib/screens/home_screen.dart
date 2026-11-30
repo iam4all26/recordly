@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/models.dart';
 import '../core/state.dart';
+import 'attendance_screen.dart';
+import 'scores_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
 import 'widgets.dart';
@@ -136,9 +138,18 @@ class _TileCard extends StatelessWidget {
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('${tile.label} is coming soon.'))),
+        onTap: () {
+          Widget? screen;
+          if (tile.cap == 'attendance.mark') screen = const AttendanceScreen();
+          if (tile.cap == 'scores.enter') screen = const ScoresScreen();
+          if (screen != null) {
+            Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen!));
+            return;
+          }
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text('${tile.label} is coming soon.')));
+        },
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Column(
