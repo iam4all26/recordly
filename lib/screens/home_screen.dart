@@ -71,78 +71,329 @@ List<_Tile> _tilesFor(Profile p) {
       .toList();
 }
 
-class HomeScreen extends ConsumerWidget {
+/// The screen a tile opens, or null when that feature is not in the app yet.
+Widget? _screenFor(_Tile tile, bool isStaff) {
+  if (tile.cap == 'attendance.mark') return const AttendanceScreen();
+  if (tile.cap == 'scores.enter') return const ScoresScreen();
+  if (tile.cap.isEmpty && tile.label == 'Notifications') return const NotificationsScreen();
+  if (!isStaff) return null;
+  switch (tile.cap) {
+    case 'lessons.view':
+      return const LessonsScreen();
+    case 'me.payroll':
+      return const PayslipsScreen();
+    case 'staff_attendance.mark':
+      return const StaffAttendanceScreen();
+    case 'leave.request':
+      return const LeaveScreen();
+    case 'admin.overview':
+      return const AdminOverviewScreen();
+    case 'leave.approve':
+      return const AdminLeavesScreen();
+    case 'students.admit':
+      return const AdmitStudentScreen();
+    case 'fees.collect':
+      return const FeesScreen();
+    case 'fees.reports':
+      return const FeeReportScreen();
+    case 'expenses.manage':
+      return const ExpensesScreen();
+  }
+  return null;
+}
+
+void _openTile(BuildContext context, _Tile tile, bool isStaff) {
+  final screen = _screenFor(tile, isStaff);
+  if (screen != null) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    return;
+  }
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('${tile.label} is coming soon.')));
+}
+
+const _shortLabels = {
+  'attendance.mark': 'Attendance',
+  'scores.enter': 'Scores',
+  'lessons.view': 'Lessons',
+  'fees.collect': 'Fees',
+  'fees.reports': 'Reports',
+  'expenses.manage': 'Expenses',
+};
+
+/// Up to three feature shortcuts for the bottom bar, chosen by role from features that already exist in the app.
+List<_Tile> _shortcutsFor(Profile p, List<_Tile> tiles, bool isStaff) {
+  final order = p.isAdmin
+      ? ['fees.collect', 'fees.reports', 'attendance.mark', 'scores.enter', 'lessons.view', 'expenses.manage']
+      : p.roles.contains('bursar')
+          ? ['fees.collect', 'fees.reports', 'expenses.manage', 'attendance.mark']
+          : ['attendance.mark', 'scores.enter', 'lessons.view', 'fees.collect', 'fees.reports', 'expenses.manage'];
+  final out = <_Tile>[];
+  for (final cap in order) {
+    for (final t in tiles) {
+      if (t.cap == cap && _screenFor(t, isStaff) != null) {
+        out.add(t);
+        break;
+      }
+    }
+    if (out.length == 3) break;
+  }
+  return out;
+}
+
+num _num(dynamic v) => v is num ? v : (num.tryParse('$v') ?? 0);
+
+final _adminSummaryProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  final d = await ref.read(appProvider.notifier).cachedGet('admin/summary');
+  return Map<String, dynamic>.from(d as Map);
+});
+
+final _myClassesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final d = await ref
+      .read(appProvider.notifier)
+      .cachedGet('staff/classes', query: {'feature': 'attendance'});
+  final list = (d is Map ? d['classes'] : null) as List? ?? const [];
+  return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+});
+
+// ---------------------------------------------------------------------------
+
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  int _tab = 0; // 0 = Home, 1 = More
+
+  @override
+  Widget build(BuildContext context) {
+    final app = ref.watch(appProvider);
+    final profile = app.profile;
+    if (profile == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final isStaff = profile.type == 'staff';
+    final tiles = _tilesFor(profile);
+    final shortcuts = _shortcutsFor(profile, tiles, isStaff);
+
+    // Bar: Home, then feature shortcuts (they open the screen), then More.
+    final destinations = <NavigationDestination>[
+      const NavigationDestination(
+          icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+      for (final s in shortcuts)
+        NavigationDestination(
+            icon: Icon(s.icon), label: _shortLabels[s.cap] ?? s.label),
+      const NavigationDestination(
+          icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'More'),
+    ];
+    final moreIndex = destinations.length - 1;
+
+    return Scaffold(
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          _HomeTab(tiles: tiles, shortcuts: shortcuts),
+          _MoreTab(tiles: tiles),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab == 0 ? 0 : moreIndex,
+        onDestinationSelected: (i) {
+          if (i == 0) {
+            setState(() => _tab = 0);
+          } else if (i == moreIndex) {
+            setState(() => _tab = 1);
+          } else {
+            _openTile(context, shortcuts[i - 1], isStaff);
+          }
+        },
+        destinations: destinations,
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Home tab
+// ---------------------------------------------------------------------------
+
+class _HomeTab extends ConsumerWidget {
+  final List<_Tile> tiles;
+  final List<_Tile> shortcuts;
+  const _HomeTab({required this.tiles, required this.shortcuts});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final app = ref.watch(appProvider);
-    final profile = app.profile;
+    final profile = app.profile!;
     final school = app.school;
-    if (profile == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-    final tiles = _tilesFor(profile);
+    final isStaff = profile.type == 'staff';
+    final t = Theme.of(context).textTheme;
     final period = [
       if (profile.session != null) profile.session!,
       if (profile.term != null) profile.term!,
     ].join('  |  ');
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Row(children: [
-          SchoolLogo(url: school?.logoUrl, size: 36),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(school?.name ?? 'Recordly',
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+    // Quick actions: the role's shortcuts first, then any other feature that already works.
+    final working = tiles.where((x) => _screenFor(x, isStaff) != null).toList();
+    final quick = <_Tile>[
+      ...shortcuts,
+      ...working.where((x) => !shortcuts.contains(x)),
+    ].take(4).toList();
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await ref.read(appProvider.notifier).refreshProfile();
+        ref.invalidate(setupStatusProvider);
+        ref.invalidate(_adminSummaryProvider);
+        ref.invalidate(_myClassesProvider);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: [
+          CurvedHeader(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 44),
+            curve: 28,
+            child: SafeArea(
+              bottom: false,
+              child: Column(children: [
+                const SizedBox(height: 12),
+                Row(children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: SchoolLogo(url: school?.logoUrl, size: 38),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(school?.name ?? 'Recordly',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                      Text(profile.roleLabel,
+                          style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    ]),
+                  ),
+                  if (isStaff)
+                    IconButton(
+                      tooltip: 'Notifications',
+                      color: Colors.white,
+                      icon: const Icon(Icons.notifications_none),
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                    ),
+                ]),
+                const SizedBox(height: 20),
+                Row(children: [
+                  Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    child: PersonAvatar(
+                        photoUrl: profile.photoUrl, name: profile.name, radius: 28),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Welcome back,',
+                          style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      Text(profile.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.titleLarge?.copyWith(
+                              color: Colors.white, fontWeight: FontWeight.w800)),
+                      if (period.isNotEmpty)
+                        Text(period,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    ]),
+                  ),
+                ]),
+              ]),
+            ),
           ),
-        ]),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const SyncBanner(),
+              if (isStaff) const _SetupBanner(),
+              if (isStaff && profile.can('admin.overview')) const _AdminStats(),
+              if (isStaff && !profile.isAdmin && profile.can('attendance.mark'))
+                const _TeacherStats(),
+              if (quick.isNotEmpty) ...[
+                const SectionTitle('Quick actions'),
+                Row(children: [
+                  for (var i = 0; i < 4; i++) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    Expanded(
+                      child: i < quick.length
+                          ? _QuickAction(tile: quick[i], color: accentAt(i), isStaff: isStaff)
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ]),
+              ],
+              if (tiles.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 32),
+                  child: Center(child: Text('Nothing is available for this account yet.')),
+                )
+              else ...[
+                const SectionTitle('All features'),
+                GridView.count(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.95,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    for (var i = 0; i < tiles.length; i++)
+                      _TileCard(tiles[i], color: accentAt(i), isStaff: isStaff),
+                  ],
+                ),
+              ],
+            ]),
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await ref.read(appProvider.notifier).refreshProfile();
-          ref.invalidate(setupStatusProvider);
-        },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text('Hello, ${profile.name}',
-                style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              [profile.roleLabel, if (period.isNotEmpty) period].join('  |  '),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 16),
-            const SyncBanner(),
-            if (profile.type == 'staff') const _SetupBanner(),
-            if (tiles.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 32),
-                child: Center(child: Text('Nothing is available for this account yet.')),
-              )
-            else
-              GridView.count(
-                crossAxisCount: 3,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [for (final t in tiles) _TileCard(t, isStaff: profile.type == 'staff')],
-              ),
-          ],
-        ),
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  final _Tile tile;
+  final Color color;
+  final bool isStaff;
+  const _QuickAction({required this.tile, required this.color, required this.isStaff});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => _openTile(context, tile, isStaff),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(children: [
+          AccentIcon(tile.icon, color: color, size: 56),
+          const SizedBox(height: 6),
+          Text(_shortLabels[tile.cap] ?? tile.label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelMedium
+                  ?.copyWith(fontWeight: FontWeight.w600)),
+        ]),
       ),
     );
   }
@@ -150,54 +401,139 @@ class HomeScreen extends ConsumerWidget {
 
 class _TileCard extends StatelessWidget {
   final _Tile tile;
+  final Color color;
   final bool isStaff;
-  const _TileCard(this.tile, {this.isStaff = false});
+  const _TileCard(this.tile, {required this.color, this.isStaff = false});
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          Widget? screen;
-          if (tile.cap == 'attendance.mark') screen = const AttendanceScreen();
-          if (tile.cap == 'scores.enter') screen = const ScoresScreen();
-          if (tile.cap.isEmpty && tile.label == 'Notifications') screen = const NotificationsScreen();
-          if (tile.cap == 'lessons.view' && isStaff) screen = const LessonsScreen();
-          if (tile.cap == 'me.payroll' && isStaff) screen = const PayslipsScreen();
-          if (tile.cap == 'staff_attendance.mark' && isStaff) screen = const StaffAttendanceScreen();
-          if (tile.cap == 'leave.request' && isStaff) screen = const LeaveScreen();
-          if (tile.cap == 'admin.overview' && isStaff) screen = const AdminOverviewScreen();
-          if (tile.cap == 'leave.approve' && isStaff) screen = const AdminLeavesScreen();
-          if (tile.cap == 'students.admit' && isStaff) screen = const AdmitStudentScreen();
-          if (tile.cap == 'fees.collect' && isStaff) screen = const FeesScreen();
-          if (tile.cap == 'fees.reports' && isStaff) screen = const FeeReportScreen();
-          if (tile.cap == 'expenses.manage' && isStaff) screen = const ExpensesScreen();
-          if (screen != null) {
-            Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen!));
-            return;
-          }
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text('${tile.label} is coming soon.')));
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(tile.icon, size: 30, color: cs.primary),
-              const SizedBox(height: 8),
-              Text(tile.label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelLarge),
-            ],
+    final ready = _screenFor(tile, isStaff) != null;
+    return Opacity(
+      opacity: ready ? 1 : 0.6,
+      child: Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => _openTile(context, tile, isStaff),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AccentIcon(tile.icon, color: color, size: 46),
+                const SizedBox(height: 8),
+                Text(tile.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .labelMedium
+                        ?.copyWith(fontWeight: FontWeight.w600)),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Four numbers for the admin, from the same call as the School overview screen.
+class _AdminStats extends ConsumerWidget {
+  const _AdminStats();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(_adminSummaryProvider);
+    return data.maybeWhen(
+      data: (d) {
+        void open() => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const AdminOverviewScreen()));
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: GridView.count(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 2.1,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              StatTile(
+                  icon: Icons.groups,
+                  label: 'Students',
+                  value: '${_num(d['students']).toInt()}',
+                  color: accentAt(0),
+                  onTap: open),
+              StatTile(
+                  icon: Icons.school,
+                  label: 'Teachers',
+                  value: '${_num(d['teachers']).toInt()}',
+                  color: accentAt(3),
+                  onTap: open),
+              StatTile(
+                  icon: Icons.fact_check,
+                  label: 'Present today',
+                  value: '${_num(d['present_today']).toInt()}',
+                  color: accentAt(1),
+                  onTap: open),
+              StatTile(
+                  icon: Icons.payments,
+                  label: 'Collected today',
+                  value: naira(_num(d['income_today'])),
+                  color: accentAt(2),
+                  onTap: open),
+            ],
+          ),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
+
+/// How many classes this teacher takes, and how many students are in them.
+class _TeacherStats extends ConsumerWidget {
+  const _TeacherStats();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(_myClassesProvider);
+    return data.maybeWhen(
+      data: (list) {
+        if (list.isEmpty) return const SizedBox.shrink();
+        var students = 0;
+        for (final c in list) {
+          students += _num(c['student_count']).toInt();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(children: [
+            Expanded(
+              child: SizedBox(
+                height: 70,
+                child: StatTile(
+                    icon: Icons.class_,
+                    label: 'My classes',
+                    value: '${list.length}',
+                    color: accentAt(0)),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SizedBox(
+                height: 70,
+                child: StatTile(
+                    icon: Icons.groups,
+                    label: 'My students',
+                    value: '$students',
+                    color: accentAt(1)),
+              ),
+            ),
+          ]),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
     );
   }
 }
@@ -215,7 +551,7 @@ class _SetupBanner extends ConsumerWidget {
         final left = s.steps.where((e) => !e.done).length;
         final cs = Theme.of(context).colorScheme;
         return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.only(bottom: 12),
           child: Card(
             color: cs.tertiaryContainer,
             child: ListTile(
@@ -232,6 +568,105 @@ class _SetupBanner extends ConsumerWidget {
         );
       },
       orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// More tab
+// ---------------------------------------------------------------------------
+
+class _MoreTab extends ConsumerWidget {
+  final List<_Tile> tiles;
+  const _MoreTab({required this.tiles});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final app = ref.watch(appProvider);
+    final p = app.profile!;
+    final school = app.school;
+    final isStaff = p.type == 'staff';
+    final t = Theme.of(context).textTheme;
+    void openSettings() => Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          Text('More', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 14),
+          Card(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: openSettings,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
+                  PersonAvatar(photoUrl: p.photoUrl, name: p.name, radius: 28),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      Text(p.roleLabel),
+                      if (school != null)
+                        Text(school.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.bodySmall),
+                    ]),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ]),
+              ),
+            ),
+          ),
+          const SectionTitle('Account'),
+          Card(
+            child: Column(children: [
+              if (isStaff) ...[
+                ListTile(
+                  leading: AccentIcon(Icons.notifications, color: accentAt(2), size: 38),
+                  title: const Text('Notifications'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                ),
+                const Divider(),
+              ],
+              ListTile(
+                leading: AccentIcon(Icons.settings, color: accentAt(0), size: 38),
+                title: const Text('Settings, change school, sign out'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: openSettings,
+              ),
+            ]),
+          ),
+          if (tiles.isNotEmpty) ...[
+            const SectionTitle('Features'),
+            Card(
+              child: Column(children: [
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const Divider(),
+                  ListTile(
+                    leading: AccentIcon(tiles[i].icon, color: accentAt(i), size: 38),
+                    title: Text(tiles[i].label),
+                    subtitle: _screenFor(tiles[i], isStaff) == null
+                        ? const Text('Coming soon')
+                        : null,
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openTile(context, tiles[i], isStaff),
+                  ),
+                ],
+              ]),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

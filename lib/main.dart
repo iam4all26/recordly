@@ -8,6 +8,8 @@ import 'core/state.dart';
 import 'core/theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/onboarding_screen.dart';
+import 'screens/widgets.dart';
 import 'screens/school_code_screen.dart';
 
 Future<void> main() async {
@@ -36,11 +38,13 @@ class RecordlyApp extends ConsumerStatefulWidget {
 
 class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingObserver {
   Timer? _timer;
+  bool _onboarded = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _onboarded = ref.read(prefsProvider).getBool('onboarded_v1') ?? false;
     // Try to upload waiting changes soon after start, then every 45 seconds, and whenever the app comes back.
     Future.delayed(const Duration(seconds: 4), _tick);
     _timer = Timer.periodic(const Duration(seconds: 45), (_) => _tick());
@@ -67,7 +71,8 @@ class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingOb
   @override
   Widget build(BuildContext context) {
     final app = ref.watch(appProvider);
-    final seed = parseHexColor(app.school?.colorHex);
+    // Recordly blue until a school is chosen, then the school's own colour.
+    final seed = app.school == null ? kBrandBlue : parseHexColor(app.school!.colorHex);
     final stale = ref.watch(staleProvider);
     // start push once the user is signed in
     ref.listen<AppState>(appProvider, (prev, next) {
@@ -112,7 +117,15 @@ class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingOb
         duration: const Duration(milliseconds: 250),
         child: switch (app.phase) {
           Phase.loading => const _Splash(key: ValueKey('splash')),
-          Phase.needSchool => const SchoolCodeScreen(key: ValueKey('code')),
+          Phase.needSchool => _onboarded
+              ? const SchoolCodeScreen(key: ValueKey('code'))
+              : OnboardingScreen(
+                  key: const ValueKey('welcome'),
+                  onDone: () {
+                    ref.read(prefsProvider).setBool('onboarded_v1', true);
+                    setState(() => _onboarded = true);
+                  },
+                ),
           Phase.needLogin => const LoginScreen(key: ValueKey('login')),
           Phase.ready => const HomeScreen(key: ValueKey('home')),
         },
@@ -125,7 +138,35 @@ class _Splash extends StatelessWidget {
   const _Splash({super.key});
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(gradient: brandGradient(cs)),
+        child: SafeArea(
+          child: Column(
+            children: [
+              const Spacer(flex: 3),
+              const BrandMark(size: 112),
+              const SizedBox(height: 22),
+              const Text('Recordly',
+                  style: TextStyle(
+                      color: Colors.white, fontSize: 36, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const Text('School Management App',
+                  style: TextStyle(color: Colors.white70, fontSize: 15)),
+              const Spacer(flex: 3),
+              const SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
+              ),
+              const SizedBox(height: 48),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
