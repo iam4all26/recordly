@@ -13,6 +13,8 @@ import 'scores_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
 import 'staff_attendance_screen.dart';
+import 'admin_overview_screen.dart';
+import 'admin_leaves_screen.dart';
 import 'widgets.dart';
 
 class _Tile {
@@ -28,6 +30,7 @@ List<_Tile> _tilesFor(Profile p) {
   final parent = p.type == 'parent';
   final student = p.type == 'student';
   final all = <_Tile>[
+    _Tile('admin.overview', 'School overview', Icons.dashboard),
     _Tile('students.view', parent ? 'My children' : (student ? 'My profile' : 'Students'), Icons.groups),
     _Tile('staff_attendance.mark', 'Staff sign in', Icons.location_on),
     _Tile('attendance.mark', 'Take attendance', Icons.fact_check),
@@ -159,6 +162,8 @@ class _TileCard extends StatelessWidget {
           if (tile.cap == 'me.payroll' && isStaff) screen = const PayslipsScreen();
           if (tile.cap == 'staff_attendance.mark' && isStaff) screen = const StaffAttendanceScreen();
           if (tile.cap == 'leave.request' && isStaff) screen = const LeaveScreen();
+          if (tile.cap == 'admin.overview' && isStaff) screen = const AdminOverviewScreen();
+          if (tile.cap == 'leave.approve' && isStaff) screen = const AdminLeavesScreen();
           if (tile.cap == 'fees.collect' && isStaff) screen = const FeesScreen();
           if (tile.cap == 'fees.reports' && isStaff) screen = const FeeReportScreen();
           if (tile.cap == 'expenses.manage' && isStaff) screen = const ExpensesScreen();
