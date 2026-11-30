@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'models.dart';
+import 'offline.dart';
 
 enum Phase { loading, needSchool, needLogin, ready }
 
@@ -104,6 +105,7 @@ class AppController extends Notifier<AppState> {
   }
 
   Future<void> _clearSession() async {
+    await OfflineStore.clearCache(_prefs);
     _token = null;
     try {
       await _secure.delete(key: _kToken);
@@ -286,6 +288,42 @@ class AppController extends Notifier<AppState> {
         );
       }
       rethrow;
+    }
+  }
+
+  /// A GET that keeps a saved copy. With no connection it returns the saved copy and marks the screen as offline.
+  Future<dynamic> cachedGet(String path, {Map<String, dynamic>? query}) async {
+    final key = OfflineStore.cacheKey(state, path, query);
+    try {
+      final d = await authed('GET', path, query: query);
+      await OfflineStore.putCache(_prefs, key, d);
+      ref.read(staleProvider.notifier).state = null;
+      return d;
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      final hit = OfflineStore.getCache(_prefs, key);
+      if (hit == null) {
+        throw ApiException(0, 'network',
+            'No connection, and this has not been opened on this phone before. Connect to the internet and try again.');
+      }
+      ref.read(staleProvider.notifier).state = hit.time;
+      return hit.data;
+    }
+  }
+
+  /// Sends a save. With no connection the change is kept on the phone and uploaded later; returns true when queued.
+  /// A rejection from the server (for example a closed day) is thrown, not queued.
+  Future<bool> sendQueued(String path,
+      {required Map<String, dynamic> body, required String label, required String dedupeKey}) async {
+    try {
+      await authed('POST', path, body: body);
+      return false;
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      await OfflineStore.enqueue(_prefs, state,
+          {'key': dedupeKey, 'method': 'POST', 'path': path, 'body': body, 'label': label});
+      ref.invalidate(syncProvider);
+      return true;
     }
   }
 

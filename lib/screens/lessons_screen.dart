@@ -89,7 +89,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
 
   Future<void> _init() async {
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'lessons/classes') as Map);
+      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('lessons/classes') as Map);
       _classes = _maps(d['classes']);
       _terms = _maps(d['terms']);
       _termId = (d['current_term_id'] as num?)?.toInt();
@@ -117,7 +117,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
     });
     try {
       final d = Map<String, dynamic>.from(
-          await _ctrl.authed('GET', 'lessons/subjects', query: {'class_id': _classId}) as Map);
+          await _ctrl.cachedGet('lessons/subjects', query: {'class_id': _classId}) as Map);
       _subjects = _maps(d['subjects']);
       if (_subjects.isEmpty) _info = 'No subjects are assigned to you in this class.';
     } on ApiException catch (e) {
@@ -136,7 +136,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
       _loadingWeeksList = true;
     });
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'lessons/weeks',
+      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('lessons/weeks',
           query: {'class_id': _classId, 'subject_id': _subjectId, 'term_id': _termId}) as Map);
       _termId = (d['term_id'] as num?)?.toInt() ?? _termId;
       _weeks = _maps(d['weeks']);
@@ -152,7 +152,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
     setState(() => _loadingWeeks.add(weekId));
     try {
       final d = Map<String, dynamic>.from(
-          await _ctrl.authed('GET', 'lessons/topics', query: {'week_id': weekId}) as Map);
+          await _ctrl.cachedGet('lessons/topics', query: {'week_id': weekId}) as Map);
       _topics[weekId] = _maps(d['topics']);
     } on ApiException catch (e) {
       _snack(e.message);

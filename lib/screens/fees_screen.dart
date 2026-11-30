@@ -70,7 +70,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
 
   Future<void> _init() async {
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'fees/options') as Map);
+      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('fees/options') as Map);
       _sessions = _maps(d['sessions']);
       _terms = _maps(d['terms']);
       _classes = _maps(d['classes']);
@@ -97,7 +97,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
       _error = null;
     });
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'fees/roster', query: {
+      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('fees/roster', query: {
         'session_id': _sessionId,
         'term_id': _termId,
         'class_id': _classId,
@@ -388,7 +388,7 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
   Future<void> _history() async {
     setState(() => _loadingLogs = true);
     try {
-      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'fees/audit',
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).cachedGet('fees/audit',
           query: {'student_id': widget.student['id'], 'term_id': widget.termId}) as Map);
       _logs = ((d['logs'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } on ApiException catch (e) {
@@ -520,7 +520,7 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
       _error = null;
     });
     try {
-      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'fees/debtors', query: {
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).cachedGet('fees/debtors', query: {
         'session_id': widget.sessionId,
         'term_id': widget.termId,
         if (_classId != null) 'class_id': _classId,

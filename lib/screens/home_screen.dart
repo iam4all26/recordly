@@ -11,6 +11,7 @@ import 'lessons_screen.dart';
 import 'payslips_screen.dart';
 import 'scores_screen.dart';
 import 'settings_screen.dart';
+import 'sync_banner.dart';
 import 'setup_screen.dart';
 import 'staff_attendance_screen.dart';
 import 'admin_overview_screen.dart';
@@ -122,6 +123,7 @@ class HomeScreen extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 16),
+            const SyncBanner(),
             if (profile.type == 'staff') const _SetupBanner(),
             if (tiles.isEmpty)
               const Padding(

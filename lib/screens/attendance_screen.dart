@@ -53,7 +53,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       _error = null;
     });
     try {
-      final d = await _ctrl.authed('GET', 'staff/classes', query: {'feature': 'attendance'});
+      final d = await _ctrl.cachedGet('staff/classes', query: {'feature': 'attendance'});
       final list = ((d as Map)['classes'] as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -77,7 +77,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       _error = null;
     });
     try {
-      final d = await _ctrl.authed('GET', 'attendance/class',
+      final d = await _ctrl.cachedGet('attendance/class',
           query: {'class_id': _classId, 'date': _fmt(_date)});
       final m = Map<String, dynamic>.from(d as Map);
       _closed = m['closed_reason']?.toString();
@@ -159,7 +159,10 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     }
     setState(() => _saving = true);
     try {
-      await _ctrl.authed('POST', 'attendance/save', body: {
+      final queued = await _ctrl.sendQueued('attendance/save',
+          label: 'Attendance ${_classes.firstWhere((c) => c['id'] == _classId, orElse: () => {'name': ''})['name']}, ${_fmt(_date)}',
+          dedupeKey: 'attendance:$_classId:${_fmt(_date)}',
+          body: {
         'class_id': _classId,
         'date': _fmt(_date),
         'entries': [
@@ -168,7 +171,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         ],
       });
       _dirty = false;
-      _snack('Attendance saved.');
+      _snack(queued
+          ? 'No connection. Attendance is saved on this phone and will upload by itself.'
+          : 'Attendance saved.');
     } on ApiException catch (e) {
       _snack(e.message);
     }

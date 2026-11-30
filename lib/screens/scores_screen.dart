@@ -75,7 +75,7 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
       _error = null;
     });
     try {
-      final d = await _ctrl.authed('GET', 'staff/classes', query: {'feature': 'scores'});
+      final d = await _ctrl.cachedGet('staff/classes', query: {'feature': 'scores'});
       _classes = ((d as Map)['classes'] as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -101,7 +101,7 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
       _clearRows();
     });
     try {
-      final d = await _ctrl.authed('GET', 'scores/options', query: {'class_id': _classId});
+      final d = await _ctrl.cachedGet('scores/options', query: {'class_id': _classId});
       final m = Map<String, dynamic>.from(d as Map);
       _subjects = ((m['subjects'] as List?) ?? const [])
           .map((e) => Map<String, dynamic>.from(e as Map))
@@ -132,7 +132,7 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
       _clearRows();
     });
     try {
-      final d = await _ctrl.authed('GET', 'scores/sheet',
+      final d = await _ctrl.cachedGet('scores/sheet',
           query: {'class_id': _classId, 'subject_id': _subjectId});
       final m = Map<String, dynamic>.from(d as Map);
       _applyLimits(m['limits']);
@@ -198,7 +198,10 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     try {
-      await _ctrl.authed('POST', 'scores/save', body: {
+      final queued = await _ctrl.sendQueued('scores/save',
+          label: 'Scores ${_classes.firstWhere((c) => c['id'] == _classId, orElse: () => {'name': ''})['name']}, ${_subjects.firstWhere((s) => s['id'] == _subjectId, orElse: () => {'name': ''})['name']}',
+          dedupeKey: 'scores:$_classId:$_subjectId',
+          body: {
         'class_id': _classId,
         'subject_id': _subjectId,
         'scores': [
@@ -212,7 +215,9 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
         ],
       });
       _dirty = false;
-      _snack('Scores saved.');
+      _snack(queued
+          ? 'No connection. Scores are saved on this phone and will upload by itself.'
+          : 'Scores saved.');
     } on ApiException catch (e) {
       _snack(e.message);
     }

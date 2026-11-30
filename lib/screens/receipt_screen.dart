@@ -26,7 +26,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
 
   Future<void> _load() async {
     try {
-      final d = await ref.read(appProvider.notifier).authed('GET', 'fees/receipt', query: {'number': widget.number});
+      final d = await ref.read(appProvider.notifier).cachedGet('fees/receipt', query: {'number': widget.number});
       _r = Map<String, dynamic>.from(d as Map);
     } on ApiException catch (e) {
       _error = e.message;

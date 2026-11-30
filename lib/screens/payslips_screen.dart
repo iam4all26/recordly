@@ -68,7 +68,7 @@ class _PayslipsScreenState extends ConsumerState<PayslipsScreen> {
       if (_sessionId != null) q['session_id'] = _sessionId;
       if (_termId != null) q['term_id'] = _termId;
       final d = Map<String, dynamic>.from(
-          await _ctrl.authed('GET', 'payslips', query: q.isEmpty ? null : q) as Map);
+          await _ctrl.cachedGet('payslips', query: q.isEmpty ? null : q) as Map);
       _sessions = _maps(d['sessions']);
       _terms = _maps(d['terms']);
       _sessionId = (d['session_id'] as num?)?.toInt();

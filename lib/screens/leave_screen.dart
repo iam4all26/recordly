@@ -57,7 +57,7 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
       _error = null;
     });
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'leave') as Map);
+      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('leave') as Map);
       _types = ((d['leave_types'] as List?) ?? const []).map((e) => '$e').toList();
       _leaves = ((d['leaves'] as List?) ?? const [])
           .map((e) => Map<String, dynamic>.from(e as Map))
