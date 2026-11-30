@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/models.dart';
 import '../core/state.dart';
 import 'attendance_screen.dart';
+import 'lessons_screen.dart';
 import 'scores_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
@@ -119,7 +120,7 @@ class HomeScreen extends ConsumerWidget {
                 crossAxisSpacing: 12,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                children: [for (final t in tiles) _TileCard(t)],
+                children: [for (final t in tiles) _TileCard(t, isStaff: profile.type == 'staff')],
               ),
           ],
         ),
@@ -130,7 +131,8 @@ class HomeScreen extends ConsumerWidget {
 
 class _TileCard extends StatelessWidget {
   final _Tile tile;
-  const _TileCard(this.tile);
+  final bool isStaff;
+  const _TileCard(this.tile, {this.isStaff = false});
 
   @override
   Widget build(BuildContext context) {
@@ -142,6 +144,7 @@ class _TileCard extends StatelessWidget {
           Widget? screen;
           if (tile.cap == 'attendance.mark') screen = const AttendanceScreen();
           if (tile.cap == 'scores.enter') screen = const ScoresScreen();
+          if (tile.cap == 'lessons.view' && isStaff) screen = const LessonsScreen();
           if (screen != null) {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen!));
             return;
