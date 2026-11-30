@@ -1,0 +1,294 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'api.dart';
+import 'models.dart';
+
+enum Phase { loading, needSchool, needLogin, ready }
+
+class AppState {
+  final Phase phase;
+  final School? school;
+  final Profile? profile;
+  final String? notice;
+
+  const AppState({required this.phase, this.school, this.profile, this.notice});
+
+  AppState copyWith({
+    Phase? phase,
+    School? school,
+    Profile? profile,
+    String? notice,
+    bool clearSchool = false,
+    bool clearProfile = false,
+    bool clearNotice = false,
+  }) =>
+      AppState(
+        phase: phase ?? this.phase,
+        school: clearSchool ? null : (school ?? this.school),
+        profile: clearProfile ? null : (profile ?? this.profile),
+        notice: clearNotice ? null : (notice ?? this.notice),
+      );
+}
+
+final prefsProvider =
+    Provider<SharedPreferences>((ref) => throw UnimplementedError('prefs'));
+final apiProvider = Provider<ApiClient>((ref) => ApiClient());
+final appProvider = NotifierProvider<AppController, AppState>(AppController.new);
+
+/// Steps the admin still has to finish on the website (needs a signed-in user).
+final setupStatusProvider = FutureProvider.autoDispose<SetupStatus>((ref) async {
+  final ctrl = ref.read(appProvider.notifier);
+  final data = await ctrl.authed('GET', 'setup-status');
+  return SetupStatus.fromJson(Map<String, dynamic>.from(data as Map));
+});
+
+class AppController extends Notifier<AppState> {
+  static const _kSchool = 'school_v1';
+  static const _kProfile = 'profile_v1';
+  static const _kDeviceId = 'device_id_v1';
+  static const _kToken = 'token_v1';
+
+  final FlutterSecureStorage _secure = const FlutterSecureStorage();
+  String? _token;
+
+  SharedPreferences get _prefs => ref.read(prefsProvider);
+  ApiClient get _api => ref.read(apiProvider);
+
+  @override
+  AppState build() {
+    Future.microtask(_boot);
+    return AppState(phase: Phase.loading, school: _readSchool());
+  }
+
+  // ---------- storage helpers ----------
+
+  School? _readSchool() {
+    try {
+      final s = _prefs.getString(_kSchool);
+      if (s == null) return null;
+      final sc = School.fromJson(Map<String, dynamic>.from(jsonDecode(s) as Map));
+      return sc.apiBase.isEmpty ? null : sc;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Profile? _readProfile() {
+    try {
+      final s = _prefs.getString(_kProfile);
+      if (s == null) return null;
+      return Profile(Map<String, dynamic>.from(jsonDecode(s) as Map));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _saveSchool(School s) =>
+      _prefs.setString(_kSchool, jsonEncode(s.toJson()));
+
+  Future<void> _saveProfile(Map<String, dynamic> raw) =>
+      _prefs.setString(_kProfile, jsonEncode(raw));
+
+  String _deviceId() {
+    var id = _prefs.getString(_kDeviceId);
+    if (id == null) {
+      final r = Random.secure();
+      id = List.generate(24, (_) => r.nextInt(16).toRadixString(16)).join();
+      _prefs.setString(_kDeviceId, id);
+    }
+    return id;
+  }
+
+  Future<void> _clearSession() async {
+    _token = null;
+    try {
+      await _secure.delete(key: _kToken);
+    } catch (_) {}
+    await _prefs.remove(_kProfile);
+  }
+
+  // ---------- start up ----------
+
+  Future<void> _boot() async {
+    final school = state.school;
+    if (school == null) {
+      state = state.copyWith(phase: Phase.needSchool);
+      return;
+    }
+    try {
+      _token = await _secure.read(key: _kToken);
+    } catch (_) {
+      _token = null;
+    }
+    if (_token == null) {
+      state = state.copyWith(phase: Phase.needLogin);
+      _refreshBranding();
+      return;
+    }
+    final cached = _readProfile();
+    if (cached != null) {
+      state = state.copyWith(phase: Phase.ready, profile: cached);
+      _refreshBranding();
+      await refreshProfile();
+      return;
+    }
+    try {
+      await refreshProfile(throwOnError: true);
+      _refreshBranding();
+    } catch (_) {
+      state = state.copyWith(
+        phase: Phase.needLogin,
+        notice: 'Please sign in again.',
+      );
+    }
+  }
+
+  Future<void> _refreshBranding() async {
+    final s = state.school;
+    if (s == null) return;
+    try {
+      final d = await _api.request('GET', s.apiBase, 'branding');
+      if (d is Map) {
+        final updated = _applyBranding(s, Map<String, dynamic>.from(d));
+        await _saveSchool(updated);
+        if (state.school?.code == s.code) state = state.copyWith(school: updated);
+      }
+    } catch (_) {}
+  }
+
+  School _applyBranding(School base, Map<String, dynamic> d) => base.copyWith(
+        name: d['name']?.toString(),
+        logoUrl: d['logo_url']?.toString(),
+        colorHex: d['theme_color']?.toString(),
+        motto: d['motto']?.toString(),
+        isTrial: d['is_trial'] == true,
+        periodName: d['period_name']?.toString(),
+      );
+
+  // ---------- school ----------
+
+  /// Finds a school from its code and loads its branding. Does not save anything.
+  Future<School> lookupSchool(String input) async {
+    final code = input.trim().toLowerCase();
+    final d = await _api.request('GET', kGlobalBase, 'schools/lookup',
+        query: {'code': code});
+    final m = Map<String, dynamic>.from(d as Map);
+    var school = School(
+      name: (m['name'] ?? '').toString(),
+      code: (m['code'] ?? code).toString(),
+      apiBase: (m['api_base'] ?? '').toString(),
+      logoUrl: m['logo_url']?.toString(),
+      expired: m['status'] == 'expired',
+    );
+    if (school.apiBase.isEmpty) {
+      throw ApiException(0, 'bad_response', 'The server sent an unexpected reply.');
+    }
+    try {
+      final b = await _api.request('GET', school.apiBase, 'branding');
+      if (b is Map) school = _applyBranding(school, Map<String, dynamic>.from(b));
+    } catch (_) {
+      // branding is a bonus: keep the lookup details
+    }
+    return school;
+  }
+
+  Future<void> selectSchool(School school) async {
+    if (state.school?.code != school.code) await _clearSession();
+    await _saveSchool(school);
+    state = AppState(phase: Phase.needLogin, school: school);
+  }
+
+  Future<void> changeSchool() async {
+    try {
+      await _api.request('POST', state.school?.apiBase ?? '', 'auth/logout',
+          body: {}, token: _token);
+    } catch (_) {}
+    await _clearSession();
+    await _prefs.remove(_kSchool);
+    state = const AppState(phase: Phase.needSchool);
+  }
+
+  // ---------- sign in / out ----------
+
+  Future<void> login(String loginId, String password) async {
+    final school = state.school!;
+    final d = await _api.request('POST', school.apiBase, 'auth/login', body: {
+      'login_id': loginId.trim(),
+      'password': password,
+      'device_name': 'Recordly app',
+      'device_id': _deviceId(),
+    });
+    final m = Map<String, dynamic>.from(d as Map);
+    _token = m['token'].toString();
+    try {
+      await _secure.write(key: _kToken, value: _token);
+    } catch (_) {}
+    final raw = Map<String, dynamic>.from(m['profile'] as Map);
+    await _saveProfile(raw);
+    state = state.copyWith(
+        phase: Phase.ready, profile: Profile(raw), clearNotice: true);
+    _registerDevice();
+    _refreshBranding();
+  }
+
+  Future<void> _registerDevice() async {
+    try {
+      await authed('POST', 'devices',
+          body: {'device_id': _deviceId(), 'platform': 'android'});
+    } catch (_) {}
+  }
+
+  Future<void> logout({bool all = false}) async {
+    final school = state.school;
+    if (school != null && _token != null) {
+      try {
+        await _api.request('POST', school.apiBase, 'auth/logout',
+            body: all ? {'all': true} : {}, token: _token);
+      } catch (_) {}
+    }
+    await _clearSession();
+    state = AppState(phase: Phase.needLogin, school: school);
+  }
+
+  Future<void> refreshProfile({bool throwOnError = false}) async {
+    try {
+      final d = await authed('GET', 'me');
+      final raw = Map<String, dynamic>.from(d as Map);
+      await _saveProfile(raw);
+      state = state.copyWith(profile: Profile(raw));
+    } on ApiException catch (e) {
+      if (e.isUnauthenticated) return; // authed() already moved to the sign-in screen
+      if (throwOnError) rethrow;
+    }
+  }
+
+  /// A request that carries the token. A rejected token sends the user to sign in.
+  Future<dynamic> authed(String method, String path,
+      {Map<String, dynamic>? query, Map<String, dynamic>? body}) async {
+    final school = state.school;
+    if (school == null || _token == null) {
+      throw ApiException(401, 'unauthenticated', 'Please sign in.');
+    }
+    try {
+      return await _api.request(method, school.apiBase, path,
+          query: query, body: body, token: _token);
+    } on ApiException catch (e) {
+      if (e.isUnauthenticated) {
+        await _clearSession();
+        state = AppState(
+          phase: Phase.needLogin,
+          school: school,
+          notice: 'Your session has ended. Please sign in again.',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  @visibleForTesting
+  String? get debugToken => _token;
+}

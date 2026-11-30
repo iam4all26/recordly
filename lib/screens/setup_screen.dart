@@ -1,0 +1,68 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/state.dart';
+import 'widgets.dart';
+
+/// Lists the school setup steps. Setting them up is done on the school website for now.
+class SetupScreen extends ConsumerWidget {
+  const SetupScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(setupStatusProvider);
+    final school = ref.watch(appProvider).school;
+    final host = school == null ? '' : '${school.code}.recordly.ng';
+    return Scaffold(
+      appBar: AppBar(title: const Text('School setup')),
+      body: status.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: ErrorBox(e.toString()),
+        ),
+        data: (s) {
+          if (!s.available) {
+            return const Center(child: Text('Setup information is not available.'));
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                s.complete
+                    ? 'Everything is set up.'
+                    : s.canFix
+                        ? 'Finish these steps on the school website ($host). Open the link shown under each step in your phone browser.'
+                        : 'Your school is not fully set up yet. Please ask your school administrator to finish the steps below.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              for (final step in s.steps)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: ListTile(
+                      leading: Icon(
+                        step.done ? Icons.check_circle : Icons.radio_button_unchecked,
+                        color: step.done
+                            ? Colors.green
+                            : Theme.of(context).colorScheme.outline,
+                      ),
+                      title: Text(step.label),
+                      subtitle: Text(
+                        step.done
+                            ? 'Done'
+                            : (s.canFix && step.webPath.isNotEmpty
+                                ? '${step.hint}\n$host${step.webPath.startsWith('/') ? '' : '/'}${step.webPath}'
+                                : step.hint),
+                      ),
+                      isThreeLine: !step.done && step.hint.isNotEmpty,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
