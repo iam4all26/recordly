@@ -213,12 +213,25 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     }
   }
 
+    IconData _icon(String? s) {
+    switch (s) {
+      case 'present':
+        return Icons.check_circle;
+      case 'late':
+        return Icons.schedule;
+      case 'absent':
+        return Icons.cancel;
+      default:
+        return Icons.radio_button_unchecked;
+    }
+  }
+
   Widget _chip(_Student s, bool morning) {
     final v = morning ? s.morning : s.afternoon;
     final c = _color(context, v);
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
         onTap: (_closed != null || _saving)
             ? null
             : () => setState(() {
@@ -230,16 +243,20 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   _dirty = true;
                 }),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
           decoration: BoxDecoration(
-            color: c.withValues(alpha: 0.14),
-            border: Border.all(color: c),
-            borderRadius: BorderRadius.circular(10),
+            color: c.withValues(alpha: 0.12),
+            border: Border.all(color: c.withValues(alpha: 0.7)),
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Column(children: [
-            Text(morning ? 'Morning' : 'Afternoon',
-                style: Theme.of(context).textTheme.labelSmall),
-            Text(_label(v), style: TextStyle(color: c, fontWeight: FontWeight.w600)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(_icon(v), size: 20, color: c),
+            const SizedBox(width: 6),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(morning ? 'Morning' : 'Afternoon',
+                  style: Theme.of(context).textTheme.labelSmall),
+              Text(_label(v), style: TextStyle(color: c, fontWeight: FontWeight.w700)),
+            ]),
           ]),
         ),
       ),
@@ -315,6 +332,24 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                         padding: const EdgeInsets.all(16),
                         child: ErrorBox('$_closed. Attendance is not taken on this day.'),
                       ),
+                                        if (!_loadingDay && _students.isNotEmpty && _closed == null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        child: Row(children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                minHeight: 8,
+                                value: (_students.length - _unset) / _students.length,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text('${_students.length - _unset} of ${_students.length} marked',
+                              style: Theme.of(context).textTheme.labelMedium),
+                        ]),
+                      ),
                     Expanded(
                       child: _loadingDay
                           ? const Center(child: CircularProgressIndicator())
@@ -332,8 +367,20 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text('${i + 1}. ${s.name}',
-                                                style: Theme.of(context).textTheme.titleSmall),
+                                            Row(children: [
+                                              PersonAvatar(name: s.name, radius: 17),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(s.name,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .titleSmall
+                                                        ?.copyWith(fontWeight: FontWeight.w700)),
+                                              ),
+                                              Text('${i + 1}', style: Theme.of(context).textTheme.labelMedium),
+                                            ]),
                                             const SizedBox(height: 8),
                                             Row(children: [
                                               _chip(s, true),

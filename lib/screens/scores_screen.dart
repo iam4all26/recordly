@@ -334,12 +334,28 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
                                                 Row(children: [
+                                                  PersonAvatar(name: r.name, radius: 17),
+                                                  const SizedBox(width: 10),
                                                   Expanded(
                                                     child: Text('${i + 1}. ${r.name}',
-                                                        style: Theme.of(context).textTheme.titleSmall),
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .titleSmall
+                                                            ?.copyWith(fontWeight: FontWeight.w700)),
                                                   ),
-                                                  Text('Total $total',
-                                                      style: Theme.of(context).textTheme.labelLarge),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                                    decoration: BoxDecoration(
+                                                      color: Theme.of(context).colorScheme.primaryContainer,
+                                                      borderRadius: BorderRadius.circular(20),
+                                                    ),
+                                                    child: Text('Total $total',
+                                                        style: TextStyle(
+                                                            fontWeight: FontWeight.w800,
+                                                            color: Theme.of(context).colorScheme.onPrimaryContainer)),
+                                                  ),
                                                 ]),
                                                 const SizedBox(height: 10),
                                                 Row(children: [

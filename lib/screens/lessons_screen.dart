@@ -42,8 +42,7 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.14),
-        border: Border.all(color: c),
+                color: c.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(_statusLabel(status),
@@ -177,9 +176,10 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
   Widget _topicTile(int weekId, Map<String, dynamic> t) {
     final status = t['status']?.toString();
     final hasText = (t['text'] ?? '').toString().isNotEmpty;
-    return ListTile(
+        return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      title: Text(t['title'].toString()),
+      leading: AccentIcon(Icons.article, color: _statusColor(context, status), size: 40),
+      title: Text(t['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -274,7 +274,9 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
                             key: PageStorageKey('week_${w['id']}'),
                             shape: const Border(),
                             collapsedShape: const Border(),
-                            title: Text('Week ${w['week_number']}'),
+                            leading: AccentIcon(Icons.calendar_today, color: Theme.of(context).colorScheme.primary, size: 38),
+                            title: Text('Week ${w['week_number']}',
+                                style: const TextStyle(fontWeight: FontWeight.w800)),
                             subtitle: Text('${w['topic_count']} topic${w['topic_count'] == 1 ? '' : 's'}'),
                             onExpansionChanged: (open) {
                               if (open) _loadTopics(w['id'] as int);
@@ -382,7 +384,8 @@ class _LessonNoteScreenState extends ConsumerState<LessonNoteScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(t['title'].toString(), style: Theme.of(context).textTheme.titleLarge),
+          Text(t['title'].toString(),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
             _StatusChip(status),
@@ -392,8 +395,17 @@ class _LessonNoteScreenState extends ConsumerState<LessonNoteScreen> {
             const SizedBox(height: 12),
             ErrorBox('Feedback: $feedback'),
           ],
-          const Divider(height: 32),
-          SelectableText(t['text'].toString(), style: Theme.of(context).textTheme.bodyLarge),
+                    const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SizedBox(
+                width: double.infinity,
+                child: SelectableText(t['text'].toString(),
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
+              ),
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: canReview
