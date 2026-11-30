@@ -9,6 +9,7 @@ import 'payslips_screen.dart';
 import 'scores_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
+import 'staff_attendance_screen.dart';
 import 'widgets.dart';
 
 class _Tile {
@@ -25,6 +26,7 @@ List<_Tile> _tilesFor(Profile p) {
   final student = p.type == 'student';
   final all = <_Tile>[
     _Tile('students.view', parent ? 'My children' : (student ? 'My profile' : 'Students'), Icons.groups),
+    _Tile('staff_attendance.mark', 'Staff sign in', Icons.location_on),
     _Tile('attendance.mark', 'Take attendance', Icons.fact_check),
     _Tile('attendance.view', 'Attendance', Icons.event_available),
     _Tile('scores.enter', 'Enter scores', Icons.edit_note),
@@ -152,6 +154,7 @@ class _TileCard extends StatelessWidget {
           if (tile.cap == 'scores.enter') screen = const ScoresScreen();
           if (tile.cap == 'lessons.view' && isStaff) screen = const LessonsScreen();
           if (tile.cap == 'me.payroll' && isStaff) screen = const PayslipsScreen();
+          if (tile.cap == 'staff_attendance.mark' && isStaff) screen = const StaffAttendanceScreen();
           if (tile.cap == 'leave.request' && isStaff) screen = const LeaveScreen();
           if (screen != null) {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen!));
