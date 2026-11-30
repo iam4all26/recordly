@@ -15,6 +15,7 @@ import 'setup_screen.dart';
 import 'staff_attendance_screen.dart';
 import 'admin_overview_screen.dart';
 import 'admin_leaves_screen.dart';
+import 'admit_student_screen.dart';
 import 'widgets.dart';
 
 class _Tile {
@@ -164,6 +165,7 @@ class _TileCard extends StatelessWidget {
           if (tile.cap == 'leave.request' && isStaff) screen = const LeaveScreen();
           if (tile.cap == 'admin.overview' && isStaff) screen = const AdminOverviewScreen();
           if (tile.cap == 'leave.approve' && isStaff) screen = const AdminLeavesScreen();
+          if (tile.cap == 'students.admit' && isStaff) screen = const AdmitStudentScreen();
           if (tile.cap == 'fees.collect' && isStaff) screen = const FeesScreen();
           if (tile.cap == 'fees.reports' && isStaff) screen = const FeeReportScreen();
           if (tile.cap == 'expenses.manage' && isStaff) screen = const ExpensesScreen();
