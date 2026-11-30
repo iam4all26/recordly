@@ -119,8 +119,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(
           child: ListTile(
-            leading: Icon(push.ready && !push.blocked ? Icons.notifications_active : Icons.notifications_off,
-                color: push.ready && !push.blocked ? Colors.green.shade600 : cs.outline),
+            leading: AccentIcon(
+                push.ready && !push.blocked ? Icons.notifications_active : Icons.notifications_off,
+                color: push.ready && !push.blocked ? Colors.green.shade600 : cs.outline,
+                size: 42),
             title: Text(push.ready && !push.blocked ? 'On for this phone' : 'Not active'),
             subtitle: Text(push.message),
           ),
@@ -134,7 +136,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         ),
         if (_isAdmin) ...[
           const SizedBox(height: 28),
-          Text('Send a notification to staff', style: Theme.of(context).textTheme.titleMedium),
+          Text('Send a notification to staff', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             value: _audience,

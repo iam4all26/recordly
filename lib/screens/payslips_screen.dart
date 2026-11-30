@@ -95,7 +95,7 @@ class _PayslipsScreenState extends ConsumerState<PayslipsScreen> {
             if (_sessions.isNotEmpty)
               DropdownButtonFormField<int>(
                 value: _sessions.any((s) => s['id'] == _sessionId) ? _sessionId : null,
-                decoration: const InputDecoration(labelText: 'Session', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Session'),
                 items: [
                   for (final s in _sessions)
                     DropdownMenuItem(value: s['id'] as int, child: Text('${s['name']}')),
@@ -110,7 +110,7 @@ class _PayslipsScreenState extends ConsumerState<PayslipsScreen> {
             if (_terms.isNotEmpty)
               DropdownButtonFormField<int>(
                 value: _terms.any((t) => t['id'] == _termId) ? _termId : null,
-                decoration: const InputDecoration(labelText: 'Term', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Term'),
                 items: [
                   for (final t in _terms)
                     DropdownMenuItem(value: t['id'] as int, child: Text('${t['name']}')),
@@ -124,7 +124,7 @@ class _PayslipsScreenState extends ConsumerState<PayslipsScreen> {
             if (_levelName != null)
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.workspace_premium),
+                  leading: AccentIcon(Icons.workspace_premium, color: accentAt(3), size: 40),
                   title: Text(_levelName!),
                   subtitle: Text(_levelAmount == null
                       ? 'Salary level'
@@ -172,13 +172,12 @@ class _PayslipCard extends StatelessWidget {
           Row(children: [
             Expanded(
               child: Text('Month ${p['month']}',
-                  style: Theme.of(context).textTheme.titleMedium),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: c.withValues(alpha: 0.14),
-                border: Border.all(color: c),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(status.isEmpty ? '' : status[0].toUpperCase() + status.substring(1),
@@ -193,7 +192,7 @@ class _PayslipCard extends StatelessWidget {
           _row(context, 'Total deductions', '-${_money(p['total_deductions'] as num?)}',
               color: Colors.red.shade600),
           const SizedBox(height: 4),
-          _row(context, 'Net pay', _money(p['net_salary'] as num?), bold: true),
+          _row(context, 'Net pay', _money(p['net_salary'] as num?), bold: true, color: Theme.of(context).colorScheme.primary),
           if (paid && p['paid_at'] != null) ...[
             const SizedBox(height: 4),
             Text('Paid on ${_niceDate(p['paid_at'])}', style: Theme.of(context).textTheme.bodySmall),

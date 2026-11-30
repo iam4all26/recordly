@@ -86,6 +86,27 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+    Widget _time(String label, dynamic value, IconData icon, Color color) {
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(children: [
+        Icon(icon, color: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: t.labelMedium),
+            Text('${value ?? '-'}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -105,15 +126,17 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
             child: Text(_result!, style: TextStyle(color: cs.onPrimaryContainer, fontWeight: FontWeight.w600)),
           ),
         if (d != null) ...[
-          Text('Today, ${d['date']}', style: Theme.of(context).textTheme.titleMedium),
+          Text('Today, ${d['date']}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Signed in: ${d['sign_in_time'] ?? '—'}'),
-                const SizedBox(height: 6),
-                Text('Signed out: ${d['sign_out_time'] ?? '—'}'),
+                Row(children: [
+                  Expanded(child: _time('Signed in', d['sign_in_time'], Icons.login, accentAt(1))),
+                  const SizedBox(width: 10),
+                  Expanded(child: _time('Signed out', d['sign_out_time'], Icons.logout, accentAt(2))),
+                ]),
                 if (d['geofence'] == 'single') ...[
                   const SizedBox(height: 6),
                   Text('You must be within ${(d['radius_m'] as num).round()} m of the school.'),

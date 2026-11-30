@@ -1,0 +1,7 @@
+RECORDLY APP - UI REDESIGN 5 (staff self-service screens) + redesign guide. Extract at the repository root, over UI Redesign 1 to 4.
+REPLACES: lib/screens/staff_attendance_screen.dart, lib/screens/payslips_screen.dart, lib/screens/leave_screen.dart,
+          lib/screens/notifications_screen.dart, lib/screens/setup_screen.dart
+NEW:      RECORDLY_UI_GUIDE.md (handover for the redesign: design system, flow, progress, how to continue)
+Layout only. GPS sign in, payslips, leave requests, push notifications and setup logic are unchanged. No pubspec, API or package change.
+Needs UI Redesign 1 (uses AccentIcon, accentAt from widgets.dart).
+CHECKED: bracket balance and imports only. NOT compiled, NOT run.

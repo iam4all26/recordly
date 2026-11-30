@@ -148,13 +148,12 @@ class _LeaveCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text('${l['leave_type']}', style: Theme.of(context).textTheme.titleMedium),
+              child: Text('${l['leave_type']}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: c.withValues(alpha: 0.14),
-                border: Border.all(color: c),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(_leaveLabel(s),
@@ -162,8 +161,12 @@ class _LeaveCard extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 4),
-          Text('${l['start_date']}  to  ${l['end_date']}',
-              style: Theme.of(context).textTheme.bodyMedium),
+          Row(children: [
+            Icon(Icons.date_range, size: 18, color: Theme.of(context).colorScheme.outline),
+            const SizedBox(width: 6),
+            Text('${l['start_date']}  to  ${l['end_date']}',
+                style: Theme.of(context).textTheme.bodyMedium),
+          ]),
           const SizedBox(height: 6),
           Text('${l['reason']}', style: Theme.of(context).textTheme.bodySmall),
         ]),
@@ -250,11 +253,11 @@ class _LeaveFormState extends ConsumerState<_LeaveForm> {
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Request leave', style: Theme.of(context).textTheme.titleLarge),
+          Text('Request leave', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             value: _type,
-            decoration: const InputDecoration(labelText: 'Leave type', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Leave type'),
             items: [for (final t in widget.types) DropdownMenuItem(value: t, child: Text(t))],
             onChanged: (v) => setState(() => _type = v),
           ),
@@ -281,7 +284,7 @@ class _LeaveFormState extends ConsumerState<_LeaveForm> {
             controller: _reason,
             maxLines: 3,
             maxLength: 2000,
-            decoration: const InputDecoration(labelText: 'Reason', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Reason'),
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
