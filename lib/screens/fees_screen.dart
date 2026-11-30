@@ -231,6 +231,16 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                           Expanded(child: _stat('Collected', naira(_summary['paid'] as num))),
                           Expanded(child: _stat('Balance', naira(_summary['balance'] as num))),
                         ]),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            minHeight: 8,
+                            value: ((_summary['expected'] as num) > 0)
+                                ? ((_summary['paid'] as num) / (_summary['expected'] as num)).clamp(0.0, 1.0).toDouble()
+                                : 0.0,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Text(
                             '${_summary['paid_count']} paid, ${_summary['unpaid_count']} not fully paid'
@@ -272,9 +282,15 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                                     child: Padding(
                                       padding: const EdgeInsets.all(12),
                                       child: Row(children: [
+                                        PersonAvatar(name: s['name'].toString(), radius: 20),
+                                        const SizedBox(width: 12),
                                         Expanded(
                                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                            Text(s['name'].toString(), style: Theme.of(context).textTheme.titleSmall),
+                                            Text(s['name'].toString(),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleSmall
+                                                    ?.copyWith(fontWeight: FontWeight.w700)),
                                             const SizedBox(height: 4),
                                             Text(
                                               s['status'] == 'scholarship'
@@ -288,7 +304,6 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
                                             color: c.withValues(alpha: 0.14),
-                                            border: Border.all(color: c),
                                             borderRadius: BorderRadius.circular(20),
                                           ),
                                           child: Text(statusLabel(s),
@@ -407,8 +422,17 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
       padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(s['name'].toString(), style: Theme.of(context).textTheme.titleLarge),
-          if ((s['reg_number'] ?? '').toString().isNotEmpty) Text(s['reg_number'].toString()),
+          Row(children: [
+            PersonAvatar(name: s['name'].toString(), radius: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s['name'].toString(),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                if ((s['reg_number'] ?? '').toString().isNotEmpty) Text(s['reg_number'].toString()),
+              ]),
+            ),
+          ]),
           const SizedBox(height: 12),
           for (final e in items.entries)
             Padding(
@@ -420,7 +444,10 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
           Row(children: [const Expanded(child: Text('Paid')), Text(naira(s['paid'] as num))]),
           Row(children: [
             const Expanded(child: Text('Balance', style: TextStyle(fontWeight: FontWeight.w700))),
-            Text(naira(balance), style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(naira(balance),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: balance > 0 ? Colors.red.shade600 : Colors.green.shade600)),
           ]),
           if ((s['receipt_number']) != null)
             Align(
@@ -560,8 +587,14 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
             padding: const EdgeInsets.all(16),
             child: Card(
               child: ListTile(
-                title: Text('${_rows.length} student${_rows.length == 1 ? '' : 's'} owing'),
-                trailing: Text(naira(_total), style: Theme.of(context).textTheme.titleMedium),
+                leading: Icon(Icons.warning_amber, color: Colors.red.shade600),
+                title: Text('${_rows.length} student${_rows.length == 1 ? '' : 's'} owing',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                trailing: Text(naira(_total),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800, color: Colors.red.shade600)),
               ),
             ),
           ),
@@ -578,7 +611,8 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
                         final r = _rows[i];
                         return Card(
                           child: ListTile(
-                            title: Text(r['name'].toString()),
+                            leading: PersonAvatar(name: r['name'].toString(), radius: 20),
+                            title: Text(r['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
                             subtitle: Text('${r['class_name']}  |  Paid ${naira(r['paid'] as num)} of ${naira(r['expected'] as num)}'),
                             trailing: Text(naira(r['balance'] as num),
                                 style: TextStyle(color: Colors.red.shade600, fontWeight: FontWeight.w700)),

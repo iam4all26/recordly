@@ -77,7 +77,10 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: Theme.of(context).textTheme.labelMedium),
             const SizedBox(height: 4),
-            Text(naira(v), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: bold ? FontWeight.w800 : null)),
+            Text(naira(v),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: bold ? Theme.of(context).colorScheme.primary : null)),
           ]),
         ),
       );
@@ -139,20 +142,21 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
           const SizedBox(height: 8),
           _tile('Net (collected minus expenses)', r['net'] as num, bold: true),
           const SizedBox(height: 20),
-          Text('By month', style: Theme.of(context).textTheme.titleMedium),
+          Text('By month', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           if ((r['months'] as List).isEmpty) const Text('No payments yet for this term.'),
           for (final m in (r['months'] as List))
             Card(
               child: ListTile(
-                title: Text(m['label'].toString()),
+                leading: AccentIcon(Icons.calendar_month, color: accentAt(0), size: 38),
+                title: Text(m['label'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text('${m['count']} payment${m['count'] == 1 ? '' : 's'}'),
                 trailing: Text(naira(m['total'] as num), style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
           const SizedBox(height: 20),
           Row(children: [
-            Expanded(child: Text('Payments on a day', style: Theme.of(context).textTheme.titleMedium)),
+            Expanded(child: Text('Payments on a day', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
             TextButton.icon(
               onPressed: () async {
                 final p = await showDatePicker(
@@ -177,7 +181,8 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
           for (final p in (r['day'] as List))
             Card(
               child: ListTile(
-                title: Text(p['student'].toString()),
+                leading: PersonAvatar(name: p['student'].toString(), radius: 20),
+                title: Text(p['student'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text('${p['class_name'] ?? ''}${(p['by'] ?? '').toString().isNotEmpty ? '  |  ${p['by']}' : ''}'),
                 trailing: Text(naira(p['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w700)),
                 onTap: p['receipt_number'] == null

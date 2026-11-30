@@ -145,8 +145,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             padding: const EdgeInsets.all(16),
             child: Card(
               child: ListTile(
+                leading: AccentIcon(Icons.account_balance_wallet, color: accentAt(2), size: 40),
                 title: Text(_isAdmin ? 'Total for the term' : 'Current term: $_termName'),
-                trailing: Text(naira(_total), style: Theme.of(context).textTheme.titleMedium),
+                trailing: Text(naira(_total),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               ),
             ),
           ),
@@ -163,7 +165,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         final r = _rows[i];
                         return Card(
                           child: ListTile(
-                            title: Text(r['description'].toString()),
+                            leading: AccentIcon(Icons.receipt_long, color: accentAt(5), size: 40),
+                            title: Text(r['description'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
                             subtitle: Text(r['date'].toString()),
                             trailing: Text(naira(r['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w700)),
                             onTap: () => _edit(r),

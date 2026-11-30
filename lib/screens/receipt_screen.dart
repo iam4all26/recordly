@@ -54,9 +54,19 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     return b.toString().trim();
   }
 
+  Widget _line(String label, String value, {bool bold = false, Color? color}) {
+    final st = TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: color);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [Expanded(child: Text(label, style: st)), Text(value, style: st)]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _r;
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text('Receipt ${widget.number}')),
       body: _error != null
@@ -65,39 +75,68 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
               ? const Center(child: CircularProgressIndicator())
               : ListView(padding: const EdgeInsets.all(16), children: [
                   Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(r['school_name'].toString(), style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: 4),
-                        Text('Receipt no. ${r['receipt_number']}'),
-                        Text('Date: ${r['date']}'),
-                        const Divider(height: 24),
-                        Text(r['student'].toString(), style: Theme.of(context).textTheme.titleMedium),
-                        if ((r['reg_number'] ?? '').toString().isNotEmpty) Text(r['reg_number'].toString()),
-                        Text('${r['class_name'] ?? ''}  |  ${r['term']}, ${r['session'] ?? ''}'),
-                        const Divider(height: 24),
-                        for (final i in (r['items'] as List))
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Row(children: [
-                              Expanded(child: Text(i['name'].toString())),
-                              Text(naira(i['amount'] as num)),
-                            ]),
-                          ),
-                        const Divider(height: 24),
-                        Row(children: [const Expanded(child: Text('Total due')), Text(naira(r['expected'] as num))]),
-                        Row(children: [const Expanded(child: Text('Total paid')), Text(naira(r['paid'] as num))]),
-                        Row(children: [
-                          const Expanded(child: Text('Balance', style: TextStyle(fontWeight: FontWeight.w700))),
-                          Text(naira(r['balance'] as num), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(gradient: brandGradient(cs)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(r['school_name'].toString(),
+                              style: t.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 10),
+                          const Text('PAYMENT RECEIPT',
+                              style: TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1.2)),
+                          Text('No. ${r['receipt_number']}',
+                              style: t.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text('${r['date']}', style: const TextStyle(color: Colors.white70)),
                         ]),
-                        if ((r['method'] ?? '').toString().isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Text(r['method'].toString(), style: Theme.of(context).textTheme.bodySmall),
-                        ],
-                      ]),
-                    ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            PersonAvatar(name: r['student'].toString(), radius: 22),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(r['student'].toString(),
+                                    style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                                if ((r['reg_number'] ?? '').toString().isNotEmpty)
+                                  Text(r['reg_number'].toString(), style: t.bodySmall),
+                                Text('${r['class_name'] ?? ''}  |  ${r['term']}, ${r['session'] ?? ''}',
+                                    style: t.bodySmall),
+                              ]),
+                            ),
+                          ]),
+                          const Divider(height: 28),
+                          for (final i in (r['items'] as List))
+                            _line(i['name'].toString(), naira(i['amount'] as num)),
+                          const Divider(height: 28),
+                          _line('Total due', naira(r['expected'] as num)),
+                          _line('Total paid', naira(r['paid'] as num), bold: true),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: ((r['balance'] as num) <= 0 ? Colors.green : Colors.red)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: _line(
+                              (r['balance'] as num) <= 0 ? 'Fully paid' : 'Balance',
+                              naira(r['balance'] as num),
+                              bold: true,
+                              color: (r['balance'] as num) <= 0 ? Colors.green.shade700 : Colors.red.shade700,
+                            ),
+                          ),
+                          if ((r['method'] ?? '').toString().isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text(r['method'].toString(), style: t.bodySmall),
+                          ],
+                        ]),
+                      ),
+                    ]),
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
