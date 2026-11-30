@@ -4,6 +4,8 @@ import '../core/models.dart';
 import '../core/state.dart';
 import 'attendance_screen.dart';
 import 'leave_screen.dart';
+import 'expenses_screen.dart';
+import 'fee_report_screen.dart';
 import 'fees_screen.dart';
 import 'lessons_screen.dart';
 import 'payslips_screen.dart';
@@ -158,6 +160,8 @@ class _TileCard extends StatelessWidget {
           if (tile.cap == 'staff_attendance.mark' && isStaff) screen = const StaffAttendanceScreen();
           if (tile.cap == 'leave.request' && isStaff) screen = const LeaveScreen();
           if (tile.cap == 'fees.collect' && isStaff) screen = const FeesScreen();
+          if (tile.cap == 'fees.reports' && isStaff) screen = const FeeReportScreen();
+          if (tile.cap == 'expenses.manage' && isStaff) screen = const ExpensesScreen();
           if (screen != null) {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen!));
             return;

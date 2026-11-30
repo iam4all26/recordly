@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'receipt_screen.dart';
 import 'widgets.dart';
 
 String naira(num v) {
@@ -421,10 +422,16 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
             const Expanded(child: Text('Balance', style: TextStyle(fontWeight: FontWeight.w700))),
             Text(naira(balance), style: const TextStyle(fontWeight: FontWeight.w700)),
           ]),
-          if ((s['receipt_number']) != null) Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text('Receipt no. ${s['receipt_number']}', style: Theme.of(context).textTheme.bodySmall),
-          ),
+          if ((s['receipt_number']) != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ReceiptScreen(number: (s['receipt_number'] as num).toInt()))),
+                icon: const Icon(Icons.receipt_long),
+                label: Text('View receipt no. ${s['receipt_number']}'),
+              ),
+            ),
           const SizedBox(height: 16),
           if (scholar)
             const Text('This student is on a scholarship. No payment is needed.')
