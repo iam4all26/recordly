@@ -1,4 +1,4 @@
-# Recordly: Handover Note (2026-11-30, updated after Part 8a)
+# Recordly: Handover Note (2026-11-30, updated after Part 8b)
 
 Owner: Usama Musa Gudu (Elguduwis). Product: Recordly, a multi-tenant school management system.
 Use this note to continue the work in another AI tool. Read sections 1 and 2 first.
@@ -18,8 +18,7 @@ Use this note to continue the work in another AI tool. Read sections 1 and 2 fir
 | 7a | Admin overview cards and leave approvals (`admin_overview_screen.dart`, `admin_leaves_screen.dart`) | Built outside this chat; owner confirmed working |
 | 7b | Admit student (`admit_student_screen.dart`; API files `admit.php`, `admit_options.php`, `admit_create.php`, `admit_fees.php`) | Owner confirmed working. Use `recordly_api_part7b__1_.zip` (the fixed one) |
 | 8a | Offline cache and offline write queue (app only, no API change): see section 0c | Delivered 2026-11-30, NOT yet tested |
-| 8b | Push notifications (needs a Firebase project, `google-services.json` and a server key; the K-Git workflow does not wire Firebase) | Next, needs setup decisions |
-| 8c | Play Store release (privacy policy, Data Safety form, closed testing; package name `com.kainuwa.recordly` unless changed) | After 8b |
+| 8b | Push notifications (Firebase Cloud Messaging, queue table, cron sender). See section 0d | Delivered 2026-11-30, NOT yet tested. Needs the one-time setup in `PUSH_SETUP.txt` |
 | 9 | Parent and student features | Last, by the owner's decision |
 
 PLAN CHANGE (owner, 2026-11-30): parents and students are the minority, so staff features (admin, bursar, teachers) come first. The old Parts 3 to 5 (parent, teacher, student) were replaced by the order above.
@@ -64,6 +63,17 @@ Files: `lib/core/offline.dart` (OfflineStore, SyncController, `staleProvider`), 
 - NOT queued on purpose: fee payments, expenses, admissions, leave review, lesson review (money and numbering need the server).
 - Saved copies are erased on sign out or session end; the queue is kept (it is per user) so unsent work is not lost.
 - Dismissed or failed items need to be entered again by the user. Not tested on a device.
+
+
+## 0d. Part 8b: push notifications
+The owner does not want the Play Store release in this plan (dropped; do not raise it). Hausa is also dropped (English only).
+Design: the API only WRITES notices to a queue; a cPanel cron job sends them through FCM HTTP v1. No Composer.
+- Server: `api/v1/lib/push.php` (table `api_push_queue`, created on first use per school database; `api_push_enqueue`, `api_push_enqueue_role`), `endpoints/push_audiences.php`, `push_send.php` (admin only: all staff or one role), `push_test.php` (anyone, to own phones), `devices_remove.php` (called on sign out), `cron/push_sender.php` (CLI only; loops active tenants, signs a JWT with the service account key using openssl, sends with curl, retries network errors up to 5 times, clears tokens FCM says are dead, expires old notices after 2 days).
+- Events wired so far: a staff leave request notifies the admins (`leave_request.php`); approving or rejecting a lesson note notifies its author (`lessons_review.php`); admin "Send notification" screen; "Send a test to this phone". NOT wired: the admin leave decision (the 7a endpoint `admin_leave_review` was built outside this chat), fees, attendance, website-side events.
+- App: `lib/core/push.dart` starts Firebase from `assets/firebase_config.json` (apiKey, appId, messagingSenderId, projectId copied from google-services.json; no google-services Gradle plugin and no change to the K-Git workflow), asks for notification permission, registers the token through `POST /devices` (also stored as `fcm_token_v1` so every re-login keeps it). `lib/screens/notifications_screen.dart` (tile "Notifications" for all staff). A notice that arrives while the app is open shows as a snack bar; in the background Android shows it from the notification payload.
+- One-time setup is in `PUSH_SETUP.txt`: Firebase Android app with package `com.kainuwa.recordly`, the four values in `assets/firebase_config.json`, the service account JSON uploaded to `/home/ACCOUNT/fcm_service_account.json` (outside public_html), and a cron job every minute.
+- Packages added: firebase_core ^4.15.1, firebase_messaging ^16.7.1 (not compiled by the assistant; if the build fails on Firebase, send the log).
+- Not done: tapping a notice does not open a specific screen (it just opens the app); no custom notification icon or channel; parents and students are not sent anything.
 
 ## 1. Project and working rules
 

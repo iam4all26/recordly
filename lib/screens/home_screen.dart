@@ -10,6 +10,7 @@ import 'fees_screen.dart';
 import 'lessons_screen.dart';
 import 'payslips_screen.dart';
 import 'scores_screen.dart';
+import 'notifications_screen.dart';
 import 'settings_screen.dart';
 import 'sync_banner.dart';
 import 'setup_screen.dart';
@@ -54,6 +55,7 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('leave.approve', 'Leave requests', Icons.beach_access),
     _Tile('students.admit', 'Admit student', Icons.person_add),
     _Tile('announcements.view', 'Announcements', Icons.campaign),
+    _Tile('', 'Notifications', Icons.notifications),
     _Tile('messages.use', 'Messages', Icons.chat),
     _Tile('facility.library', 'Library', Icons.local_library),
     _Tile('facility.store', 'Store', Icons.inventory_2),
@@ -65,7 +67,7 @@ List<_Tile> _tilesFor(Profile p) {
   final seen = <String>{};
   // admins review leave on the website, so they do not get the request tile
   return all
-      .where((t) => p.can(t.cap) && !(t.cap == 'leave.request' && p.isAdmin) && seen.add(t.label))
+      .where((t) => (t.cap.isEmpty ? p.type == 'staff' : p.can(t.cap)) && !(t.cap == 'leave.request' && p.isAdmin) && seen.add(t.label))
       .toList();
 }
 
@@ -161,6 +163,7 @@ class _TileCard extends StatelessWidget {
           Widget? screen;
           if (tile.cap == 'attendance.mark') screen = const AttendanceScreen();
           if (tile.cap == 'scores.enter') screen = const ScoresScreen();
+          if (tile.cap.isEmpty && tile.label == 'Notifications') screen = const NotificationsScreen();
           if (tile.cap == 'lessons.view' && isStaff) screen = const LessonsScreen();
           if (tile.cap == 'me.payroll' && isStaff) screen = const PayslipsScreen();
           if (tile.cap == 'staff_attendance.mark' && isStaff) screen = const StaffAttendanceScreen();

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/offline.dart';
+import 'core/push.dart';
 import 'core/state.dart';
 import 'core/theme.dart';
 import 'screens/home_screen.dart';
@@ -68,7 +69,14 @@ class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingOb
     final app = ref.watch(appProvider);
     final seed = parseHexColor(app.school?.colorHex);
     final stale = ref.watch(staleProvider);
+    // start push once the user is signed in
+    ref.listen<AppState>(appProvider, (prev, next) {
+      if (next.phase == Phase.ready && prev?.phase != Phase.ready) {
+        ref.read(pushProvider.notifier).start();
+      }
+    });
     return MaterialApp(
+      scaffoldMessengerKey: scaffoldMessengerKey,
       title: 'Recordly',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(seed, Brightness.light),

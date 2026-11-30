@@ -205,6 +205,7 @@ class AppController extends Notifier<AppState> {
   }
 
   Future<void> changeSchool() async {
+    await _removeDevice();
     try {
       await _api.request('POST', state.school?.apiBase ?? '', 'auth/logout',
           body: {}, token: _token);
@@ -239,13 +240,34 @@ class AppController extends Notifier<AppState> {
 
   Future<void> _registerDevice() async {
     try {
-      await authed('POST', 'devices',
-          body: {'device_id': _deviceId(), 'platform': 'android'});
+      final t = _prefs.getString('fcm_token_v1');
+      await authed('POST', 'devices', body: {
+        'device_id': _deviceId(),
+        'platform': 'android',
+        if (t != null && t.isNotEmpty) 'fcm_token': t,
+      });
+    } catch (_) {}
+  }
+
+  /// Called by the push service when Firebase gives this phone a (new) token.
+  Future<void> registerPushToken(String token) async {
+    await _prefs.setString('fcm_token_v1', token);
+    await _registerDevice();
+  }
+
+  /// Best effort: stop push notices to this phone for the current user.
+  Future<void> _removeDevice() async {
+    final school = state.school;
+    if (school == null || _token == null) return;
+    try {
+      await _api.request('POST', school.apiBase, 'devices/remove',
+          body: {'device_id': _deviceId()}, token: _token);
     } catch (_) {}
   }
 
   Future<void> logout({bool all = false}) async {
     final school = state.school;
+    await _removeDevice();
     if (school != null && _token != null) {
       try {
         await _api.request('POST', school.apiBase, 'auth/logout',
