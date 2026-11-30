@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/models.dart';
 import '../core/state.dart';
 import 'attendance_screen.dart';
+import 'leave_screen.dart';
 import 'lessons_screen.dart';
+import 'payslips_screen.dart';
 import 'scores_screen.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
@@ -38,6 +40,7 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('expenses.manage', 'Expenses', Icons.account_balance_wallet),
     _Tile('payroll.manage', 'Payroll', Icons.request_quote),
     _Tile('me.payroll', 'My payslips', Icons.paid),
+    _Tile('leave.request', 'My leave', Icons.event_busy),
     _Tile('leave.approve', 'Leave requests', Icons.beach_access),
     _Tile('students.admit', 'Admit student', Icons.person_add),
     _Tile('announcements.view', 'Announcements', Icons.campaign),
@@ -50,7 +53,10 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('facility.view', 'School facilities', Icons.domain),
   ];
   final seen = <String>{};
-  return all.where((t) => p.can(t.cap) && seen.add(t.label)).toList();
+  // admins review leave on the website, so they do not get the request tile
+  return all
+      .where((t) => p.can(t.cap) && !(t.cap == 'leave.request' && p.isAdmin) && seen.add(t.label))
+      .toList();
 }
 
 class HomeScreen extends ConsumerWidget {
@@ -145,6 +151,8 @@ class _TileCard extends StatelessWidget {
           if (tile.cap == 'attendance.mark') screen = const AttendanceScreen();
           if (tile.cap == 'scores.enter') screen = const ScoresScreen();
           if (tile.cap == 'lessons.view' && isStaff) screen = const LessonsScreen();
+          if (tile.cap == 'me.payroll' && isStaff) screen = const PayslipsScreen();
+          if (tile.cap == 'leave.request' && isStaff) screen = const LeaveScreen();
           if (screen != null) {
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen!));
             return;

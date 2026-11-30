@@ -1,0 +1,5 @@
+RECORDLY APP - PART 5 (my payslips and my leave). Extract at the repository root.
+NEW:      lib/screens/payslips_screen.dart, lib/screens/leave_screen.dart
+REPLACES: lib/screens/home_screen.dart (tiles "My payslips" and "My leave" now open the new screens; admins do not see "My leave")
+No pubspec change. Install recordly_api_part5.zip on the server first.
+CHECKED: nothing was compiled here (no Flutter toolchain available); code follows the patterns of the existing lessons and attendance screens. Please build on GitHub Actions and report any analyzer errors.
