@@ -1,0 +1,4 @@
+Recordly App A5 (SMS settings). Extract at the repo root. Needs A1 installed.
+NEW: lib/screens/settings_sms_screen.dart
+CHANGED: lib/screens/settings_hub_screen.dart
+Checked: bracket balance only. NOT compiled.
