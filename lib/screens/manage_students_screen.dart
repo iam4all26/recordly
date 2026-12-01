@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'students_bulk_screen.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -109,13 +110,33 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
     }
   }
 
+  Future<void> _bulk() async {
+    final msg = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => StudentsBulkScreen(classes: _classes, initialClassId: _classId),
+    ));
+    if (msg != null) {
+      _snack(msg);
+      _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final viewingOld = _sessionId != null && _sessionId != _currentSessionId;
     return Scaffold(
-      appBar: AppBar(title: const Text('Students')),
+      appBar: AppBar(
+        title: const Text('Students'),
+        actions: [
+          if (!_booting)
+            IconButton(
+              tooltip: 'Bulk upload',
+              onPressed: _bulk,
+              icon: const Icon(Icons.upload_file),
+            ),
+        ],
+      ),
       floatingActionButton: _booting
           ? null
           : FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.person_add), label: const Text('Add students')),
