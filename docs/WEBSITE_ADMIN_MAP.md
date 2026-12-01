@@ -128,3 +128,7 @@ Related: `student_session_history` (student_id, class_id, session_id, status; un
 - Balance comes from the global tenants.sms_unit_balance. Provider URL and API key live in the GLOBAL sms_settings table and never reach the phone.
 - Test SMS uses includes/sms_helper.php (SmsHelper) from the API: rate limited to 5 per 10 minutes per admin, costs 1 unit (DND off) or 2 (DND on) per page, logged in sms_unit_usage_log by the helper.
 - Buying units stays on the website (payment redirect + callback). The app shows a copyable link because url_launcher is not installed.
+
+## A6 notes (payroll rules)
+- Deductions live in settings: late_arrival_fee/_deduction_type, absenteeism_fee/_deduction_type, misconduct_fee/_deduction_type (type amount|percentage). finance/payroll_processing.php multiplies the value by the number of events in the month; percentage means percent of the staff member's base salary. The web page updates `WHERE id = 1`; the API uses the real settings row id. The app also rejects negative values and percentages over 100.
+- salary_levels: level_name unique, base_amount > 0; delete refused while users.salary_level_id points at it (same as web). The late cutoff time is edited in General settings, shown read-only here.

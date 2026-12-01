@@ -47,7 +47,7 @@ Each step is one API ZIP and one app ZIP. Status column is for the next sessions
 | A3 | Session and term | `manage_session_term.php` | `GET academics/sessions`, `POST academics/session`, `POST academics/term`, `POST academics/current` | `settings_sessions_screen.dart` | Delivered, awaiting owner test |
 | A4 | Sections, classes, subjects | `manage_sections.php`, `manage_classes.php`, `manage_subjects.php` | `GET/POST academics/sections`, `.../classes`, `.../subjects` | three list and form screens | Delivered 2026-12-01, awaiting owner test |
 | A5 | SMS settings | `admin/settings/sms_settings.php` | `GET sms/settings` (sender, DND, balance), `POST sms/settings`, `POST sms/test` | `settings_sms_screen.dart` | Delivered 2026-12-01, awaiting owner test |
-| A6 | Payroll rules | `deductions_settings.php`, `salary_levels.php` | `GET/POST payroll/deductions`, `GET/POST payroll/levels` | two screens | Not started |
+| A6 | Payroll rules | `deductions_settings.php`, `salary_levels.php` | `GET/POST payroll/deductions`, `GET/POST payroll/levels` | two screens | Delivered 2026-12-01, awaiting owner test |
 | A7 | Holidays and attendance locations | `manage_holidays.php`, `manage_locations.php` | `GET/POST academics/holidays`, `GET/POST attendance/locations` | two screens (location uses phone GPS to fill latitude and longitude) | Not started |
 | A8 | Appearance | `theme_settings.php` | `GET/POST settings/theme` | colour picker row in the hub | Not started |
 | A9 | Payment settings (keys entered in app, never returned) | `payment_settings.php` | `GET payments/methods` (no secrets), `POST payments/toggle`, bank details edit | `settings_payments_screen.dart` | Not started, owner decided: keys also entered in app |
