@@ -1,0 +1,3 @@
+Recordly App A1 Fix. Extract at the repo root.
+CHANGED: lib/screens/settings_general_screen.dart (logo/signature rows: button no longer full width, text no longer squeezed)
+Checked: change is one style line. NOT compiled.

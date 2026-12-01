@@ -428,6 +428,8 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
         busy
             ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
             : OutlinedButton(
+                // The theme makes buttons full width; inside a row that squeezes the text, so set a small width.
+                style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
                 onPressed: () => _pickImage(kind),
                 child: Text(url == null || url.isEmpty ? 'Upload' : 'Change'),
               ),
