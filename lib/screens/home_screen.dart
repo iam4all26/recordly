@@ -20,6 +20,7 @@ import 'admin_overview_screen.dart';
 import 'admin_leaves_screen.dart';
 import 'admit_student_screen.dart';
 import 'manage_students_screen.dart';
+import 'promote_students_screen.dart';
 import 'widgets.dart';
 
 class _Tile {
@@ -58,6 +59,7 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('leave.request', 'My leave', Icons.event_busy),
     _Tile('leave.approve', 'Leave requests', Icons.beach_access),
     _Tile('students.admit', 'Admit student', Icons.person_add),
+    _Tile('students.promote', 'Promote students', Icons.trending_up),
     _Tile('announcements.view', 'Announcements', Icons.campaign),
     _Tile('', 'Notifications', Icons.notifications),
     _Tile('messages.use', 'Messages', Icons.chat),
@@ -98,6 +100,8 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
       return const AdminLeavesScreen();
     case 'students.manage':
       return const ManageStudentsScreen();
+    case 'students.promote':
+      return const PromoteStudentsScreen();
     case 'students.admit':
       return const AdmitStudentScreen();
     case 'fees.collect':
