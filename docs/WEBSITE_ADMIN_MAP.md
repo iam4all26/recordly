@@ -122,3 +122,9 @@ Related: `student_session_history` (student_id, class_id, session_id, status; un
 - Section name must be unique (web relies on a DB error); delete refused while it has classes. `sections.fee_amount` is NOT NULL without default in db_schema.sql; the API inserts without it and retries with 0 if the database insists.
 - Class: section required; optional active teacher (role teacher). Bulk arms create "<name> <arm>" and skip existing names in the same section. Web delete rule: refuse when students exist; the app refuses when ANY table with class_id has rows (students, subjects, assignments...).
 - Subjects: one subject per class by name (term_id kept only to satisfy the FK, set to the current term). Add = "sync" to many classes. The web "merge duplicates" tool is NOT in the app. Delete removes teacher_assignments, subject_frequency, timetable_entries and timetable rows (web rule) but is refused when scores, exams or other tables use the subject (the web leaves orphan scores).
+
+## A5 notes (SMS settings)
+- Sender name saved without spaces (a sender ID cannot contain spaces); web validation: at most 11 alphanumeric characters. Upsert on sms_settings id 1.
+- Balance comes from the global tenants.sms_unit_balance. Provider URL and API key live in the GLOBAL sms_settings table and never reach the phone.
+- Test SMS uses includes/sms_helper.php (SmsHelper) from the API: rate limited to 5 per 10 minutes per admin, costs 1 unit (DND off) or 2 (DND on) per page, logged in sms_unit_usage_log by the helper.
+- Buying units stays on the website (payment redirect + callback). The app shows a copyable link because url_launcher is not installed.
