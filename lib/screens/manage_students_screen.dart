@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'students_bulk_screen.dart';
+import 'students_records_screen.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -134,6 +135,15 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
               tooltip: 'Bulk upload',
               onPressed: _bulk,
               icon: const Icon(Icons.upload_file),
+            ),
+          if (!_booting)
+            IconButton(
+              tooltip: 'Graduate and exit',
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudentsRecordsScreen()));
+                if (mounted) _load();
+              },
+              icon: const Icon(Icons.school_outlined),
             ),
         ],
       ),
