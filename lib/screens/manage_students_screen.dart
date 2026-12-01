@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
@@ -124,6 +126,30 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
     }
   }
 
+  Future<void> _export() async {
+    final all = _classId == null || _query.isNotEmpty;
+    _snack('Preparing the file...');
+    try {
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'students/export', query: {
+        if (_sessionId != null) 'session_id': _sessionId,
+        if (!all) 'class_id': _classId,
+      }) as Map);
+      final name = '${d['filename']}';
+      final saved = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save student list',
+        fileName: name,
+        type: FileType.custom,
+        allowedExtensions: const ['csv'],
+        bytes: utf8.encode('${d['csv']}'),
+      );
+      if (saved != null) _snack('Saved ${d['count']} student(s).');
+    } on ApiException catch (e) {
+      _snack(e.message);
+    } catch (_) {
+      _snack('The file could not be saved.');
+    }
+  }
+
   Future<void> _bulk() async {
     final msg = await Navigator.of(context).push<String>(MaterialPageRoute(
       builder: (_) => StudentsBulkScreen(classes: _classes, initialClassId: _classId),
@@ -143,6 +169,12 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
       appBar: AppBar(
         title: const Text('Students'),
         actions: [
+          if (!_booting)
+            IconButton(
+              tooltip: 'Export CSV',
+              onPressed: _export,
+              icon: const Icon(Icons.download_outlined),
+            ),
           if (!_booting)
             IconButton(
               tooltip: 'Bulk upload',
