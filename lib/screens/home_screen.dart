@@ -19,6 +19,7 @@ import 'staff_attendance_screen.dart';
 import 'admin_overview_screen.dart';
 import 'admin_leaves_screen.dart';
 import 'admit_student_screen.dart';
+import 'manage_students_screen.dart';
 import 'widgets.dart';
 
 class _Tile {
@@ -36,6 +37,7 @@ List<_Tile> _tilesFor(Profile p) {
   final all = <_Tile>[
     _Tile('admin.overview', 'School overview', Icons.dashboard),
     _Tile('settings.manage', 'School settings', Icons.settings_applications),
+    _Tile('students.manage', 'Students', Icons.groups),
     _Tile('students.view', parent ? 'My children' : (student ? 'My profile' : 'Students'), Icons.groups),
     _Tile('staff_attendance.mark', 'Staff sign in', Icons.location_on),
     _Tile('attendance.mark', 'Take attendance', Icons.fact_check),
@@ -94,6 +96,8 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
       return const SettingsHubScreen();
     case 'leave.approve':
       return const AdminLeavesScreen();
+    case 'students.manage':
+      return const ManageStudentsScreen();
     case 'students.admit':
       return const AdmitStudentScreen();
     case 'fees.collect':
