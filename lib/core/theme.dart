@@ -82,7 +82,14 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       elevation: 3,
       backgroundColor: light ? Colors.white : scheme.surface,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: scheme.primaryContainer,
+      indicatorColor: Colors.transparent,
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final on = states.contains(WidgetState.selected);
+        return IconThemeData(
+          size: 26,
+          color: on ? scheme.primary : scheme.onSurfaceVariant,
+        );
+      }),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final on = states.contains(WidgetState.selected);
         return TextStyle(

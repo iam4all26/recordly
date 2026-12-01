@@ -1,4 +1,6 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
@@ -13,21 +15,21 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _id = TextEditingController();
-  final _pw = TextEditingController();
+  String _pin = '';
+  bool _step2 = false;
   bool _busy = false;
-  bool _hide = true;
+  List<String> _keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
   String? _error;
 
   @override
   void dispose() {
     _id.dispose();
-    _pw.dispose();
     super.dispose();
   }
 
   Future<void> _login() async {
-    if (_id.text.trim().isEmpty || _pw.text.isEmpty) {
-      setState(() => _error = 'Enter your login ID and password.');
+    if (_id.text.trim().isEmpty || _pin.length != 6) {
+      setState(() => _error = 'Enter your 6-digit password.');
       return;
     }
     FocusScope.of(context).unfocus();
@@ -36,14 +38,107 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
-      await ref.read(appProvider.notifier).login(_id.text, _pw.text);
+      await ref.read(appProvider.notifier).login(_id.text, _pin);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() {
+        _error = e.message;
+        _pin = '';
+      });
     } catch (_) {
       if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _next() {
+    if (_id.text.trim().isEmpty) {
+      setState(() => _error = 'Enter your username, email or phone.');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _error = null;
+      _pin = '';
+      _step2 = true;
+    });
+  }
+
+  void _digit(String d) {
+    if (_busy || _pin.length >= 6) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _pin += d;
+      _error = null;
+    });
+  }
+
+  void _back() {
+    if (_busy || _pin.isEmpty) return;
+    setState(() => _pin = _pin.substring(0, _pin.length - 1));
+  }
+
+  void _shuffle() {
+    setState(() => _keys = [..._keys]..shuffle(Random()));
+  }
+
+  Widget _pinBoxes(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      for (var i = 0; i < 6; i++)
+        Container(
+          width: 44,
+          height: 52,
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+                color: i == _pin.length ? cs.primary : cs.outlineVariant,
+                width: i == _pin.length ? 2 : 1),
+          ),
+          alignment: Alignment.center,
+          child: i < _pin.length
+              ? Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(color: cs.onSurface, shape: BoxShape.circle))
+              : null,
+        ),
+    ]);
+  }
+
+  Widget _keypad(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    Widget key(Widget child, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.all(5),
+          child: Material(
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: cs.outlineVariant)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _busy ? null : onTap,
+              child: SizedBox(height: 54, child: Center(child: child)),
+            ),
+          ),
+        );
+    Widget digit(String d) => key(
+        Text(d, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+        () => _digit(d));
+    final rows = <Widget>[
+      for (var r = 0; r < 3; r++)
+        Row(children: [
+          for (var c = 0; c < 3; c++) Expanded(child: digit(_keys[r * 3 + c])),
+        ]),
+      Row(children: [
+        Expanded(child: key(const Icon(Icons.shuffle), _shuffle)),
+        Expanded(child: digit(_keys[9])),
+        Expanded(child: key(Icon(Icons.backspace_outlined, color: cs.error), _back)),
+      ]),
+    ];
+    return Column(children: rows);
   }
 
   @override
@@ -95,50 +190,68 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Login to your account',
-                        textAlign: TextAlign.center,
-                        style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: _id,
-                      enabled: !_busy,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      textInputAction: TextInputAction.next,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(
-                        labelText: 'Login ID',
-                        helperText:
-                            'Staff: username, email or phone. Parents: email or phone. Students: registration number.',
-                        helperMaxLines: 3,
-                        prefixIcon: Icon(Icons.person_outline),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: _pw,
-                      enabled: !_busy,
-                      obscureText: _hide,
-                      textInputAction: TextInputAction.go,
-                      onSubmitted: (_) => _login(),
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          icon: Icon(_hide ? Icons.visibility : Icons.visibility_off),
-                          onPressed: () => setState(() => _hide = !_hide),
+                    if (!_step2) ...[
+                      Text('Login to your account',
+                          textAlign: TextAlign.center,
+                          style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 20),
+                      TextField(
+                        controller: _id,
+                        enabled: !_busy,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        textInputAction: TextInputAction.go,
+                        onSubmitted: (_) => _next(),
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Username, email or phone',
+                          helperText: 'Students: use your registration number.',
+                          prefixIcon: Icon(Icons.person_outline),
                         ),
                       ),
-                    ),
-                    if (message != null) ...[
-                      const SizedBox(height: 12),
-                      ErrorBox(message),
+                      if (message != null) ...[
+                        const SizedBox(height: 12),
+                        ErrorBox(message),
+                      ],
+                      const SizedBox(height: 18),
+                      FilledButton(onPressed: _busy ? null : _next, child: const Text('Continue')),
+                    ] else ...[
+                      Row(children: [
+                        Expanded(
+                          child: Text('Welcome ${_id.text.trim()}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                        ),
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() {
+                                    _step2 = false;
+                                    _pin = '';
+                                    _error = null;
+                                  }),
+                          child: const Text('Not you?'),
+                        ),
+                      ]),
+                      const SizedBox(height: 4),
+                      Text('Enter your 6-digit password',
+                          style: t.bodyMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                      const SizedBox(height: 14),
+                      _pinBoxes(context),
+                      if (message != null) ...[
+                        const SizedBox(height: 12),
+                        ErrorBox(message),
+                      ],
+                      const SizedBox(height: 14),
+                      _keypad(context),
+                      const SizedBox(height: 14),
+                      FilledButton(
+                        onPressed: (_busy || _pin.length != 6) ? null : _login,
+                        child: const Text('Sign in'),
+                      ),
                     ],
-                    const SizedBox(height: 18),
-                    FilledButton(
-                      onPressed: _busy ? null : _login,
-                      child: const Text('Sign in'),
-                    ),
                     const SizedBox(height: 4),
                     TextButton(
                       onPressed: _busy

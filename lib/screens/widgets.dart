@@ -261,14 +261,14 @@ class PersonAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: cs.primaryContainer,
-      backgroundImage: has ? NetworkImage(photoUrl!) : null,
-      child: has
-          ? null
-          : Text(_initials,
-              style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: radius * 0.72,
-                  color: cs.onPrimaryContainer)),
+      // Initials stay underneath, so a picture that fails to load still shows the person's initials.
+      foregroundImage: has ? NetworkImage(photoUrl!) : null,
+      onForegroundImageError: has ? (_, __) {} : null,
+      child: Text(_initials,
+          style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: radius * 0.72,
+              color: cs.onPrimaryContainer)),
     );
   }
 }
