@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'students_bulk_screen.dart';
+import 'student_profile_screen.dart';
 import 'students_records_screen.dart';
 import 'widgets.dart';
 
@@ -83,6 +84,18 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  Future<void> _open(Map<String, dynamic> s) async {
+    final r = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => StudentProfileScreen(studentId: (s['id'] as num).toInt(), name: '${s['name']}'),
+    ));
+    if (!mounted) return;
+    if (r == 'edit') {
+      await _edit(s);
+    } else if (r == 'changed') {
+      _load();
+    }
   }
 
   Future<void> _edit(Map<String, dynamic> s) async {
@@ -245,8 +258,8 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
                                         if ((s['gender'] ?? '').toString().isNotEmpty) '${s['gender']}',
                                         if (scholarship) 'Scholarship',
                                       ].join('  |  ')),
-                                      trailing: const Icon(Icons.edit_outlined),
-                                      onTap: () => _edit(s),
+                                      trailing: const Icon(Icons.chevron_right),
+                                      onTap: () => _open(s),
                                     ),
                                   );
                                 },
