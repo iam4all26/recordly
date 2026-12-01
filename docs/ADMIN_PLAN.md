@@ -41,16 +41,16 @@ Each step is one API ZIP and one app ZIP. Status column is for the next sessions
 
 | Step | Feature | Web source | API endpoints (new) | App screens | Status |
 |---|---|---|---|---|---|
-| A0 | Foundation: capabilities, audit table, settings hub screen, shared settings widgets | `permissions_config.php`, `hub.php` | none (caps only) | `settings_hub_screen.dart`, widgets | Not started |
-| A1 | General settings | `admin/settings/settings.php` | `GET settings/general`, `POST settings/general` | `settings_general_screen.dart` (profile, assessment, period, attendance rules, switches) | Not started |
-| A2 | Logo and signature upload | same page | `POST settings/image` (multipart: kind logo or signature) | in A1 screen with image picker | Not started |
+| A0 | Foundation: capabilities, audit table, settings hub screen, shared settings widgets | `permissions_config.php`, `hub.php` | none (caps only) | `settings_hub_screen.dart`, widgets | Delivered, awaiting test |
+| A1 | General settings | `admin/settings/settings.php` | `GET settings/general`, `POST settings/general` | `settings_general_screen.dart` (profile, assessment, period, attendance rules, switches) | Delivered, awaiting test |
+| A2 | Logo and signature upload | same page | `POST settings/image` (multipart: kind logo or signature) | in A1 screen with image picker | Delivered, awaiting test |
 | A3 | Session and term | `manage_session_term.php` | `GET academics/sessions`, `POST academics/session`, `POST academics/term`, `POST academics/current` | `settings_sessions_screen.dart` | Not started |
 | A4 | Sections, classes, subjects | `manage_sections.php`, `manage_classes.php`, `manage_subjects.php` | `GET/POST academics/sections`, `.../classes`, `.../subjects` | three list and form screens | Not started |
 | A5 | SMS settings | `admin/settings/sms_settings.php` | `GET sms/settings` (sender, DND, balance), `POST sms/settings`, `POST sms/test` | `settings_sms_screen.dart` | Not started |
 | A6 | Payroll rules | `deductions_settings.php`, `salary_levels.php` | `GET/POST payroll/deductions`, `GET/POST payroll/levels` | two screens | Not started |
 | A7 | Holidays and attendance locations | `manage_holidays.php`, `manage_locations.php` | `GET/POST academics/holidays`, `GET/POST attendance/locations` | two screens (location uses phone GPS to fill latitude and longitude) | Not started |
 | A8 | Appearance | `theme_settings.php` | `GET/POST settings/theme` | colour picker row in the hub | Not started |
-| A9 | Payment settings (masked) | `payment_settings.php` | `GET payments/methods` (no secrets), `POST payments/toggle`, bank details edit | `settings_payments_screen.dart` | Not started, needs owner decision Q2 |
+| A9 | Payment settings (keys entered in app, never returned) | `payment_settings.php` | `GET payments/methods` (no secrets), `POST payments/toggle`, bank details edit | `settings_payments_screen.dart` | Not started, owner decided: keys also entered in app |
 | A10 | Announcements | `manage_notifications.php` | `GET/POST announcements` | announcements screen (push already exists) | Not started |
 
 Order rationale: A1 and A3 first because every other feature reads the current session and term. A5 early because SMS is the most requested setting. A9 last because it carries the most risk.
@@ -88,7 +88,7 @@ Order rationale: A1 and A3 first because every other feature reads the current s
 ## 5. Phase C: the rest of the admin hub (later)
 Staff accounts and roles, fees set-up (levies, assign fees), payroll runs and loans, report sheets and report settings, timetable and assignments, CBT, SMS sending and history, facilities (hostel, transport, library, store, gate), ID cards, certificates. Use `admin/hub.php` as the checklist. Each gets the same two-ZIP treatment.
 
-## 6. Open questions for the owner (answer when convenient; defaults in bold)
+## 6. Owner decisions (answered 2026-12-01: start with general settings; keys also in app; admin only; file_picker yes; 500 rows). Original questions:
 1. Order: start with A0 and A1 (**yes**), or SMS first?
 2. Payment gateways on the phone: **view and toggle only; keys stay on the website**, or allow entering keys on the phone?
 3. Allow the head teacher or ICT officer to use any settings screen? **Admin only for now.**

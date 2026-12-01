@@ -204,9 +204,9 @@ Decision by the owner: finish the admin screens first because the other roles re
 ### 8.3 Progress (update after every delivery)
 | Step | What | Status |
 |---|---|---|
-| A0 | Settings foundation: capabilities, audit table, settings hub | Not started |
-| A1 | General settings | Not started |
-| A2 | Logo and signature upload | Not started |
+| A0 | Settings foundation: capabilities, audit table, settings hub | Delivered 2026-12-01, awaiting owner test |
+| A1 | General settings | Delivered 2026-12-01, awaiting owner test |
+| A2 | Logo and signature upload | Delivered 2026-12-01, awaiting owner test |
 | A3 | Session and term | Not started |
 | A4 | Sections, classes, subjects | Not started |
 | A5 | SMS settings | Not started |
@@ -218,5 +218,5 @@ Decision by the owner: finish the admin screens first because the other roles re
 | B1 to B7 | Students: list, edit, add, bulk upload, promotion, status actions, photos and logins | Not started |
 
 ### 8.4 Next action
-Owner answers the open questions in `docs/ADMIN_PLAN.md` section 6 (defaults are listed), then step A0 and A1 are built together: one API ZIP and one app ZIP, delivered with a short manifest, then wait for the owner's test.
+Owner decisions (2026-12-01): start with general settings; payment gateway keys are ALSO entered in the app (accept on write, never return values, show has_value); all settings admin-only; `file_picker` added; bulk upload max 500 rows. A0, A1, A2 delivered (Recordly_API_A1.zip, Recordly_App_A1.zip). Next: wait for the owner's test, then A3 (session and term).
 
