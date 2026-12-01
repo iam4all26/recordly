@@ -3,6 +3,8 @@
 Owner: Usama Musa Gudu (Elguduwis). Product: Recordly, a multi-tenant school management system.
 Use this note to continue the work in another AI tool. Read sections 1 and 2 first.
 
+NEW (2026-12-01): the UI redesign is finished (see `RECORDLY_UI_GUIDE.md`) and the admin plan is written. For admin work read section 8, then `docs/ADMIN_PLAN.md` and `docs/WEBSITE_ADMIN_MAP.md`.
+
 ## 0. Progress by part (read this first)
 
 | Part | What | Status |
@@ -187,3 +189,34 @@ Test status:
 - `tenants` columns seen: school_name, subdomain, db_name, db_user, db_pass, status (active/suspended/expired), plan_slug, subscription_expires, is_trial, logo, logo_synced_at, admin_username/email/phone.
 - School logos live in the shared `public_html/assets/img/logo_<uniqid>.<ext>`; passports in `/uploads/passports/`.
 - Tenant pages use compiled `/assets/css/tailwind.min.css` (some shades are missing, so new UI uses scoped inline CSS); super admin pages load Tailwind from the CDN and Font Awesome 6.
+
+## 8. UI redesign and admin plan (added 2026-12-01)
+
+### 8.1 UI redesign (done)
+Redesigns 1 to 6 are applied and built by the owner (new theme, splash and welcome, school lookup and sign-in, home with bottom bar, every screen restyled, modern selection controls). Rules and the widget kit are in `RECORDLY_UI_GUIDE.md`. Never use `DropdownButtonFormField`; use `PickField`.
+
+### 8.2 Current focus: the admin role
+Decision by the owner: finish the admin screens first because the other roles reuse them. Order: school settings (general, SMS and the rest of the admin settings), then students (list, edit, bulk upload, promotion and the status actions).
+- Plan with steps, endpoints, screens, rules to copy and open questions: `docs/ADMIN_PLAN.md`.
+- Facts read from the website code (settings pages, tables, student rules): `docs/WEBSITE_ADMIN_MAP.md`.
+- Source used: the owner's cPanel backup `m-files-20261130-034130.zip` and `db_schema_4.sql`. WARNING: that backup contains only Part 1 of `api/v1`; the live server has Parts 2 to 8b. Base API work on the owner's `v1.zip`, never overwrite the live `api/v1` with the backup.
+
+### 8.3 Progress (update after every delivery)
+| Step | What | Status |
+|---|---|---|
+| A0 | Settings foundation: capabilities, audit table, settings hub | Not started |
+| A1 | General settings | Not started |
+| A2 | Logo and signature upload | Not started |
+| A3 | Session and term | Not started |
+| A4 | Sections, classes, subjects | Not started |
+| A5 | SMS settings | Not started |
+| A6 | Payroll rules | Not started |
+| A7 | Holidays and attendance locations | Not started |
+| A8 | Appearance | Not started |
+| A9 | Payment settings (masked) | Not started, needs owner decision |
+| A10 | Announcements | Not started |
+| B1 to B7 | Students: list, edit, add, bulk upload, promotion, status actions, photos and logins | Not started |
+
+### 8.4 Next action
+Owner answers the open questions in `docs/ADMIN_PLAN.md` section 6 (defaults are listed), then step A0 and A1 are built together: one API ZIP and one app ZIP, delivered with a short manifest, then wait for the owner's test.
+
