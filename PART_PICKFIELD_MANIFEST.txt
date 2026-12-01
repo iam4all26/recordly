@@ -1,0 +1,4 @@
+Modern selector everywhere. Extract at the repo root (after Recordly_App_B4.zip, because manage_students_screen.dart here includes the bulk upload button).
+Changed: lib/screens/manage_students_screen.dart (7 dropdowns -> PickField), lib/screens/promote_students_screen.dart (2 dropdowns -> PickField)
+Admit student and Payments screens had no plain dropdowns left in the repo, so they are unchanged.
+Checked: names only (PickField takes the same parameters); not compiled. No API change.

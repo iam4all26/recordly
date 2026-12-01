@@ -171,7 +171,7 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Row(children: [
                   Expanded(
-                    child: DropdownButtonFormField<int>(
+                    child: PickField<int>(
                       isExpanded: true,
                       value: _sessionId,
                       decoration: const InputDecoration(labelText: 'Session'),
@@ -184,7 +184,7 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: DropdownButtonFormField<int>(
+                    child: PickField<int>(
                       isExpanded: true,
                       value: _query.isEmpty ? _classId : null,
                       decoration: InputDecoration(labelText: 'Class', enabled: _query.isEmpty),
@@ -347,7 +347,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
           if (_error != null) ErrorBox(_error!),
           TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Full name *')),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
+          PickField<String>(
             value: ['Male', 'Female'].contains(_gender) ? _gender : null,
             decoration: const InputDecoration(labelText: 'Gender'),
             items: const [DropdownMenuItem(value: 'Male', child: Text('Male')), DropdownMenuItem(value: 'Female', child: Text('Female'))],
@@ -360,7 +360,7 @@ class _EditSheetState extends ConsumerState<_EditSheet> {
           const SizedBox(height: 12),
           TextField(controller: _address, decoration: const InputDecoration(labelText: 'Address')),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
+          PickField<String>(
             value: _type == 'scholarship' ? 'scholarship' : 'regular',
             decoration: const InputDecoration(labelText: 'Student type'),
             items: const [DropdownMenuItem(value: 'regular', child: Text('Regular')), DropdownMenuItem(value: 'scholarship', child: Text('Scholarship'))],
@@ -451,14 +451,14 @@ class _AddSheetState extends ConsumerState<_AddSheet> {
           Text('Add students', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           if (_error != null) ErrorBox(_error!),
-          DropdownButtonFormField<int>(
+          PickField<int>(
             value: _classId,
             decoration: const InputDecoration(labelText: 'Class *'),
             items: widget.classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
             onChanged: (v) => _classId = v,
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
+          PickField<String>(
             value: _intake,
             decoration: const InputDecoration(labelText: 'Intake'),
             items: const [
@@ -468,7 +468,7 @@ class _AddSheetState extends ConsumerState<_AddSheet> {
             onChanged: (v) => _intake = v ?? 'existing',
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
+          PickField<String>(
             value: _type,
             decoration: const InputDecoration(labelText: 'Default student type'),
             items: const [DropdownMenuItem(value: 'regular', child: Text('Regular')), DropdownMenuItem(value: 'scholarship', child: Text('Scholarship'))],

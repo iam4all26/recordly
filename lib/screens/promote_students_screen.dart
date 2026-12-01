@@ -163,7 +163,7 @@ class _PromoteTabState extends ConsumerState<_PromoteTab> with AutomaticKeepAliv
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ),
-      DropdownButtonFormField<int>(
+      PickField<int>(
         value: _from,
         decoration: const InputDecoration(labelText: 'Promote from'),
         items: items,
@@ -174,7 +174,7 @@ class _PromoteTabState extends ConsumerState<_PromoteTab> with AutomaticKeepAliv
         },
       ),
       const SizedBox(height: 12),
-      DropdownButtonFormField<int>(
+      PickField<int>(
         value: _to,
         decoration: const InputDecoration(labelText: 'Promote to'),
         items: items,
