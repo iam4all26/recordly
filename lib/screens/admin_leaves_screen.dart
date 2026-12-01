@@ -87,6 +87,7 @@ class _AdminLeavesScreenState extends ConsumerState<AdminLeavesScreen> {
           child: SizedBox(
             width: double.infinity,
             child: SegmentedButton<String>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: 'pending', label: Text('Pending')),
                 ButtonSegment(value: 'approved', label: Text('Approved')),

@@ -212,7 +212,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    DropdownButtonFormField<int>(
+                    PickField<int>(
                       value: _classId,
                       decoration: const InputDecoration(labelText: 'Class'),
                       items: [
@@ -226,7 +226,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
                       },
                     ),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<int>(
+                    PickField<int>(
                       value: _subjectId,
                       decoration: const InputDecoration(labelText: 'Subject'),
                       items: [
@@ -243,7 +243,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
                     ),
                     if (_canPickTerm) ...[
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<int>(
+                      PickField<int>(
                         value: _termId,
                         decoration: const InputDecoration(labelText: 'Term'),
                         items: [

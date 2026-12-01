@@ -271,7 +271,7 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: Column(children: [
-                        DropdownButtonFormField<int>(
+                        PickField<int>(
                           value: _classId,
                           decoration: const InputDecoration(labelText: 'Class'),
                           items: [
@@ -288,7 +288,7 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
                                 },
                         ),
                         const SizedBox(height: 12),
-                        DropdownButtonFormField<int>(
+                        PickField<int>(
                           value: _subjectId,
                           decoration: const InputDecoration(labelText: 'Subject'),
                           items: [

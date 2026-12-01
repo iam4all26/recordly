@@ -93,7 +93,7 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
           Expanded(
-            child: DropdownButtonFormField<int>(
+            child: PickField<int>(
               value: _sessionId,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Session'),
@@ -111,7 +111,7 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: DropdownButtonFormField<int>(
+            child: PickField<int>(
               value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Term'),

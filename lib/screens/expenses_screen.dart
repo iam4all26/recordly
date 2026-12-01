@@ -107,7 +107,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(children: [
               Expanded(
-                child: DropdownButtonFormField<int>(
+                child: PickField<int>(
                   value: _sessionId,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Session'),
@@ -125,7 +125,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: DropdownButtonFormField<int>(
+                child: PickField<int>(
                   value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Term'),

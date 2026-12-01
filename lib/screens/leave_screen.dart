@@ -255,7 +255,7 @@ class _LeaveFormState extends ConsumerState<_LeaveForm> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Request leave', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
+          PickField<String>(
             value: _type,
             decoration: const InputDecoration(labelText: 'Leave type'),
             items: [for (final t in widget.types) DropdownMenuItem(value: t, child: Text(t))],

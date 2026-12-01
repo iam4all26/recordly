@@ -18,6 +18,7 @@ Owner confirmed Redesign 1 built and installed on a phone ("it's indeed redesign
 | 3 | Recordly_UI_Redesign_3.zip | `attendance_screen.dart`, `scores_screen.dart`, `lessons_screen.dart` | Delivered, awaiting build result |
 | 4 | Recordly_UI_Redesign_4.zip | `fees_screen.dart`, `receipt_screen.dart`, `fee_report_screen.dart`, `expenses_screen.dart` | Delivered, awaiting build result |
 | 5 | Recordly_UI_Redesign_5.zip | `staff_attendance_screen.dart`, `payslips_screen.dart`, `leave_screen.dart`, `notifications_screen.dart`, `setup_screen.dart`, this guide | Delivered, awaiting build result |
+| 6 | Recordly_UI_Redesign_6.zip | `theme.dart`, `widgets.dart` (adds `PickField`), 10 screens that had dropdowns, `admin_leaves_screen.dart` | Modern selection controls everywhere; delivered, awaiting build result |
 
 Install order: extract 1, 2, 3, 4, 5 at the repository root, replacing files. Batches 2 to 5 need Batch 1 (they use the widget kit in `widgets.dart`).
 No pubspec, API, workflow or asset change in any batch. No new packages.
@@ -43,6 +44,8 @@ Mockup look: deep Recordly blue, white rounded cards on a light grey page, bold 
 - `StatTile(icon, label, value, color, onTap)`: dashboard number card.
 - `SectionTitle(text)`: bold block heading.
 - `PersonAvatar(photoUrl, name, radius)`: photo or initials.
+
+Selection controls (Batch 6): NEVER use `DropdownButtonFormField`. Use `PickField<T>` from `widgets.dart` (same parameters: `value`, `decoration` with `labelText`, `items` as `DropdownMenuItem`s whose child is a `Text`, `onChanged`; `onChanged: null` disables it). It looks like an input field and opens a rounded bottom sheet with a tick on the current choice and a search box when there are more than 7 options. The theme also restyles bottom sheets (rounded top, drag handle), dialogs, date pickers, `SegmentedButton` (use `showSelectedIcon: false`), checkboxes and switches. Use `DialogThemeData` (Flutter 3.27 or newer).
 
 Status badge pattern (used everywhere): `color.withValues(alpha: 0.14)` background, same-colour bold 12 px text, pill radius 20, NO border. Colours: green `#12A150`/`Colors.green.shade600` for done/paid/approved, orange for pending, red for rejected/unpaid.
 

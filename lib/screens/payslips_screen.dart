@@ -93,7 +93,7 @@ class _PayslipsScreenState extends ConsumerState<PayslipsScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             if (_sessions.isNotEmpty)
-              DropdownButtonFormField<int>(
+              PickField<int>(
                 value: _sessions.any((s) => s['id'] == _sessionId) ? _sessionId : null,
                 decoration: const InputDecoration(labelText: 'Session'),
                 items: [
@@ -108,7 +108,7 @@ class _PayslipsScreenState extends ConsumerState<PayslipsScreen> {
               ),
             const SizedBox(height: 12),
             if (_terms.isNotEmpty)
-              DropdownButtonFormField<int>(
+              PickField<int>(
                 value: _terms.any((t) => t['id'] == _termId) ? _termId : null,
                 decoration: const InputDecoration(labelText: 'Term'),
                 items: [

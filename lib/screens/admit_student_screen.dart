@@ -189,7 +189,7 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
           TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Parent phone')),
         ]),
         _section(context, 'Class and session', Icons.class_, accentAt(4), [
-          DropdownButtonFormField<int>(
+          PickField<int>(
             value: _sessionId,
             decoration: const InputDecoration(labelText: 'Session *'),
             items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
@@ -203,7 +203,7 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
             },
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
+          PickField<int>(
             value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
             decoration: const InputDecoration(labelText: 'Term *'),
             items: _termsOfSession.map((t) => DropdownMenuItem(value: (t['id'] as num).toInt(), child: Text('${t['name']}'))).toList(),
@@ -213,7 +213,7 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
             },
           ),
           const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
+          PickField<int>(
             value: _classId,
             decoration: const InputDecoration(labelText: 'Class *'),
             items: _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),

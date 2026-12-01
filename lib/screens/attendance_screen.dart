@@ -287,7 +287,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: Column(children: [
-                        DropdownButtonFormField<int>(
+                        PickField<int>(
                           value: _classId,
                           decoration: const InputDecoration(labelText: 'Class'),
                           items: [

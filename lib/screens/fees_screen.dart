@@ -165,7 +165,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                 child: Column(children: [
                   Row(children: [
                     Expanded(
-                      child: DropdownButtonFormField<int>(
+                      child: PickField<int>(
                         value: _sessionId,
                         isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Session'),
@@ -186,7 +186,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: DropdownButtonFormField<int>(
+                      child: PickField<int>(
                         value: _termId,
                         isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Term'),
@@ -203,7 +203,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                     ),
                   ]),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
+                  PickField<int>(
                     value: _classId,
                     decoration: const InputDecoration(labelText: 'Class'),
                     items: [
@@ -568,7 +568,7 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: DropdownButtonFormField<int?>(
+          child: PickField<int?>(
             value: _classId,
             decoration: const InputDecoration(labelText: 'Class'),
             items: [

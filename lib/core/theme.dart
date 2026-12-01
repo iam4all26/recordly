@@ -92,6 +92,61 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
         );
       }),
     ),
+        bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: light ? Colors.white : scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: light ? Colors.white : scheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w800,
+        color: scheme.onSurface,
+      ),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: light ? Colors.white : scheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      headerBackgroundColor: scheme.primary,
+      headerForegroundColor: scheme.onPrimary,
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+        side: WidgetStatePropertyAll(BorderSide(color: border)),
+        backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) =>
+            states.contains(WidgetState.selected)
+                ? scheme.primary
+                : (light ? Colors.white : Colors.transparent)),
+        foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) =>
+            states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.onSurface),
+        textStyle: const WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w700)),
+      ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      side: WidgetStateBorderSide.resolveWith((states) => BorderSide(
+            color: states.contains(WidgetState.selected) ? scheme.primary : scheme.outline,
+            width: 1.8,
+          )),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith<Color?>((states) =>
+          states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.outline),
+      trackColor: WidgetStateProperty.resolveWith<Color?>((states) =>
+          states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.surfaceContainerHighest),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
     dividerTheme: DividerThemeData(color: border, space: 1, thickness: 1),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

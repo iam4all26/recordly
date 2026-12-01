@@ -138,7 +138,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           const SizedBox(height: 28),
           Text('Send a notification to staff', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
+          PickField<String>(
             value: _audience,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Send to'),

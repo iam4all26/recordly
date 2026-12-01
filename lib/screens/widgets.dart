@@ -272,3 +272,177 @@ class PersonAvatar extends StatelessWidget {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Modern selector: replaces the old dropdown menu everywhere.
+// Looks like an input field; tapping opens a rounded bottom sheet with the
+// choices, a tick on the current one, and a search box for long lists.
+// Same parameters as DropdownButtonFormField, so screens only change the name.
+// ---------------------------------------------------------------------------
+
+class _Picked<T> {
+  final T? value;
+  const _Picked(this.value);
+}
+
+class PickField<T> extends StatelessWidget {
+  final T? value;
+  final InputDecoration decoration;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?>? onChanged;
+  final bool isExpanded; // kept for easy switching from DropdownButtonFormField; the field is always full width
+
+  const PickField({
+    super.key,
+    this.value,
+    this.decoration = const InputDecoration(),
+    required this.items,
+    this.onChanged,
+    this.isExpanded = true,
+  });
+
+  static String labelOf<T>(DropdownMenuItem<T> i) {
+    final c = i.child;
+    if (c is Text) return c.data ?? c.textSpan?.toPlainText() ?? '';
+    return '';
+  }
+
+  Future<void> _open(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    final picked = await showModalBottomSheet<_Picked<T>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _PickSheet<T>(
+        title: decoration.labelText ?? 'Choose',
+        items: items,
+        value: value,
+      ),
+    );
+    if (picked != null && onChanged != null) onChanged!(picked.value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final enabled = onChanged != null && items.isNotEmpty;
+    final i = items.indexWhere((e) => e.value == value);
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: enabled ? () => _open(context) : null,
+      child: InputDecorator(
+        isEmpty: i < 0,
+        decoration: decoration.copyWith(
+          enabled: enabled,
+          suffixIcon: Icon(Icons.keyboard_arrow_down_rounded,
+              color: enabled ? cs.onSurfaceVariant : cs.onSurface.withValues(alpha: 0.38)),
+        ),
+        child: Text(
+          i < 0 ? '' : labelOf(items[i]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: enabled ? cs.onSurface : cs.onSurface.withValues(alpha: 0.38),
+              ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PickSheet<T> extends StatefulWidget {
+  final String title;
+  final List<DropdownMenuItem<T>> items;
+  final T? value;
+  const _PickSheet({required this.title, required this.items, required this.value});
+
+  @override
+  State<_PickSheet<T>> createState() => _PickSheetState<T>();
+}
+
+class _PickSheetState<T> extends State<_PickSheet<T>> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final q = _q.toLowerCase();
+    final shown = widget.items
+        .where((e) => q.isEmpty || PickField.labelOf<T>(e).toLowerCase().contains(q))
+        .toList();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+              child: Text(widget.title, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+            if (widget.items.length > 7)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: TextField(
+                  onChanged: (v) => setState(() => _q = v.trim()),
+                  decoration: const InputDecoration(
+                    hintText: 'Search',
+                    prefixIcon: Icon(Icons.search),
+                    isDense: true,
+                  ),
+                ),
+              ),
+            Flexible(
+              child: shown.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: Text('Nothing matches.')),
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                      itemCount: shown.length,
+                      itemBuilder: (context, i) {
+                        final it = shown[i];
+                        final sel = it.value == widget.value;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Material(
+                            color: sel
+                                ? cs.primaryContainer
+                                : cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => Navigator.of(context).pop(_Picked<T>(it.value)),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                child: Row(children: [
+                                  Expanded(
+                                    child: Text(
+                                      PickField.labelOf<T>(it),
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                                        color: sel ? cs.onPrimaryContainer : cs.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  if (sel) Icon(Icons.check_circle, color: cs.primary),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
