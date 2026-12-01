@@ -117,3 +117,8 @@ Related: `student_session_history` (student_id, class_id, session_id, status; un
 - `terms.status` is enum active|completed in db_schema.sql; the website form also offers "inactive", so the app offers only active and completed.
 - The website deletes a session or term together with fees, payments, subjects, report sheets and more. The app refuses to delete when any table with session_id or term_id has rows (looked up from information_schema) and says which tables; deleting such data stays on the website.
 - Setting a session active uses its first term unless a term is chosen (the website always uses the first).
+
+## A4 notes (sections, classes, subjects)
+- Section name must be unique (web relies on a DB error); delete refused while it has classes. `sections.fee_amount` is NOT NULL without default in db_schema.sql; the API inserts without it and retries with 0 if the database insists.
+- Class: section required; optional active teacher (role teacher). Bulk arms create "<name> <arm>" and skip existing names in the same section. Web delete rule: refuse when students exist; the app refuses when ANY table with class_id has rows (students, subjects, assignments...).
+- Subjects: one subject per class by name (term_id kept only to satisfy the FK, set to the current term). Add = "sync" to many classes. The web "merge duplicates" tool is NOT in the app. Delete removes teacher_assignments, subject_frequency, timetable_entries and timetable rows (web rule) but is refused when scores, exams or other tables use the subject (the web leaves orphan scores).

@@ -1,0 +1,4 @@
+Recordly App A4 (classes and subjects). Extract at the repo root. Needs A1 and A3 installed.
+NEW: lib/screens/settings_structure_screen.dart (tabs: Sections, Classes, Subjects)
+CHANGED: lib/screens/settings_hub_screen.dart
+Checked: bracket balance only. NOT compiled.

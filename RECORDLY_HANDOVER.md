@@ -207,8 +207,8 @@ Decision by the owner: finish the admin screens first because the other roles re
 | A0 | Settings foundation: capabilities, audit table, settings hub | Built and confirmed by owner |
 | A1 | General settings | Built and confirmed by owner |
 | A2 | Logo and signature upload | Built and confirmed by owner |
-| A3 | Session and term | Delivered 2026-12-01, awaiting owner test |
-| A4 | Sections, classes, subjects | Not started |
+| A3 | Session and term | Delivered, awaiting owner test |
+| A4 | Sections, classes, subjects | Delivered 2026-12-01, awaiting owner test |
 | A5 | SMS settings | Not started |
 | A6 | Payroll rules | Not started |
 | A7 | Holidays and attendance locations | Not started |
@@ -218,5 +218,5 @@ Decision by the owner: finish the admin screens first because the other roles re
 | B1 to B7 | Students: list, edit, add, bulk upload, promotion, status actions, photos and logins | Not started |
 
 ### 8.4 Next action
-Owner decisions (2026-12-01): start with general settings; payment gateway keys are ALSO entered in the app (accept on write, never return values, show has_value); all settings admin-only; `file_picker` added; bulk upload max 500 rows. A0, A1, A2 delivered (Recordly_API_A1.zip, Recordly_App_A1.zip). A0-A2 confirmed built by owner. A3 (session and term) delivered; delete is allowed only for empty sessions/periods (website still wipes data). Next: A4 after the owner's A3 test.
+Owner decisions (2026-12-01): start with general settings; payment gateway keys are ALSO entered in the app (accept on write, never return values, show has_value); all settings admin-only; `file_picker` added; bulk upload max 500 rows. A0, A1, A2 delivered (Recordly_API_A1.zip, Recordly_App_A1.zip). A0-A2 confirmed built by owner. A3 (session and term) delivered; delete is allowed only for empty sessions/periods (website still wipes data). A4 (sections, classes, subjects) delivered. Next: A5 SMS settings after the owner's A3/A4 tests.
 

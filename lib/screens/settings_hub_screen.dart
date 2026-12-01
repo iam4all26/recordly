@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
 import 'settings_general_screen.dart';
 import 'settings_sessions_screen.dart';
+import 'settings_structure_screen.dart';
 import 'widgets.dart';
 
 class _Item {
@@ -26,7 +27,8 @@ class SettingsHubScreen extends ConsumerWidget {
           Icons.tune, GeneralSettingsScreen()),
       const _Item('Session and term', 'Create sessions and terms, choose the active one',
           Icons.calendar_month, SettingsSessionsScreen()),
-      const _Item('Classes and subjects', 'Sections, classes, subjects', Icons.class_),
+      const _Item('Classes and subjects', 'Sections, classes, subjects', Icons.class_,
+          SettingsStructureScreen()),
       const _Item('SMS settings', 'Sender name, balance, test message', Icons.sms),
       const _Item('Payroll rules', 'Deductions and salary levels', Icons.payments),
       const _Item('Holidays and locations', 'School holidays, attendance locations', Icons.event),
