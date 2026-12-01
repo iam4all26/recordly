@@ -1,0 +1,5 @@
+Recordly App C1 - Staff management
+ lib/screens/manage_staff_screen.dart (new)
+ lib/screens/staff_form_screen.dart (new)
+ lib/screens/home_screen.dart (REPLACE; adds Staff tile for admin)
+Needs API C1. Not compiled (no Flutter in sandbox). If home_screen.dart was changed since the last build, add only the import, the Staff tile and the staff.manage case.
