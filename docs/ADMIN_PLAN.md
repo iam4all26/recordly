@@ -41,10 +41,10 @@ Each step is one API ZIP and one app ZIP. Status column is for the next sessions
 
 | Step | Feature | Web source | API endpoints (new) | App screens | Status |
 |---|---|---|---|---|---|
-| A0 | Foundation: capabilities, audit table, settings hub screen, shared settings widgets | `permissions_config.php`, `hub.php` | none (caps only) | `settings_hub_screen.dart`, widgets | Delivered, awaiting test |
-| A1 | General settings | `admin/settings/settings.php` | `GET settings/general`, `POST settings/general` | `settings_general_screen.dart` (profile, assessment, period, attendance rules, switches) | Delivered, awaiting test |
-| A2 | Logo and signature upload | same page | `POST settings/image` (multipart: kind logo or signature) | in A1 screen with image picker | Delivered, awaiting test |
-| A3 | Session and term | `manage_session_term.php` | `GET academics/sessions`, `POST academics/session`, `POST academics/term`, `POST academics/current` | `settings_sessions_screen.dart` | Not started |
+| A0 | Foundation: capabilities, audit table, settings hub screen, shared settings widgets | `permissions_config.php`, `hub.php` | none (caps only) | `settings_hub_screen.dart`, widgets | Built and confirmed by owner |
+| A1 | General settings | `admin/settings/settings.php` | `GET settings/general`, `POST settings/general` | `settings_general_screen.dart` (profile, assessment, period, attendance rules, switches) | Built and confirmed by owner |
+| A2 | Logo and signature upload | same page | `POST settings/image` (multipart: kind logo or signature) | in A1 screen with image picker | Built and confirmed by owner |
+| A3 | Session and term | `manage_session_term.php` | `GET academics/sessions`, `POST academics/session`, `POST academics/term`, `POST academics/current` | `settings_sessions_screen.dart` | Delivered 2026-12-01, awaiting owner test |
 | A4 | Sections, classes, subjects | `manage_sections.php`, `manage_classes.php`, `manage_subjects.php` | `GET/POST academics/sections`, `.../classes`, `.../subjects` | three list and form screens | Not started |
 | A5 | SMS settings | `admin/settings/sms_settings.php` | `GET sms/settings` (sender, DND, balance), `POST sms/settings`, `POST sms/test` | `settings_sms_screen.dart` | Not started |
 | A6 | Payroll rules | `deductions_settings.php`, `salary_levels.php` | `GET/POST payroll/deductions`, `GET/POST payroll/levels` | two screens | Not started |

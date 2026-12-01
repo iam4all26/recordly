@@ -112,3 +112,8 @@ Related: `student_session_history` (student_id, class_id, session_id, status; un
 - Self-creating tables (no SQL for the owner to run) for anything new.
 - Replies: `api_ok($data)` gives `{ok:true,data:...}`; errors: `api_fail(status, code, message)`. Money in naira numbers. Dates `YYYY-MM-DD`.
 - The app builds its menu from capability names (`home_screen.dart` `_tilesFor` and `_screenFor`).
+
+## A3 notes (sessions and terms)
+- `terms.status` is enum active|completed in db_schema.sql; the website form also offers "inactive", so the app offers only active and completed.
+- The website deletes a session or term together with fees, payments, subjects, report sheets and more. The app refuses to delete when any table with session_id or term_id has rows (looked up from information_schema) and says which tables; deleting such data stays on the website.
+- Setting a session active uses its first term unless a term is chosen (the website always uses the first).
