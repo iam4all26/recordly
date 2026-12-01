@@ -12,6 +12,7 @@ import 'payslips_screen.dart';
 import 'scores_screen.dart';
 import 'notifications_screen.dart';
 import 'settings_screen.dart';
+import 'settings_hub_screen.dart';
 import 'sync_banner.dart';
 import 'setup_screen.dart';
 import 'staff_attendance_screen.dart';
@@ -34,6 +35,7 @@ List<_Tile> _tilesFor(Profile p) {
   final student = p.type == 'student';
   final all = <_Tile>[
     _Tile('admin.overview', 'School overview', Icons.dashboard),
+    _Tile('settings.manage', 'School settings', Icons.settings_applications),
     _Tile('students.view', parent ? 'My children' : (student ? 'My profile' : 'Students'), Icons.groups),
     _Tile('staff_attendance.mark', 'Staff sign in', Icons.location_on),
     _Tile('attendance.mark', 'Take attendance', Icons.fact_check),
@@ -88,6 +90,8 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
       return const LeaveScreen();
     case 'admin.overview':
       return const AdminOverviewScreen();
+    case 'settings.manage':
+      return const SettingsHubScreen();
     case 'leave.approve':
       return const AdminLeavesScreen();
     case 'students.admit':

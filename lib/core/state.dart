@@ -313,6 +313,36 @@ class AppController extends Notifier<AppState> {
     }
   }
 
+  /// Like [authed] but sends a file (multipart). A rejected token sends the user to sign in.
+  Future<dynamic> authedUpload(String path,
+      {required String fileField,
+      required List<int> bytes,
+      required String filename,
+      Map<String, String> fields = const {}}) async {
+    final school = state.school;
+    if (school == null || _token == null) {
+      throw ApiException(401, 'unauthenticated', 'Please sign in.');
+    }
+    try {
+      return await _api.upload(school.apiBase, path,
+          fileField: fileField,
+          bytes: bytes,
+          filename: filename,
+          fields: fields,
+          token: _token);
+    } on ApiException catch (e) {
+      if (e.isUnauthenticated) {
+        await _clearSession();
+        state = AppState(
+          phase: Phase.needLogin,
+          school: school,
+          notice: 'Your session has ended. Please sign in again.',
+        );
+      }
+      rethrow;
+    }
+  }
+
   /// A GET that keeps a saved copy. With no connection it returns the saved copy and marks the screen as offline.
   Future<dynamic> cachedGet(String path, {Map<String, dynamic>? query}) async {
     final key = OfflineStore.cacheKey(state, path, query);

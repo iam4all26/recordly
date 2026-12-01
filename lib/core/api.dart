@@ -72,4 +72,55 @@ class ApiClient {
           'Could not reach the server. Check your internet connection and try again.');
     }
   }
+
+  /// Sends a picture or file as multipart form data. Same reply handling as [request].
+  Future<dynamic> upload(
+    String base,
+    String path, {
+    required String fileField,
+    required List<int> bytes,
+    required String filename,
+    Map<String, String> fields = const {},
+    String? token,
+  }) async {
+    try {
+      final form = FormData.fromMap({
+        ...fields,
+        fileField: MultipartFile.fromBytes(bytes, filename: filename),
+      });
+      final res = await _dio.post<String>(
+        base + path,
+        data: form,
+        options: Options(
+          responseType: ResponseType.plain,
+          sendTimeout: const Duration(seconds: 90),
+          receiveTimeout: const Duration(seconds: 60),
+          headers: {
+            'Accept': 'application/json',
+            if (token != null) 'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+      final status = res.statusCode ?? 0;
+      Map<String, dynamic>? json;
+      try {
+        final d = jsonDecode(res.data ?? '');
+        if (d is Map<String, dynamic>) json = d;
+      } catch (_) {}
+      if (json == null) {
+        throw ApiException(status, 'bad_response',
+            'The server sent an unexpected reply. Please try again.');
+      }
+      if (json['ok'] == true) return json['data'];
+      final err = (json['error'] is Map) ? json['error'] as Map : const {};
+      throw ApiException(
+        status,
+        (err['code'] ?? 'error').toString(),
+        (err['message'] ?? 'Something went wrong. Please try again.').toString(),
+      );
+    } on DioException {
+      throw ApiException(0, 'network',
+          'Could not reach the server. Check your internet connection and try again.');
+    }
+  }
 }

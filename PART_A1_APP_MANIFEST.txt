@@ -1,0 +1,4 @@
+Recordly App A1 (admin school settings). Extract at the repo root.
+NEW:     lib/screens/settings_hub_screen.dart, settings_general_screen.dart, settings_widgets.dart
+CHANGED: lib/core/api.dart (upload method), lib/core/state.dart (authedUpload), lib/screens/home_screen.dart (School settings tile), pubspec.yaml (file_picker ^8.1.6)
+Checked: bracket balance and imports only. NOT compiled. Run flutter pub get / build on GitHub Actions.
