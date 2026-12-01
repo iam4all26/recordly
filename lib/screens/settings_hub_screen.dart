@@ -7,6 +7,8 @@ import 'settings_structure_screen.dart';
 import 'settings_sms_screen.dart';
 import 'settings_calendar_screen.dart';
 import 'settings_payroll_screen.dart';
+import 'settings_payments_screen.dart';
+import 'settings_appearance_screen.dart';
 import 'widgets.dart';
 
 class _Item {
@@ -38,8 +40,8 @@ class SettingsHubScreen extends ConsumerWidget {
           SettingsPayrollScreen()),
       const _Item('Holidays and locations', 'School holidays, attendance locations', Icons.event,
           SettingsCalendarScreen()),
-      const _Item('Payments', 'Online payment methods and bank details', Icons.account_balance),
-      const _Item('Appearance', 'School colour', Icons.palette),
+      const _Item('Payments', 'Online payment methods and bank details', Icons.account_balance, SettingsPaymentsScreen()),
+      const _Item('Appearance', 'School colour', Icons.palette, SettingsAppearanceScreen()),
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('School settings')),

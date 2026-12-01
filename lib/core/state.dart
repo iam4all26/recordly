@@ -162,6 +162,15 @@ class AppController extends Notifier<AppState> {
     } catch (_) {}
   }
 
+  /// Used right after the admin saves a new school colour, so the app changes colour straight away.
+  Future<void> applyThemeColor(String hex) async {
+    final s = state.school;
+    if (s == null) return;
+    final updated = s.copyWith(colorHex: hex);
+    await _saveSchool(updated);
+    state = state.copyWith(school: updated);
+  }
+
   School _applyBranding(School base, Map<String, dynamic> d) => base.copyWith(
         name: d['name']?.toString(),
         logoUrl: d['logo_url']?.toString(),
