@@ -7,11 +7,38 @@ import 'widgets.dart';
 String _fmt(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-DateTime? _parse(String? s) => (s == null || s.isEmpty) ? null : DateTime.tryParse(s);
+/// Old records may hold 0000-00-00 or an empty value: treat any date before the year 2000 as "not set".
+DateTime? _parse(String? s) {
+  if (s == null || s.isEmpty) return null;
+  final d = DateTime.tryParse(s);
+  return (d == null || d.year < 2000) ? null : d;
+}
+
+/// "5 Dec 2026 to 9 Apr 2027", or "Dates not set" when either date is missing.
+String _range(String? a, String? b) {
+  if (_parse(a) == null || _parse(b) == null) return 'Dates not set';
+  return '${_nice(a)} to ${_nice(b)}';
+}
+
+/// A session without its own dates shows the span of its terms instead.
+String _sessionRange(Map s) {
+  var a = _parse(s['start_date']?.toString());
+  var b = _parse(s['end_date']?.toString());
+  if (a == null || b == null) {
+    for (final t in ((s['terms'] as List?) ?? const [])) {
+      final ts = _parse(t['start_date']?.toString());
+      final te = _parse(t['end_date']?.toString());
+      if (ts != null && (a == null || ts.isBefore(a))) a = ts;
+      if (te != null && (b == null || te.isAfter(b))) b = te;
+    }
+  }
+  if (a == null || b == null) return 'Dates not set';
+  return '${_nice(_fmt(a))} to ${_nice(_fmt(b))}';
+}
 
 String _nice(String? s) {
   final d = _parse(s);
-  if (d == null) return '-';
+  if (d == null) return 'Not set';
   const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return '${d.day} ${m[d.month - 1]} ${d.year}';
 }
@@ -261,7 +288,7 @@ class _SettingsSessionsScreenState extends ConsumerState<SettingsSessionsScreen>
                   ),
                   if (active) ...[const SizedBox(width: 8), _Badge('Active', Colors.green.shade600)],
                 ]),
-                Text('${_nice(s['start_date']?.toString())} to ${_nice(s['end_date']?.toString())}',
+                Text(_sessionRange(s),
                     style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               ]),
             ),
@@ -292,7 +319,7 @@ class _SettingsSessionsScreenState extends ConsumerState<SettingsSessionsScreen>
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(term['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text('${_nice(term['start_date']?.toString())} to ${_nice(term['end_date']?.toString())}',
+                    Text(_range(term['start_date']?.toString(), term['end_date']?.toString()),
                         style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                   ]),
                 ),
