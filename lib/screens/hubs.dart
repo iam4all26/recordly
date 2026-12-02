@@ -5,6 +5,7 @@ import 'admit_student_screen.dart';
 import 'attendance_screen.dart';
 import 'expenses_screen.dart';
 import 'fee_report_screen.dart';
+import 'fees_hub_screens.dart';
 import 'fees_screen.dart';
 import 'lessons_screen.dart';
 import 'manage_staff_screen.dart';
@@ -80,12 +81,12 @@ final List<Hub> adminHubs = [
     HubCard('Expenses', 'Record what the school spends', Icons.account_balance_wallet, () => const ExpensesScreen()),
     const HubCard('Set up fees', 'Fees and levies for each section and term', Icons.tune),
     const HubCard('Assign fees', 'Add extra charges to chosen students', Icons.request_page),
-    const HubCard('Daily collection', "Today's payments in one list", Icons.today),
-    const HubCard('Debtors', 'Students who still owe fees', Icons.person_search),
+    HubCard('Daily collection', "Today's payments in one list", Icons.today, () => const DailyCollectionScreen()),
+    HubCard('Debtors', 'Students who still owe fees', Icons.person_search, () => const DebtorsHubScreen()),
     const HubCard('Student ledger', 'Full money history of one student', Icons.menu_book),
     const HubCard('Bank payments', 'Check bank transfer receipts from parents', Icons.account_balance),
     const HubCard('Result PIN fees', 'Fees for result checking PINs', Icons.confirmation_number),
-    const HubCard('Audit log', 'Who changed what in finance', Icons.fact_check_outlined),
+    HubCard('Audit log', 'Who changed what in finance', Icons.fact_check_outlined, () => const AuditLogScreen()),
   ]),
   Hub('Classes and timetable', 'Sessions, classes, subjects and the school calendar', Icons.class_, [
     HubCard('Session and term', 'Create sessions and set the current term', Icons.calendar_month, () => const SettingsSessionsScreen()),
