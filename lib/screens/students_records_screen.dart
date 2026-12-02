@@ -9,7 +9,9 @@ String _iso(DateTime d) =>
 
 /// Graduate students, mark students as left, and bring them back. Admin only.
 class StudentsRecordsScreen extends ConsumerStatefulWidget {
-  const StudentsRecordsScreen({super.key});
+  /// 0 = Graduate, 1 = Left, 2 = Past students
+  final int initialTab;
+  const StudentsRecordsScreen({super.key, this.initialTab = 0});
 
   @override
   ConsumerState<StudentsRecordsScreen> createState() => _StudentsRecordsScreenState();
@@ -42,7 +44,7 @@ class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this)
+    _tabs = TabController(length: 3, vsync: this, initialIndex: widget.initialTab.clamp(0, 2))
       ..addListener(() {
         if (!_tabs.indexIsChanging) setState(() {});
       });

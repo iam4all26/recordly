@@ -19,6 +19,7 @@ import 'staff_attendance_screen.dart';
 import 'admin_overview_screen.dart';
 import 'admin_leaves_screen.dart';
 import 'admit_student_screen.dart';
+import 'hubs.dart';
 import 'manage_staff_screen.dart';
 import 'manage_students_screen.dart';
 import 'promote_students_screen.dart';
@@ -357,7 +358,9 @@ class _HomeTab extends ConsumerWidget {
                   ],
                 ]),
               ],
-              if (tiles.isEmpty)
+              if (isStaff && profile.isAdmin)
+                const AdminHubs()
+              else if (tiles.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 32),
                   child: Center(child: Text('Nothing is available for this account yet.')),
@@ -662,7 +665,7 @@ class _MoreTab extends ConsumerWidget {
               ),
             ]),
           ),
-          if (tiles.isNotEmpty) ...[
+          if (tiles.isNotEmpty && !(isStaff && p.isAdmin)) ...[
             const SectionTitle('Features'),
             Card(
               child: Column(children: [
