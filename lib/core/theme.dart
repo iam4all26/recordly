@@ -25,6 +25,7 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
 
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'Inter',
     colorScheme: scheme,
     scaffoldBackgroundColor: page,
     appBarTheme: AppBarTheme(
@@ -34,6 +35,7 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       elevation: 0,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 20,
         fontWeight: FontWeight.w700,
         color: scheme.onSurface,
@@ -93,6 +95,7 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final on = states.contains(WidgetState.selected);
         return TextStyle(
+          fontFamily: 'Inter',
           fontSize: 12,
           fontWeight: on ? FontWeight.w700 : FontWeight.w500,
           color: on ? scheme.primary : scheme.onSurfaceVariant,

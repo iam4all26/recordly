@@ -6,6 +6,7 @@ import 'core/offline.dart';
 import 'core/push.dart';
 import 'core/state.dart';
 import 'core/theme.dart';
+import 'core/theme_mode.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -86,6 +87,7 @@ class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingOb
       debugShowCheckedModeBanner: false,
       theme: buildTheme(seed, Brightness.light),
       darkTheme: buildTheme(seed, Brightness.dark),
+      themeMode: ref.watch(themeModeProvider),
       builder: (context, child) {
         final body = child ?? const SizedBox.shrink();
         if (stale == null || app.phase != Phase.ready) return body;

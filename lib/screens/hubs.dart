@@ -193,13 +193,16 @@ class _AdminHubsState extends State<AdminHubs> {
           const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Nothing matches that. Try another word.')))
         else
           for (final m in matches)
-            Card(
-              child: ListTile(
-                leading: AccentIcon(m.value.icon, color: accentAt(adminHubs.indexOf(m.key)), size: 40),
-                title: Text(m.value.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${m.key.title}${m.value.ready ? '' : '  |  Coming soon'}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openHubCard(context, m.value),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Card(
+                child: ListTile(
+                  leading: AccentIcon(m.value.icon, color: accentAt(adminHubs.indexOf(m.key)), size: 40),
+                  title: Text(m.value.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${m.key.title}${m.value.ready ? '' : '  |  Coming soon'}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => openHubCard(context, m.value),
+                ),
               ),
             ),
       ] else ...[
@@ -212,12 +215,12 @@ class _AdminHubsState extends State<AdminHubs> {
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminOverviewScreen())),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 14),
         GridView.count(
           crossAxisCount: 2,
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: 1.05,
+          childAspectRatio: 1.15,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
@@ -254,13 +257,12 @@ class _HubTile extends StatelessWidget {
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HubScreen(hub: hub, color: color))),
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
             AccentIcon(hub.icon, color: color, size: 46),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(hub.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text('${hub.readyCount} of ${hub.cards.length} ready', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            ]),
+            const SizedBox(height: 10),
+            Text(hub.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text('${hub.readyCount} of ${hub.cards.length} ready', textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           ]),
         ),
       ),
@@ -280,7 +282,9 @@ class HubScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final ready = hub.cards.where((c) => c.ready).toList();
     final soon = hub.cards.where((c) => !c.ready).toList();
-    Widget card(HubCard c) => Opacity(
+    Widget card(HubCard c) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Opacity(
           opacity: c.ready ? 1 : 0.6,
           child: Card(
             child: ListTile(
@@ -297,7 +301,7 @@ class HubScreen extends StatelessWidget {
               onTap: () => openHubCard(context, c),
             ),
           ),
-        );
+        ));
     return Scaffold(
       appBar: AppBar(title: Text(hub.title)),
       body: ListView(

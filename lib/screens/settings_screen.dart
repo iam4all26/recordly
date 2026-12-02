@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
+import '../core/theme_mode.dart';
 import 'widgets.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -104,6 +105,31 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ],
+          const SectionTitle('Display'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Theme', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text('Applies on this phone only.', style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto), label: Text('System')),
+                      ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode), label: Text('Light')),
+                      ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode), label: Text('Dark')),
+                    ],
+                    selected: {ref.watch(themeModeProvider)},
+                    onSelectionChanged: (v) => ref.read(themeModeProvider.notifier).set(v.first),
+                  ),
+                ),
+              ]),
+            ),
+          ),
           const SectionTitle('Account'),
           Card(
             child: Column(children: [
