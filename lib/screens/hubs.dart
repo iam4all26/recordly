@@ -6,6 +6,7 @@ import 'attendance_screen.dart';
 import 'expenses_screen.dart';
 import 'fee_report_screen.dart';
 import 'fees_hub_screens.dart';
+import 'fee_setup_screens.dart';
 import 'fees_screen.dart';
 import 'lessons_screen.dart';
 import 'manage_staff_screen.dart';
@@ -79,8 +80,8 @@ final List<Hub> adminHubs = [
     HubCard('Collect fees', 'Record a payment and print a receipt', Icons.payments, () => const FeesScreen()),
     HubCard('Fee reports', 'Totals and payment reports', Icons.bar_chart, () => const FeeReportScreen()),
     HubCard('Expenses', 'Record what the school spends', Icons.account_balance_wallet, () => const ExpensesScreen()),
-    const HubCard('Set up fees', 'Fees and levies for each section and term', Icons.tune),
-    const HubCard('Assign fees', 'Add extra charges to chosen students', Icons.request_page),
+    HubCard('Set up fees', 'Fees and levies for each section and term', Icons.tune, () => const SetUpFeesScreen()),
+    HubCard('Assign fees', 'Add extra charges to chosen students', Icons.request_page, () => const AssignFeesScreen()),
     HubCard('Daily collection', "Today's payments in one list", Icons.today, () => const DailyCollectionScreen()),
     HubCard('Debtors', 'Students who still owe fees', Icons.person_search, () => const DebtorsHubScreen()),
     const HubCard('Student ledger', 'Full money history of one student', Icons.menu_book),
