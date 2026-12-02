@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'staff_form_screen.dart';
+import 'staff_idcards_screen.dart';
 import 'widgets.dart';
 
 /// Staff accounts. Admin only.
@@ -81,7 +82,17 @@ class _ManageStaffScreenState extends ConsumerState<ManageStaffScreen> {
       return '${s['name']} ${s['username']} ${s['phone']} ${s['email']}'.toLowerCase().contains(q);
     }).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Staff')),
+      appBar: AppBar(
+        title: const Text('Staff'),
+        actions: [
+          if (!_loading && _error == null)
+            IconButton(
+              tooltip: 'ID cards',
+              icon: const Icon(Icons.badge_outlined),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StaffIdCardsScreen(staff: _staff))),
+            ),
+        ],
+      ),
       floatingActionButton: (_loading || _error != null)
           ? null
           : FloatingActionButton.extended(onPressed: () => _open(), icon: const Icon(Icons.person_add), label: const Text('Add staff')),

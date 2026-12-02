@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'staff_idcards_screen.dart';
 import 'widgets.dart';
 
 /// Add or edit one staff member. Pops with a message when something was saved or changed.
@@ -31,6 +32,8 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
   bool _busy = false;
   bool _dirty = false;
   bool _hidePass = true;
+  bool _resolving = false;
+  bool _printing = false;
   String? _photoUrl;
   String? _message; // returned to the list when something already changed here
 
@@ -115,6 +118,38 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
       setState(() => _busy = false);
       _snack(e.message);
     }
+  }
+
+  Future<void> _resolve() async {
+    final no = _acctNo.text.trim();
+    if (_bank.isEmpty) return _snack('Choose the bank first.');
+    if (!RegExp(r'^\d{10}$').hasMatch(no)) return _snack('The account number must be 10 digits.');
+    FocusScope.of(context).unfocus();
+    setState(() => _resolving = true);
+    try {
+      final d = Map<String, dynamic>.from(await ref
+          .read(appProvider.notifier)
+          .authed('POST', 'staff/resolve_account', body: {'account_number': no, 'bank_name': _bank}) as Map);
+      if (!mounted) return;
+      setState(() {
+        _acctName.text = '${d['account_name']}';
+        _resolving = false;
+      });
+      _touch();
+      _snack('Account name found.');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _resolving = false);
+      _snack(e.message);
+    }
+  }
+
+  Future<void> _idCard() async {
+    setState(() => _printing = true);
+    final err = await saveStaffIdCards(ref, [(_s['id'] as num).toInt()]);
+    if (!mounted) return;
+    setState(() => _printing = false);
+    _snack(err ?? 'ID card saved.');
   }
 
   Future<void> _pick(String kind) async {
@@ -362,6 +397,16 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
             ),
             const SizedBox(height: 12),
             TextField(controller: _acctNo, keyboardType: TextInputType.number, maxLength: 20, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Account number')),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: (_busy || _resolving) ? null : _resolve,
+                icon: _resolving
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.verified_outlined),
+                label: const Text('Verify account name'),
+              ),
+            ),
             TextField(controller: _acctName, textCapitalization: TextCapitalization.words, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Account name')),
             const SizedBox(height: 16),
             FilledButton(
@@ -370,6 +415,17 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
             ),
             if (!_isNew && !isMe) ...[
               _section('Account'),
+              if (_s['status'] == 'active') ...[
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
+                  onPressed: (_busy || _printing) ? null : _idCard,
+                  icon: _printing
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.badge_outlined),
+                  label: const Text('Make ID card'),
+                ),
+                const SizedBox(height: 8),
+              ],
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
                 onPressed: _busy ? null : _toggleLock,
