@@ -12,6 +12,7 @@ import 'lessons_screen.dart';
 import 'manage_staff_screen.dart';
 import 'manage_students_screen.dart';
 import 'notifications_screen.dart';
+import 'pin_money_screens.dart';
 import 'promote_students_screen.dart';
 import 'scores_screen.dart';
 import 'settings_calendar_screen.dart';
@@ -85,8 +86,8 @@ final List<Hub> adminHubs = [
     HubCard('Daily collection', "Today's payments in one list", Icons.today, () => const DailyCollectionScreen()),
     HubCard('Debtors', 'Students who still owe fees', Icons.person_search, () => const DebtorsHubScreen()),
     const HubCard('Student ledger', 'Full money history of one student', Icons.menu_book),
-    const HubCard('Bank payments', 'Check bank transfer receipts from parents', Icons.account_balance),
-    const HubCard('Result PIN fees', 'Fees for result checking PINs', Icons.confirmation_number),
+    HubCard('Bank payments', 'Check bank transfer receipts from parents', Icons.account_balance, () => const BankPaymentsScreen()),
+    HubCard('Result PIN fees', 'Fees for result checking PINs', Icons.confirmation_number, () => const PinFeesScreen()),
     HubCard('Audit log', 'Who changed what in finance', Icons.fact_check_outlined, () => const AuditLogScreen()),
   ]),
   Hub('Classes and timetable', 'Sessions, classes, subjects and the school calendar', Icons.class_, [
