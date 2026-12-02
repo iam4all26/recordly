@@ -9,6 +9,7 @@ import 'fees_hub_screens.dart';
 import 'fee_setup_screens.dart';
 import 'fees_screen.dart';
 import 'lessons_screen.dart';
+import 'loans_screens.dart';
 import 'manage_staff_screen.dart';
 import 'manage_students_screen.dart';
 import 'notifications_screen.dart';
@@ -73,8 +74,8 @@ final List<Hub> adminHubs = [
     HubCard('Staff salaries', 'Give each staff a salary level', Icons.wallet, () => const StaffSalariesScreen()),
     HubCard('Run payroll', 'Calculate and approve monthly pay', Icons.request_quote, () => const PayrollScreen()),
     HubCard('Payroll details', 'Review each staff pay slip', Icons.description, () => const PayrollScreen(runMode: false)),
-    const HubCard('Loans', 'Approve staff loan requests', Icons.handshake),
-    const HubCard('Loan payments', 'Pay out and track repayments', Icons.currency_exchange),
+    HubCard('Loans', 'Approve staff loan requests', Icons.handshake, () => const LoansScreen()),
+    HubCard('Loan payments', 'Pay out and track repayments', Icons.currency_exchange, () => const LoansScreen(payoutMode: true)),
     HubCard('Manual deductions', 'Add one-off deductions', Icons.remove_circle_outline, () => const ManualDeductionsScreen()),
     HubCard('Staff misconduct', 'Record misconduct that affects pay', Icons.warning_amber, () => const StaffMisconductScreen()),
     HubCard('Payroll calculator', 'Quick pay estimate for a salary level', Icons.calculate, () => const PayrollCalculatorScreen()),
