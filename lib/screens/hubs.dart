@@ -13,6 +13,7 @@ import 'manage_staff_screen.dart';
 import 'manage_students_screen.dart';
 import 'notifications_screen.dart';
 import 'pin_money_screens.dart';
+import 'payroll_screens.dart';
 import 'promote_students_screen.dart';
 import 'scores_screen.dart';
 import 'settings_calendar_screen.dart';
@@ -70,13 +71,13 @@ final List<Hub> adminHubs = [
     HubCard('Attendance locations', 'Where staff can sign in', Icons.pin_drop, () => const SettingsCalendarScreen()),
     HubCard('Salary levels and deductions', 'Salary levels, late and absence deductions', Icons.layers, () => const SettingsPayrollScreen()),
     HubCard('Staff salaries', 'Give each staff a salary level', Icons.wallet, () => const StaffSalariesScreen()),
-    const HubCard('Run payroll', 'Calculate and approve monthly pay', Icons.request_quote),
-    const HubCard('Payroll details', 'Review each staff pay slip', Icons.description),
+    HubCard('Run payroll', 'Calculate and approve monthly pay', Icons.request_quote, () => const PayrollScreen()),
+    HubCard('Payroll details', 'Review each staff pay slip', Icons.description, () => const PayrollScreen(runMode: false)),
     const HubCard('Loans', 'Approve staff loan requests', Icons.handshake),
     const HubCard('Loan payments', 'Pay out and track repayments', Icons.currency_exchange),
     HubCard('Manual deductions', 'Add one-off deductions', Icons.remove_circle_outline, () => const ManualDeductionsScreen()),
     HubCard('Staff misconduct', 'Record misconduct that affects pay', Icons.warning_amber, () => const StaffMisconductScreen()),
-    const HubCard('Payroll calculator', 'Quick pay estimate for a salary level', Icons.calculate),
+    HubCard('Payroll calculator', 'Quick pay estimate for a salary level', Icons.calculate, () => const PayrollCalculatorScreen()),
   ]),
   Hub('Fees and money', 'School fees, payments, debts and expenses', Icons.payments, [
     HubCard('Collect fees', 'Record a payment and print a receipt', Icons.payments, () => const FeesScreen()),
