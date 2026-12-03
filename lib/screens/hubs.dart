@@ -7,6 +7,7 @@ import 'comms_screens.dart';
 import 'parent_sms_screens.dart';
 import 'report_card_screens.dart';
 import 'results_screens.dart';
+import 'skills_screens.dart';
 import 'expenses_screen.dart';
 import 'fee_report_screen.dart';
 import 'fees_hub_screens.dart';
@@ -112,7 +113,7 @@ final List<Hub> adminHubs = [
     HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart, () => const BroadsheetScreen()),
     HubCard('Report sheets', 'Preview and save report cards as PDF', Icons.description, () => const ReportCardsScreen()),
     HubCard('Report settings', 'Resumption date, next term fees and what to show', Icons.tune, () => const ReportSettingsScreen()),
-    const HubCard('Skills and behaviour', 'Affective and psychomotor domains', Icons.emoji_people),
+    HubCard('Skills and behaviour', 'Rate character traits and practical skills', Icons.emoji_people, () => const SkillsScreen()),
     HubCard('Top students', 'Best performers by class', Icons.emoji_events, () => const TopStudentsScreen()),
     const HubCard('Transcripts', 'Print a student transcript', Icons.article),
     const HubCard('CBT exams', 'Create and schedule computer-based exams', Icons.computer),

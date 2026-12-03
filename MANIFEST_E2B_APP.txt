@@ -1,0 +1,2 @@
+E2b App - Skills and behaviour (rate students, manage traits)
+Copy into repo root: lib/screens/skills_screens.dart, lib/screens/hubs.dart (also holds the E1 and E2 cards). No pubspec change.
