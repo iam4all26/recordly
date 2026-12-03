@@ -34,6 +34,7 @@ import 'staff_pay_screens.dart';
 import 'assign_teachers_screen.dart';
 import 'duty_roster_screen.dart';
 import 'parents_screens.dart';
+import 'timetable_screens.dart';
 import 'student_idcards_screen.dart';
 import 'students_extra_screens.dart';
 import 'students_records_screen.dart';
@@ -112,7 +113,7 @@ final List<Hub> adminHubs = [
     HubCard('Sections, classes and subjects', 'Set up how the school is organised', Icons.account_tree, () => const SettingsStructureScreen()),
     HubCard('Lesson notes', "Teachers' lesson notes", Icons.menu_book, () => const LessonsScreen()),
     HubCard('Assign teachers', 'Who teaches which subject each term', Icons.person_pin, () => const AssignTeachersScreen()),
-    const HubCard('Timetable', 'Settings, generate, view, edit and check', Icons.table_chart),
+    HubCard('Timetable', 'View, check and set up the timetable', Icons.table_chart, () => const TimetableScreen()),
     HubCard('Duty roster', 'Teacher duty assignments', Icons.assignment_ind, () => const DutyRosterScreen()),
   ]),
   Hub('Exams and results', 'Scores, report sheets and CBT exams', Icons.assignment, [
