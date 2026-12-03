@@ -11,7 +11,7 @@ import 'lessons_screen.dart';
 import 'payslips_screen.dart';
 import 'scores_screen.dart';
 import 'notifications_screen.dart';
-import 'settings_screen.dart';
+import '../core/theme_mode.dart';
 import 'settings_hub_screen.dart';
 import 'sync_banner.dart';
 import 'setup_screen.dart';
@@ -599,15 +599,50 @@ class _MoreTab extends ConsumerWidget {
   final List<_Tile> tiles;
   const _MoreTab({required this.tiles});
 
+  Future<bool> _confirm(BuildContext context, String title, String body, String action) async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return r == true;
+  }
+
+  Widget _info(BuildContext context, IconData icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(children: [
+        Icon(icon, size: 15, color: Theme.of(context).colorScheme.outline),
+        const SizedBox(width: 6),
+        Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final app = ref.watch(appProvider);
     final p = app.profile!;
     final school = app.school;
+    final ctrl = ref.read(appProvider.notifier);
     final isStaff = p.type == 'staff';
     final t = Theme.of(context).textTheme;
-    void openSettings() => Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+    final cs = Theme.of(context).colorScheme;
+
+    Future<void> run(Future<void> Function() action) async {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      await action();
+    }
 
     return SafeArea(
       bottom: false,
@@ -617,31 +652,63 @@ class _MoreTab extends ConsumerWidget {
           Text('More', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 14),
           Card(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: openSettings,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(children: [
-                  PersonAvatar(photoUrl: p.photoUrl, name: p.name, radius: 28),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(p.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                      Text(p.roleLabel),
-                      if (school != null)
-                        Text(school.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: t.bodySmall),
-                    ]),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ]),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                PersonAvatar(photoUrl: p.photoUrl, name: p.name, radius: 34),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.name, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(20)),
+                      child: Text(p.roleLabel, style: TextStyle(color: cs.onPrimaryContainer, fontWeight: FontWeight.w700, fontSize: 12)),
+                    ),
+                    const SizedBox(height: 6),
+                    if (p.regNumber != null && p.regNumber!.isNotEmpty) _info(context, Icons.badge_outlined, p.regNumber!),
+                    if (p.email != null && p.email!.isNotEmpty) _info(context, Icons.mail_outline, p.email!),
+                    if (p.phone != null && p.phone!.isNotEmpty) _info(context, Icons.phone_outlined, p.phone!),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+          if (school != null) ...[
+            const SectionTitle('School'),
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                leading: SchoolLogo(url: school.logoUrl, size: 44),
+                title: Text(school.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('School code: ${school.code}'),
               ),
+            ),
+          ],
+          const SectionTitle('Display'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Theme', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text('Applies on this phone only.', style: t.bodySmall),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto), label: Text('System')),
+                      ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode), label: Text('Light')),
+                      ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode), label: Text('Dark')),
+                    ],
+                    selected: {ref.watch(themeModeProvider)},
+                    onSelectionChanged: (v) => ref.read(themeModeProvider.notifier).set(v.first),
+                  ),
+                ),
+              ]),
             ),
           ),
           const SectionTitle('Account'),
@@ -652,16 +719,41 @@ class _MoreTab extends ConsumerWidget {
                   leading: AccentIcon(Icons.notifications, color: accentAt(2), size: 38),
                   title: const Text('Notifications'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
                 ),
                 const Divider(),
               ],
               ListTile(
-                leading: AccentIcon(Icons.settings, color: accentAt(0), size: 38),
-                title: const Text('Settings, change school, sign out'),
+                leading: AccentIcon(Icons.swap_horiz, color: accentAt(0), size: 38),
+                title: const Text('Change school'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: openSettings,
+                onTap: () async {
+                  if (await _confirm(context, 'Change school?', 'You will be signed out and asked for a new school code.', 'Change')) {
+                    if (context.mounted) await run(() => ctrl.changeSchool());
+                  }
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: AccentIcon(Icons.logout, color: accentAt(2), size: 38),
+                title: const Text('Sign out'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  if (await _confirm(context, 'Sign out?', 'You will need to sign in again on this phone.', 'Sign out')) {
+                    if (context.mounted) await run(() => ctrl.logout());
+                  }
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: const AccentIcon(Icons.devices, color: Color(0xFFD64545), size: 38),
+                title: const Text('Sign out on all devices'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  if (await _confirm(context, 'Sign out everywhere?', 'Every phone signed in to your account will be signed out.', 'Sign out all')) {
+                    if (context.mounted) await run(() => ctrl.logout(all: true));
+                  }
+                },
               ),
             ]),
           ),
@@ -674,9 +766,7 @@ class _MoreTab extends ConsumerWidget {
                   ListTile(
                     leading: AccentIcon(tiles[i].icon, color: accentAt(i), size: 38),
                     title: Text(tiles[i].label),
-                    subtitle: _screenFor(tiles[i], isStaff) == null
-                        ? const Text('Coming soon')
-                        : null,
+                    subtitle: _screenFor(tiles[i], isStaff) == null ? const Text('Coming soon') : null,
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _openTile(context, tiles[i], isStaff),
                   ),

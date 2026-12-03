@@ -1,5 +1,0 @@
-S6 App - App Versions (extract at repo root)
-lib/core/data.dart (changed: releasesProvider)
-lib/screens/catalog.dart (changed: App Versions item at end of System Control)
-lib/screens/routes.dart (changed)
-lib/screens/app_versions_screen.dart (new)
