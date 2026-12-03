@@ -32,6 +32,7 @@ import 'settings_structure_screen.dart';
 import 'staff_attendance_screen.dart';
 import 'staff_pay_screens.dart';
 import 'parents_screens.dart';
+import 'student_idcards_screen.dart';
 import 'students_extra_screens.dart';
 import 'students_records_screen.dart';
 import 'widgets.dart';
@@ -71,7 +72,7 @@ final List<Hub> adminHubs = [
     HubCard('Parents', 'Manage parent accounts', Icons.family_restroom, () => const ParentsScreen()),
     HubCard('Student logins', 'Rename, move class or reset passwords', Icons.key, () => const StudentLoginsScreen()),
     HubCard('Prefects', 'Appoint and manage prefects', Icons.star, () => const PrefectsScreen()),
-    const HubCard('Student ID cards', 'Print student ID cards', Icons.badge),
+    HubCard('Student ID cards', 'Print student ID cards', Icons.badge, () => const StudentIdCardsScreen()),
   ]),
   Hub('Staff and payroll', 'Staff accounts, salaries, loans and leave', Icons.badge, [
     HubCard('Staff accounts', 'Add staff, roles, photos, ID cards, lock or disable', Icons.manage_accounts, () => const ManageStaffScreen()),
