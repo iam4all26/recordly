@@ -272,9 +272,9 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                   if ('${a['sickness'] ?? ''}'.isNotEmpty) Text('Health: ${a['sickness']}', style: t.bodySmall),
                   const SizedBox(height: 8),
                   if (a['status'] == 'pending')
-                    Row(children: [
-                      Expanded(child: FilledButton.icon(onPressed: () => _admit(a), icon: const Icon(Icons.how_to_reg), label: const Text('Approve and admit'))),
-                      const SizedBox(width: 8),
+                    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      FilledButton.icon(onPressed: () => _admit(a), icon: const Icon(Icons.how_to_reg), label: const Text('Approve and admit')),
+                      const SizedBox(height: 8),
                       OutlinedButton(
                         onPressed: () async {
                           if (await _confirm(context, 'Decline application?', 'Decline ${a['name']}\'s application? You can reopen it later.', 'Decline')) {
