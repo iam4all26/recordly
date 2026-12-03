@@ -103,7 +103,9 @@ class _DateField extends StatelessWidget {
 // ───────────────────────── Staff salaries ─────────────────────────
 
 class StaffSalariesScreen extends ConsumerStatefulWidget {
-  const StaffSalariesScreen({super.key});
+  /// [embedded] gives just the body (no app bar), for use inside a tab.
+  final bool embedded;
+  const StaffSalariesScreen({super.key, this.embedded = false});
 
   @override
   ConsumerState<StaffSalariesScreen> createState() => _StaffSalariesScreenState();
@@ -190,13 +192,14 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Staff salaries'), actions: [
-        IconButton(tooltip: 'Sync current term', onPressed: _busy ? null : _sync, icon: const Icon(Icons.sync)),
-      ]),
-      body: RefreshIndicator(
+    final body = RefreshIndicator(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.all(16), children: [
+          if (widget.embedded)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(onPressed: _busy ? null : _sync, icon: const Icon(Icons.sync), label: const Text('Sync current term')),
+            ),
           if (_error != null) ErrorBox(_error!),
           if (_scope.sessions.isNotEmpty) ...[
             _scope.sessionField(() { setState(() {}); _load(); }),
@@ -268,7 +271,13 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
               ),
             ),
         ]),
-      ),
+      );
+    if (widget.embedded) return body;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Staff salaries'), actions: [
+        IconButton(tooltip: 'Sync current term', onPressed: _busy ? null : _sync, icon: const Icon(Icons.sync)),
+      ]),
+      body: body,
     );
   }
 }

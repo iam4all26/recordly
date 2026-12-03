@@ -362,6 +362,39 @@ class _PickSheet<T> extends StatefulWidget {
 
 class _PickSheetState<T> extends State<_PickSheet<T>> {
   String _q = '';
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _selKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    // Bring the chosen item into view as soon as the list is on screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showSelected());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _showSelected() {
+    if (!mounted || !_scroll.hasClients) return;
+    final ctx = _selKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx, alignment: 0.35, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+      return;
+    }
+    // The row is not built yet (long list): jump near it, then settle on it.
+    final idx = widget.items.indexWhere((e) => e.value == widget.value);
+    if (idx < 0) return;
+    final target = (idx * 62.0 - 120).clamp(0.0, _scroll.position.maxScrollExtent);
+    _scroll.jumpTo(target);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _selKey.currentContext;
+      if (mounted && c != null) Scrollable.ensureVisible(c, alignment: 0.35);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -402,6 +435,7 @@ class _PickSheetState<T> extends State<_PickSheet<T>> {
                       child: Center(child: Text('Nothing matches.')),
                     )
                   : ListView.builder(
+                      controller: _scroll,
                       shrinkWrap: true,
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                       itemCount: shown.length,
@@ -409,6 +443,7 @@ class _PickSheetState<T> extends State<_PickSheet<T>> {
                         final it = shown[i];
                         final sel = it.value == widget.value;
                         return Padding(
+                          key: sel ? _selKey : null,
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Material(
                             color: sel

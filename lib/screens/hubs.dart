@@ -24,6 +24,7 @@ import 'promote_students_screen.dart';
 import 'scores_screen.dart';
 import 'settings_calendar_screen.dart';
 import 'settings_hub_screen.dart';
+import 'salary_screen.dart';
 import 'settings_payroll_screen.dart';
 import 'settings_sessions_screen.dart';
 import 'settings_sms_screen.dart';
@@ -75,8 +76,8 @@ final List<Hub> adminHubs = [
     HubCard('Leave requests', 'Approve staff leave', Icons.beach_access, () => const AdminLeavesScreen()),
     HubCard('Staff sign in', 'Sign in and out with your location', Icons.location_on, () => const StaffAttendanceScreen()),
     HubCard('Attendance locations', 'Where staff can sign in', Icons.pin_drop, () => const SettingsCalendarScreen()),
-    HubCard('Salary levels and deductions', 'Salary levels, late and absence deductions', Icons.layers, () => const SettingsPayrollScreen()),
-    HubCard('Staff salaries', 'Give each staff a salary level', Icons.wallet, () => const StaffSalariesScreen()),
+    HubCard('Salaries', 'Salary levels and each staff member\'s salary', Icons.wallet, () => const SalaryScreen()),
+    HubCard('Deduction rules', 'Late, absence and misconduct deductions', Icons.rule, () => const SettingsPayrollScreen()),
     HubCard('Run payroll', 'Calculate and approve monthly pay', Icons.request_quote, () => const PayrollScreen()),
     HubCard('Payroll details', 'Review each staff pay slip', Icons.description, () => const PayrollScreen(runMode: false)),
     HubCard('Loans', 'Approve staff loan requests', Icons.handshake, () => const LoansScreen()),
@@ -98,17 +99,19 @@ final List<Hub> adminHubs = [
     HubCard('Result PIN fees', 'Fees for result checking PINs', Icons.confirmation_number, () => const PinFeesScreen()),
     HubCard('Audit log', 'Who changed what in finance', Icons.fact_check_outlined, () => const AuditLogScreen()),
   ]),
-  Hub('Classes and timetable', 'Sessions, classes, subjects and the school calendar', Icons.class_, [
+  Hub('Academic', 'Sessions, terms, the school calendar and holidays', Icons.calendar_month, [
     HubCard('Session and term', 'Create sessions and set the current term', Icons.calendar_month, () => const SettingsSessionsScreen()),
-    HubCard('Sections, classes and subjects', 'Set up how the school is organised', Icons.account_tree, () => const SettingsStructureScreen()),
     HubCard('Holidays and calendar', 'School holidays and attendance locations', Icons.event, () => const SettingsCalendarScreen()),
+  ]),
+  Hub('Classes and timetable', 'Classes, subjects, teachers, lessons and timetable', Icons.class_, [
+    HubCard('Sections, classes and subjects', 'Set up how the school is organised', Icons.account_tree, () => const SettingsStructureScreen()),
+    HubCard('Lesson notes', "Teachers' lesson notes", Icons.menu_book, () => const LessonsScreen()),
     const HubCard('Assign teachers', 'Who teaches which subject each term', Icons.person_pin),
     const HubCard('Timetable', 'Settings, generate, view, edit and check', Icons.table_chart),
     const HubCard('Duty roster', 'Teacher duty assignments', Icons.assignment_ind),
   ]),
   Hub('Exams and results', 'Scores, report sheets, CBT and exam timetable', Icons.assignment, [
     HubCard('Enter scores', 'Type scores for one subject', Icons.edit_note, () => const ScoresScreen()),
-    HubCard('Lesson notes', "Teachers' lesson notes", Icons.menu_book, () => const LessonsScreen()),
     HubCard('View scores', 'Check scores that were entered', Icons.visibility, () => const ViewScoresScreen()),
     HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart, () => const BroadsheetScreen()),
     HubCard('Report sheets', 'Preview and save report cards as PDF', Icons.description, () => const ReportCardsScreen()),
@@ -229,10 +232,10 @@ class _AdminHubsState extends State<AdminHubs> {
         ),
         const SizedBox(height: 14),
         GridView.count(
-          crossAxisCount: 2,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.15,
+          crossAxisCount: 3,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 0.82,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
@@ -244,7 +247,7 @@ class _AdminHubsState extends State<AdminHubs> {
           child: ListTile(
             leading: AccentIcon(Icons.settings_applications, color: accentAt(1), size: 40),
             title: const Text('School settings', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text('Profile, session, SMS, payroll rules, payments, appearance', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            subtitle: Text('Profile, session, SMS, payments, appearance', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsHubScreen())),
           ),
@@ -268,13 +271,13 @@ class _HubTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HubScreen(hub: hub, color: color))),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
-            AccentIcon(hub.icon, color: color, size: 46),
-            const SizedBox(height: 10),
-            Text(hub.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            AccentIcon(hub.icon, color: color, size: 40),
+            const SizedBox(height: 8),
+            Text(hub.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text('${hub.readyCount} of ${hub.cards.length} ready', textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            Text('${hub.readyCount} of ${hub.cards.length}', textAlign: TextAlign.center, maxLines: 1, style: t.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
           ]),
         ),
       ),

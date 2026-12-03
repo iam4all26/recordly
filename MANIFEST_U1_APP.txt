@@ -1,0 +1,4 @@
+U1 App - Salaries on one screen, Deduction rules in Staff hub, Academic hub, Lesson notes under Classes,
+scroll to selected item in pickers, levies fix, three hub tiles per row.
+Copy into lib/screens/: hubs.dart, salary_screen.dart (new), settings_payroll_screen.dart, staff_pay_screens.dart,
+settings_hub_screen.dart, widgets.dart, fee_setup_screens.dart. No pubspec change.

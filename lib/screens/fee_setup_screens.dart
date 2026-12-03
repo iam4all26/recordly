@@ -341,10 +341,8 @@ class _LeviesTabState extends ConsumerState<_LeviesTab> with _Scope<_LeviesTab>,
       final d = Map<String, dynamic>.from(await ctrl.authed('GET', 'feesetup/levies',
           query: {if (_sectionId != null) 'section_id': _sectionId, if (termId != null) 'term_id': termId}) as Map);
       _levies = _maps(d['levies']);
-      if (_sections.isEmpty) {
-        _sections = _maps(d['sections']);
-        if (_sections.isNotEmpty && _sectionId == null) _sectionId = _i(_sections.first['id']);
-      }
+      if (_sections.isEmpty) _sections = _maps(d['sections']);
+      if (_sectionId == null && d['section_id'] != null) _sectionId = _i(d['section_id']);
       _tuition = (d['tuition'] as num?) ?? 0;
       for (final l in _levies) {
         final id = _i(l['id']);

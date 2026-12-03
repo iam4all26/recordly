@@ -14,17 +14,20 @@ const _kinds = [
   ['misconduct', 'Misconduct', 'per case'],
 ];
 
-/// Payroll rules: staff deductions and salary levels. Admin only.
+enum PayrollRulesMode { levels, deductions }
+
+/// Salary levels, or the late / absence / misconduct deduction rules. Admin only.
+/// [embedded] gives just the body, for use inside another screen's tab.
 class SettingsPayrollScreen extends ConsumerStatefulWidget {
-  const SettingsPayrollScreen({super.key});
+  final PayrollRulesMode mode;
+  final bool embedded;
+  const SettingsPayrollScreen({super.key, this.mode = PayrollRulesMode.deductions, this.embedded = false});
 
   @override
   ConsumerState<SettingsPayrollScreen> createState() => _SettingsPayrollScreenState();
 }
 
-class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -42,7 +45,6 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this)..addListener(() => setState(() {}));
     for (final c in _fee.values) {
       c.addListener(() => setState(() {}));
     }
@@ -51,7 +53,6 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen>
 
   @override
   void dispose() {
-    _tabs.dispose();
     for (final c in _fee.values) {
       c.dispose();
     }
@@ -206,7 +207,35 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen>
   @override
   Widget build(BuildContext context) {
     final dirty = _dirty;
-    final onDeductions = _tabs.index == 0;
+    final onDeductions = widget.mode == PayrollRulesMode.deductions;
+    final content = _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null
+            ? Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(children: [
+                  ErrorBox(_error!),
+                  const SizedBox(height: 12),
+                  OutlinedButton(onPressed: _load, child: const Text('Try again')),
+                ]),
+              )
+            : Column(children: [
+                if (_busy) const LinearProgressIndicator(minHeight: 3),
+                Expanded(child: onDeductions ? _deductionsTab() : _levelsTab()),
+              ]);
+    final addLevel = (_loading || _error != null || onDeductions)
+        ? null
+        : FloatingActionButton.extended(
+            onPressed: _busy ? null : _levelForm,
+            icon: const Icon(Icons.add),
+            label: const Text('Add level'),
+          );
+    if (widget.embedded) {
+      return Stack(children: [
+        content,
+        if (addLevel != null) Positioned(right: 16, bottom: 16, child: addLevel),
+      ]);
+    }
     return PopScope(
       canPop: !dirty,
       onPopInvokedWithResult: (didPop, _) async {
@@ -214,32 +243,9 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen>
         if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Payroll rules'),
-          bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Deductions'), Tab(text: 'Salary levels')]),
-        ),
-        floatingActionButton: (_loading || _error != null || onDeductions)
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: _busy ? null : _levelForm,
-                icon: const Icon(Icons.add),
-                label: const Text('Add level'),
-              ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(children: [
-                      ErrorBox(_error!),
-                      const SizedBox(height: 12),
-                      OutlinedButton(onPressed: _load, child: const Text('Try again')),
-                    ]),
-                  )
-                : Column(children: [
-                    if (_busy) const LinearProgressIndicator(minHeight: 3),
-                    Expanded(child: TabBarView(controller: _tabs, children: [_deductionsTab(), _levelsTab()])),
-                  ]),
+        appBar: AppBar(title: Text(onDeductions ? 'Deduction rules' : 'Salary levels')),
+        floatingActionButton: addLevel,
+        body: content,
         bottomNavigationBar: (_loading || _error != null || !onDeductions)
             ? null
             : SafeArea(
