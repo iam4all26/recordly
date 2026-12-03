@@ -1,0 +1,2 @@
+E2 App - Report sheets and Report settings
+Copy into repo root: lib/screens/report_card_screens.dart, lib/screens/hubs.dart (includes E1 cards). No pubspec change.
