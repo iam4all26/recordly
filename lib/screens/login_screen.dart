@@ -51,9 +51,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _supportLogin() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(appProvider.notifier).supportLogin(_id.text);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _next() {
     if (_id.text.trim().isEmpty) {
       setState(() => _error = 'Enter your username, email or phone.');
+      return;
+    }
+    if (_id.text.contains('autologin=')) {
+      _supportLogin();
       return;
     }
     FocusScope.of(context).unfocus();

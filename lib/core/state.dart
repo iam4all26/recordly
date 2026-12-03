@@ -247,6 +247,29 @@ class AppController extends Notifier<AppState> {
     _refreshBranding();
   }
 
+  /// Super Admin support access: signs in with a one-time support link instead of a username and password.
+  Future<void> supportLogin(String link) async {
+    final m = RegExp(r'https?://([a-z0-9-]+)\.recordly\.ng', caseSensitive: false).firstMatch(link);
+    if (m != null && state.school?.code != m.group(1)!.toLowerCase()) {
+      final school = await lookupSchool(m.group(1)!);
+      await selectSchool(school);
+    }
+    final school = state.school!;
+    final d = await _api.request('POST', school.apiBase, 'auth/support', body: {
+      'link': link.trim(),
+      'device_id': _deviceId(),
+    });
+    final r = Map<String, dynamic>.from(d as Map);
+    _token = r['token'].toString();
+    try {
+      await _secure.write(key: _kToken, value: _token);
+    } catch (_) {}
+    final raw = Map<String, dynamic>.from(r['profile'] as Map);
+    await _saveProfile(raw);
+    state = state.copyWith(phase: Phase.ready, profile: Profile(raw), clearNotice: true);
+    _refreshBranding();
+  }
+
   Future<void> _registerDevice() async {
     try {
       final t = _prefs.getString('fcm_token_v1');

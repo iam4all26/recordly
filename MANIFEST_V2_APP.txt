@@ -1,0 +1,3 @@
+V2 Support login - School App (extract at repo root)
+lib/core/state.dart (changed: supportLogin)
+lib/screens/login_screen.dart (changed: detects pasted support link, no visual change)
