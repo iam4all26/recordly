@@ -1,0 +1,507 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/api.dart';
+import '../core/state.dart';
+import 'admit_student_screen.dart';
+import 'fees_screen.dart' show naira;
+import 'widgets.dart';
+
+List<Map<String, dynamic>> _maps(dynamic l) =>
+    ((l as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+int _i(dynamic v) => (v as num).toInt();
+
+void _say(BuildContext context, String m) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(m)));
+
+Future<bool> _confirm(BuildContext context, String title, String body, String yes) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+Widget _photo(String? url, double size, IconData fallback) => ClipRRect(
+      borderRadius: BorderRadius.circular(size / 2),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: url == null
+            ? Container(color: Colors.black12, child: Icon(fallback))
+            : CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, errorWidget: (_, __, ___) => Container(color: Colors.black12, child: Icon(fallback))),
+      ),
+    );
+
+// ------------------------------------------------------------------ Student overview
+
+class StudentOverviewScreen extends ConsumerStatefulWidget {
+  const StudentOverviewScreen({super.key});
+
+  @override
+  ConsumerState<StudentOverviewScreen> createState() => _StudentOverviewScreenState();
+}
+
+class _StudentOverviewScreenState extends ConsumerState<StudentOverviewScreen> {
+  List<Map<String, dynamic>> _sessions = [], _sections = [], _classes = [];
+  Map<String, dynamic> _totals = {};
+  int? _sid, _secId;
+  bool _loading = true;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'students/overview', query: {if (_sid != null) 'session_id': _sid, if (_secId != null) 'section_id': _secId}) as Map);
+      _sessions = _maps(d['sessions']);
+      _sections = _maps(d['sections']);
+      _classes = _maps(d['classes']);
+      _totals = Map<String, dynamic>.from(d['totals'] as Map);
+      _sid = _i(d['session_id']);
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Widget _stat(String label, dynamic v, IconData icon, Color c) => Expanded(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            child: Column(children: [
+              AccentIcon(icon, color: c, size: 34),
+              const SizedBox(height: 6),
+              Text('$v', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Text(label, style: Theme.of(context).textTheme.labelSmall),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Student overview')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          PickField<int>(
+            value: _sid,
+            decoration: const InputDecoration(labelText: 'Session'),
+            items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+            onChanged: (v) {
+              _sid = v;
+              _load();
+            },
+          ),
+          const SizedBox(height: 10),
+          PickField<int?>(
+            value: _secId,
+            decoration: const InputDecoration(labelText: 'Section'),
+            items: [const DropdownMenuItem<int?>(value: null, child: Text('All sections')), for (final s in _sections) DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))],
+            onChanged: (v) {
+              _secId = v;
+              _load();
+            },
+          ),
+          const SizedBox(height: 12),
+          if (_error != null) ErrorBox(_error!),
+          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (!_loading && _error == null) ...[
+            Row(children: [
+              _stat('Students', _totals['students'], Icons.groups, accentAt(0)),
+              _stat('Boys', _totals['males'], Icons.male, accentAt(3)),
+              _stat('Girls', _totals['females'], Icons.female, accentAt(2)),
+              _stat('Classes', _totals['classes'], Icons.class_, accentAt(1)),
+            ]),
+            const SizedBox(height: 8),
+            if (_classes.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No students for this session yet.'))),
+            for (final c in _classes)
+              Card(
+                child: ListTile(
+                  title: Text('${c['class']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${c['section'] ?? 'No section'}  ·  ${c['males']} boys, ${c['females']} girls'),
+                  trailing: Text('${c['total']}', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                ),
+              ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Review applications
+
+class ApplicationsScreen extends ConsumerStatefulWidget {
+  const ApplicationsScreen({super.key});
+
+  @override
+  ConsumerState<ApplicationsScreen> createState() => _ApplicationsScreenState();
+}
+
+class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
+  List<Map<String, dynamic>> _rows = [];
+  Map<String, dynamic> _counts = {};
+  String _status = 'pending';
+  bool _loading = true;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'applications', query: {'status': _status}) as Map);
+      _rows = _maps(d['applications']);
+      _counts = Map<String, dynamic>.from(d['counts'] as Map);
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _act(String path, int id) async {
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: {'id': id}) as Map);
+      if (mounted) _say(context, '${d['message']}');
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) _say(context, e.message);
+    } catch (_) {
+      if (mounted) _say(context, 'Could not complete. Check your connection.');
+    }
+  }
+
+  Future<void> _admit(Map<String, dynamic> a) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => AdmitStudentScreen(
+        fromApplication: _i(a['id']),
+        prefill: {'name': a['name'], 'dob': a['dob'], 'parent_name': a['parent_name'], 'contact': a['parent_phone'], 'address': a['address'], 'class_id': a['class_id']},
+      ),
+    ));
+    if (mounted) _load();
+  }
+
+  String _date(dynamic v) => '${v ?? ''}'.length >= 10 ? '${v}'.substring(0, 10) : '${v ?? ''}';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final tabs = {'pending': 'Pending', 'approved': 'Admitted', 'declined': 'Declined', 'all': 'All'};
+    return Scaffold(
+      appBar: AppBar(title: const Text('Review applications')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Wrap(spacing: 8, children: [
+            for (final e in tabs.entries)
+              ChoiceChip(
+                label: Text(e.key == 'all' ? e.value : '${e.value} (${_counts[e.key] ?? 0})'),
+                selected: _status == e.key,
+                onSelected: (_) {
+                  _status = e.key;
+                  _load();
+                },
+              ),
+          ]),
+          const SizedBox(height: 12),
+          if (_error != null) ErrorBox(_error!),
+          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No applications here.'))),
+          for (final a in _rows)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _photo(a['photo_url'] as String?, 54, Icons.person),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${a['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                        Text('${a['class'] ?? 'Class not found'}  ·  ${a['gender']}  ·  born ${a['dob']}', style: t.bodySmall),
+                        Text('${a['parent_name']}  ·  ${a['parent_phone']}', style: t.bodySmall),
+                        if ('${a['parent_email'] ?? ''}'.isNotEmpty) Text('${a['parent_email']}', style: t.bodySmall),
+                        Text('Applied ${_date(a['created_at'])}${a['admitted_as'] != null ? '  ·  Admitted as ${a['admitted_as']}' : ''}', style: t.bodySmall),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, children: [
+                    if (a['payment_status'] == 'paid') Chip(label: Text('Paid ${naira((a['amount_paid'] as num?) ?? 0)}'), visualDensity: VisualDensity.compact),
+                    if (a['payment_status'] == 'unpaid') const Chip(label: Text('Not paid'), visualDensity: VisualDensity.compact),
+                    if (a['status'] == 'declined') const Chip(label: Text('Declined'), visualDensity: VisualDensity.compact),
+                  ]),
+                  if ('${a['address'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Address: ${a['address']}', style: t.bodySmall)),
+                  if ('${a['last_school'] ?? ''}'.isNotEmpty) Text('Last school: ${a['last_school']}', style: t.bodySmall),
+                  if ('${a['sickness'] ?? ''}'.isNotEmpty) Text('Health: ${a['sickness']}', style: t.bodySmall),
+                  const SizedBox(height: 8),
+                  if (a['status'] == 'pending')
+                    Row(children: [
+                      Expanded(child: FilledButton.icon(onPressed: () => _admit(a), icon: const Icon(Icons.how_to_reg), label: const Text('Approve and admit'))),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: () async {
+                          if (await _confirm(context, 'Decline application?', 'Decline ${a['name']}\'s application? You can reopen it later.', 'Decline')) {
+                            _act('applications/decline', _i(a['id']));
+                          }
+                        },
+                        child: const Text('Decline'),
+                      ),
+                    ]),
+                  if (a['status'] == 'declined') OutlinedButton(onPressed: () => _act('applications/reopen', _i(a['id'])), child: const Text('Move back to pending')),
+                ]),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Prefects
+
+const _suggested = [
+  'Head Boy', 'Head Girl', 'Assistant Head Boy', 'Assistant Head Girl', 'Labour Prefect', 'Time Keeper',
+  'Library Prefect', 'Sanitation Prefect', 'Social Prefect', 'Sports Prefect', 'Health Prefect',
+];
+
+class PrefectsScreen extends ConsumerStatefulWidget {
+  const PrefectsScreen({super.key});
+
+  @override
+  ConsumerState<PrefectsScreen> createState() => _PrefectsScreenState();
+}
+
+class _PrefectsScreenState extends ConsumerState<PrefectsScreen> {
+  List<Map<String, dynamic>> _sessions = [], _classes = [], _prefects = [];
+  int? _sid, _currentSid;
+  bool _loading = true;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'prefects', query: {if (_sid != null) 'session_id': _sid}) as Map);
+      _sessions = _maps(d['sessions']);
+      _classes = _maps(d['classes']);
+      _prefects = _maps(d['prefects']);
+      _sid = _i(d['session_id']);
+      _currentSid = _i(d['current_session_id']);
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _remove(Map<String, dynamic> p) async {
+    if (!await _confirm(context, 'Remove role?', 'Remove ${p['name']} as ${p['role']}?', 'Remove')) return;
+    try {
+      await _ctrl.authed('POST', 'prefects/remove', body: {'id': _i(p['id'])});
+      await _load();
+    } on ApiException catch (e) {
+      if (mounted) _say(context, e.message);
+    } catch (_) {
+      if (mounted) _say(context, 'Could not remove. Check your connection.');
+    }
+  }
+
+  Future<void> _assign() async {
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _AssignSheet(classes: _classes),
+    );
+    if (done == true) {
+      _sid = _currentSid;
+      _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Prefects')),
+      floatingActionButton: FloatingActionButton.extended(onPressed: _assign, icon: const Icon(Icons.add), label: const Text('Assign prefect')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
+          PickField<int>(
+            value: _sid,
+            decoration: const InputDecoration(labelText: 'Session'),
+            items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}${_i(s['id']) == _currentSid ? ' (current)' : ''}'))],
+            onChanged: (v) {
+              _sid = v;
+              _load();
+            },
+          ),
+          const SizedBox(height: 12),
+          if (_error != null) ErrorBox(_error!),
+          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (!_loading && _prefects.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No prefects for this session yet.'))),
+          for (final p in _prefects)
+            Card(
+              child: ListTile(
+                leading: _photo(p['photo_url'] as String?, 44, Icons.person),
+                title: Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${p['role']}  ·  ${p['class'] ?? ''}', style: t.bodySmall),
+                trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _remove(p)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _AssignSheet extends ConsumerStatefulWidget {
+  final List<Map<String, dynamic>> classes;
+  const _AssignSheet({required this.classes});
+
+  @override
+  ConsumerState<_AssignSheet> createState() => _AssignSheetState();
+}
+
+class _AssignSheetState extends ConsumerState<_AssignSheet> {
+  List<Map<String, dynamic>> _students = [];
+  int? _classId, _studentId;
+  final _role = TextEditingController();
+  bool _busy = false, _loadingStudents = false;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void dispose() {
+    _role.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadStudents(int classId) async {
+    setState(() {
+      _loadingStudents = true;
+      _students = [];
+      _studentId = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'prefects/students', query: {'class_id': classId}) as Map);
+      _students = _maps(d['students']);
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load students.';
+    }
+    if (mounted) setState(() => _loadingStudents = false);
+  }
+
+  Future<void> _save() async {
+    if (_studentId == null || _role.text.trim().isEmpty) {
+      setState(() => _error = 'Choose a student and a role.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await _ctrl.authed('POST', 'prefects/assign', body: {'student_id': _studentId, 'role': _role.text.trim()});
+      if (mounted) Navigator.of(context).pop(true);
+      return;
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not save. Check your connection.';
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Assign prefect', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('Roles are added to the current session.', style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          PickField<int>(
+            value: _classId,
+            decoration: const InputDecoration(labelText: 'Class'),
+            items: [for (final c in widget.classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
+            onChanged: (v) {
+              setState(() => _classId = v);
+              if (v != null) _loadStudents(v);
+            },
+          ),
+          const SizedBox(height: 10),
+          PickField<int>(
+            value: _studentId,
+            decoration: InputDecoration(labelText: _loadingStudents ? 'Loading students...' : 'Student'),
+            items: [for (final s in _students) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+            onChanged: (v) => setState(() => _studentId = v),
+          ),
+          const SizedBox(height: 10),
+          TextField(controller: _role, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Role', hintText: 'e.g. Head Boy')),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 0, children: [
+            for (final r in _suggested) ActionChip(label: Text(r), visualDensity: VisualDensity.compact, onPressed: () => setState(() => _role.text = r)),
+          ]),
+          if (_error != null) ...[const SizedBox(height: 8), ErrorBox(_error!)],
+          const SizedBox(height: 12),
+          FilledButton(onPressed: _busy ? null : _save, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Assign')),
+        ]),
+      ),
+    );
+  }
+}

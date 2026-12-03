@@ -31,6 +31,7 @@ import 'settings_sms_screen.dart';
 import 'settings_structure_screen.dart';
 import 'staff_attendance_screen.dart';
 import 'staff_pay_screens.dart';
+import 'students_extra_screens.dart';
 import 'students_records_screen.dart';
 import 'widgets.dart';
 
@@ -64,11 +65,11 @@ final List<Hub> adminHubs = [
     HubCard('Mark as left', 'Students who transferred or withdrew', Icons.logout, () => const StudentsRecordsScreen(initialTab: 1)),
     HubCard('Alumni and left students', 'See past students and re-admit them', Icons.history_edu, () => const StudentsRecordsScreen(initialTab: 2)),
     HubCard('Student attendance', 'Mark and review daily attendance', Icons.fact_check, () => const AttendanceScreen()),
-    const HubCard('Review applications', 'Approve or decline online admission requests', Icons.inbox),
-    const HubCard('Student overview', 'Class-by-class numbers at a glance', Icons.pie_chart),
+    HubCard('Review applications', 'Approve or decline online admission requests', Icons.inbox, () => const ApplicationsScreen()),
+    HubCard('Student overview', 'Class-by-class numbers at a glance', Icons.pie_chart, () => const StudentOverviewScreen()),
     const HubCard('Parents', 'Manage parent accounts', Icons.family_restroom),
     const HubCard('Student logins', 'Create or reset student login details', Icons.key),
-    const HubCard('Prefects', 'Appoint and manage prefects', Icons.star),
+    HubCard('Prefects', 'Appoint and manage prefects', Icons.star, () => const PrefectsScreen()),
     const HubCard('Student ID cards', 'Print student ID cards', Icons.badge),
   ]),
   Hub('Staff and payroll', 'Staff accounts, salaries, loans and leave', Icons.badge, [
@@ -110,7 +111,7 @@ final List<Hub> adminHubs = [
     const HubCard('Timetable', 'Settings, generate, view, edit and check', Icons.table_chart),
     const HubCard('Duty roster', 'Teacher duty assignments', Icons.assignment_ind),
   ]),
-  Hub('Exams and results', 'Scores, report sheets, CBT and exam timetable', Icons.assignment, [
+  Hub('Exams and results', 'Scores, report sheets and CBT exams', Icons.assignment, [
     HubCard('Enter scores', 'Type scores for one subject', Icons.edit_note, () => const ScoresScreen()),
     HubCard('View scores', 'Check scores that were entered', Icons.visibility, () => const ViewScoresScreen()),
     HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart, () => const BroadsheetScreen()),
@@ -120,7 +121,6 @@ final List<Hub> adminHubs = [
     HubCard('Top students', 'Best performers by class', Icons.emoji_events, () => const TopStudentsScreen()),
     const HubCard('Transcripts', 'Print a student transcript', Icons.article),
     const HubCard('CBT exams', 'Create and schedule computer-based exams', Icons.computer),
-    const HubCard('Exam timetable', 'Exam days and periods', Icons.schedule),
     const HubCard('Scheme of work', 'Weekly topics for each subject', Icons.checklist),
   ]),
   Hub('Messages and SMS', 'Talk to parents and staff', Icons.chat, [

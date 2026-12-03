@@ -7,7 +7,10 @@ import 'receipt_screen.dart';
 import 'widgets.dart';
 
 class AdmitStudentScreen extends ConsumerStatefulWidget {
-  const AdmitStudentScreen({super.key});
+  /// Details from an online application ({name, dob, parent_name, contact, address, class_id}) and its id.
+  final Map<String, dynamic>? prefill;
+  final int? fromApplication;
+  const AdmitStudentScreen({super.key, this.prefill, this.fromApplication});
 
   @override
   ConsumerState<AdmitStudentScreen> createState() => _AdmitStudentScreenState();
@@ -33,6 +36,14 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
   @override
   void initState() {
     super.initState();
+    final p = widget.prefill;
+    if (p != null) {
+      _name.text = '${p['name'] ?? ''}';
+      _dob.text = '${p['dob'] ?? ''}';
+      _parent.text = '${p['parent_name'] ?? ''}';
+      _phone.text = '${p['contact'] ?? ''}';
+      _address.text = '${p['address'] ?? ''}';
+    }
     _init();
   }
 
@@ -57,6 +68,11 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
       _classes = _maps(d['classes']);
       _sessionId = (d['current_session_id'] as num?)?.toInt();
       _termId = (d['current_term_id'] as num?)?.toInt();
+      final pc = (widget.prefill?['class_id'] as num?)?.toInt();
+      if (pc != null && _classes.any((c) => (c['id'] as num).toInt() == pc)) {
+        _classId = pc;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _loadFees());
+      }
     } on ApiException catch (e) {
       _error = e.message;
     } catch (_) {
@@ -122,6 +138,7 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
         'class_id': _classId,
         'term_id': _termId,
         'session_id': _sessionId,
+        if (widget.fromApplication != null) 'from_application': widget.fromApplication,
         'student_type': _scholarship ? 'scholarship' : 'regular',
         'amount_paid': amt,
         'items': _picked.toList(),
