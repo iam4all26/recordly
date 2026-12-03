@@ -1,0 +1,2 @@
+M2 App - Parent messages + Buy SMS units
+Copy into repo root: pubspec.yaml (adds url_launcher), lib/screens/parent_sms_screens.dart, lib/screens/hubs.dart

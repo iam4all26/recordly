@@ -4,6 +4,7 @@ import 'admin_overview_screen.dart';
 import 'admit_student_screen.dart';
 import 'attendance_screen.dart';
 import 'comms_screens.dart';
+import 'parent_sms_screens.dart';
 import 'expenses_screen.dart';
 import 'fee_report_screen.dart';
 import 'fees_hub_screens.dart';
@@ -121,8 +122,8 @@ final List<Hub> adminHubs = [
     HubCard('Announcements', 'Broadcast to parents and students', Icons.campaign, () => const AnnouncementsScreen()),
     HubCard('Send bulk SMS', 'Text many parents at once', Icons.send, () => const BulkSmsScreen()),
     HubCard('SMS history', 'Messages already sent', Icons.history, () => const SmsHistoryScreen()),
-    const HubCard('Buy SMS units', 'Top up your SMS balance', Icons.shopping_cart),
-    const HubCard('Parent messages', 'Read messages from parents', Icons.mail),
+    HubCard('Buy SMS units', 'Top up your SMS balance', Icons.shopping_cart, () => const BuySmsScreen()),
+    HubCard('Parent messages', 'Read messages from parents', Icons.mail, () => const ParentMessagesScreen()),
   ]),
   const Hub('Facilities', 'Hostel, transport, library, store and gate', Icons.domain, [
     HubCard('Hostel', 'Rooms and allocation', Icons.hotel),
