@@ -7,6 +7,7 @@ import 'core/push.dart';
 import 'core/state.dart';
 import 'core/theme.dart';
 import 'core/theme_mode.dart';
+import 'core/version_gate.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -90,9 +91,9 @@ class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingOb
       themeMode: ref.watch(themeModeProvider),
       builder: (context, child) {
         final body = child ?? const SizedBox.shrink();
-        if (stale == null || app.phase != Phase.ready) return body;
+        if (stale == null || app.phase != Phase.ready) return VersionGate(child: body);
         final cs = Theme.of(context).colorScheme;
-        return Column(children: [
+        return VersionGate(child: Column(children: [
           Material(
             color: cs.tertiaryContainer,
             child: SafeArea(
@@ -113,7 +114,7 @@ class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingOb
             ),
           ),
           Expanded(child: MediaQuery.removePadding(context: context, removeTop: true, child: body)),
-        ]);
+        ]));
       },
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
