@@ -77,8 +77,9 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(color: border),
       ),
-      margin: EdgeInsets.zero,
+      margin: const EdgeInsets.symmetric(vertical: 5),
     ),
+    chipTheme: const ChipThemeData(showCheckmark: false),
     navigationBarTheme: NavigationBarThemeData(
       height: 68,
       elevation: 3,
@@ -128,6 +129,7 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       headerForegroundColor: scheme.onPrimary,
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
+      selectedIcon: const SizedBox.shrink(),
       style: ButtonStyle(
         shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),

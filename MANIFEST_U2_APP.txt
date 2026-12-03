@@ -1,0 +1,1 @@
+U2: lib/core/theme.dart only (card spacing 10px between cards, no chip/segment tick marks)
