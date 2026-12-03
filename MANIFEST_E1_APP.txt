@@ -1,0 +1,2 @@
+E1 App - View scores, Broadsheet, Top students
+Copy into repo root: lib/screens/results_screens.dart, lib/screens/hubs.dart (no pubspec change)

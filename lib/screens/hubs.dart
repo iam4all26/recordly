@@ -5,6 +5,7 @@ import 'admit_student_screen.dart';
 import 'attendance_screen.dart';
 import 'comms_screens.dart';
 import 'parent_sms_screens.dart';
+import 'results_screens.dart';
 import 'expenses_screen.dart';
 import 'fee_report_screen.dart';
 import 'fees_hub_screens.dart';
@@ -106,11 +107,11 @@ final List<Hub> adminHubs = [
   Hub('Exams and results', 'Scores, report sheets, CBT and exam timetable', Icons.assignment, [
     HubCard('Enter scores', 'Type scores for one subject', Icons.edit_note, () => const ScoresScreen()),
     HubCard('Lesson notes', "Teachers' lesson notes", Icons.menu_book, () => const LessonsScreen()),
-    const HubCard('View scores', 'Check scores that were entered', Icons.visibility),
-    const HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart),
+    HubCard('View scores', 'Check scores that were entered', Icons.visibility, () => const ViewScoresScreen()),
+    HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart, () => const BroadsheetScreen()),
     const HubCard('Report sheets', 'Generate and view report cards', Icons.description),
     const HubCard('Skills and behaviour', 'Affective and psychomotor domains', Icons.emoji_people),
-    const HubCard('Top students', 'Best performers by class', Icons.emoji_events),
+    HubCard('Top students', 'Best performers by class', Icons.emoji_events, () => const TopStudentsScreen()),
     const HubCard('Transcripts', 'Print a student transcript', Icons.article),
     const HubCard('CBT exams', 'Create and schedule computer-based exams', Icons.computer),
     const HubCard('Exam timetable', 'Exam days and periods', Icons.schedule),

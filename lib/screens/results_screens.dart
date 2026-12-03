@@ -1,0 +1,535 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/api.dart';
+import '../core/state.dart';
+import 'widgets.dart';
+
+List<Map<String, dynamic>> _maps(dynamic l) =>
+    ((l as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+int _i(dynamic v) => (v as num).toInt();
+
+String _n(dynamic v, [int dp = 1]) {
+  if (v == null) return '-';
+  final d = (v as num).toDouble();
+  return d == d.roundToDouble() ? d.toStringAsFixed(0) : d.toStringAsFixed(dp);
+}
+
+/// Session, term and class choices shared by the three screens.
+class _Filters {
+  List<Map<String, dynamic>> sessions = [], terms = [], classes = [], sections = [];
+  List<String> subjectNames = [];
+  bool canPickPeriod = true;
+  int? sessionId, termId, classId;
+}
+
+/// Loads the choices from /results/options. Keeps what was already chosen when it is still valid.
+Future<void> _loadFilters(AppController ctrl, _Filters f, String feature, {int? sessionId}) async {
+  final d = Map<String, dynamic>.from(await ctrl.authed('GET', 'results/options', query: {'feature': feature, if (sessionId != null) 'session_id': sessionId}) as Map);
+  f.sessions = _maps(d['sessions']);
+  f.terms = _maps(d['terms']);
+  f.classes = _maps(d['classes']);
+  f.sections = _maps(d['sections']);
+  f.subjectNames = ((d['subject_names'] as List?) ?? const []).map((e) => '$e').toList();
+  f.canPickPeriod = d['can_pick_period'] == true;
+  f.sessionId = _i(d['session_id']);
+  final cur = Map<String, dynamic>.from(d['current'] as Map);
+  if (f.termId == null || !f.terms.any((t) => _i(t['id']) == f.termId)) {
+    final curTerm = _i(cur['term_id']);
+    f.termId = f.terms.any((t) => _i(t['id']) == curTerm) ? curTerm : (f.terms.isNotEmpty ? _i(f.terms.first['id']) : null);
+  }
+}
+
+class _PeriodFields extends StatelessWidget {
+  final _Filters f;
+  final ValueChanged<int?> onSession;
+  final ValueChanged<int?> onTerm;
+  const _PeriodFields({required this.f, required this.onSession, required this.onTerm});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!f.canPickPeriod) return const SizedBox.shrink();
+    return Column(children: [
+      PickField<int>(
+        value: f.sessionId,
+        decoration: const InputDecoration(labelText: 'Session'),
+        items: [for (final s in f.sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+        onChanged: onSession,
+      ),
+      const SizedBox(height: 10),
+      PickField<int>(
+        value: f.termId,
+        decoration: const InputDecoration(labelText: 'Term'),
+        items: [for (final t in f.terms) DropdownMenuItem(value: _i(t['id']), child: Text('${t['name']}'))],
+        onChanged: onTerm,
+      ),
+      const SizedBox(height: 10),
+    ]);
+  }
+}
+
+class _ClassField extends StatelessWidget {
+  final _Filters f;
+  final ValueChanged<int?> onChanged;
+  const _ClassField({required this.f, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => PickField<int>(
+        value: f.classId,
+        decoration: const InputDecoration(labelText: 'Class'),
+        items: [for (final c in f.classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
+        onChanged: onChanged,
+      );
+}
+
+// ------------------------------------------------------------------ View scores
+
+class ViewScoresScreen extends ConsumerStatefulWidget {
+  const ViewScoresScreen({super.key});
+
+  @override
+  ConsumerState<ViewScoresScreen> createState() => _ViewScoresScreenState();
+}
+
+class _ViewScoresScreenState extends ConsumerState<ViewScoresScreen> {
+  final _f = _Filters();
+  List<Map<String, dynamic>> _subjects = [], _rows = [];
+  Map<String, dynamic> _limits = {};
+  num _pass = 0, _total = 0;
+  int? _subjectId;
+  bool _loading = true, _loadingScores = false;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init({int? sessionId}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await _loadFilters(_ctrl, _f, 'scores', sessionId: sessionId);
+      if (_f.classId != null && !_f.classes.any((c) => _i(c['id']) == _f.classId)) _f.classId = null;
+      if (_f.classId == null && _f.classes.length == 1) _f.classId = _i(_f.classes.first['id']);
+      if (_f.classId != null) await _fetch();
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _fetch() async {
+    if (_f.classId == null) return;
+    setState(() => _loadingScores = true);
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'results/scores', query: {
+        'class_id': _f.classId,
+        if (_f.sessionId != null) 'session_id': _f.sessionId,
+        if (_f.termId != null) 'term_id': _f.termId,
+        if (_subjectId != null) 'subject_id': _subjectId,
+      }) as Map);
+      _subjects = _maps(d['subjects']);
+      _rows = _maps(d['rows']);
+      _limits = Map<String, dynamic>.from(d['limits'] as Map);
+      _pass = d['pass_mark'] as num;
+      _total = d['total_obtainable'] as num;
+      _error = null;
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loadingScores = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final usesCa2 = _limits['uses_ca2'] == true;
+    return Scaffold(
+      appBar: AppBar(title: const Text('View scores')),
+      body: RefreshIndicator(
+        onRefresh: () => _init(sessionId: _f.sessionId),
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          _PeriodFields(
+            f: _f,
+            onSession: (v) {
+              _f.termId = null;
+              _subjectId = null;
+              _rows = [];
+              _init(sessionId: v);
+            },
+            onTerm: (v) {
+              setState(() {
+                _f.termId = v;
+                _subjectId = null;
+                _rows = [];
+              });
+              _fetch();
+            },
+          ),
+          _ClassField(
+            f: _f,
+            onChanged: (v) {
+              setState(() {
+                _f.classId = v;
+                _subjectId = null;
+                _rows = [];
+                _subjects = [];
+              });
+              _fetch();
+            },
+          ),
+          const SizedBox(height: 12),
+          if (_error != null) ErrorBox(_error!),
+          if (_loading || _loadingScores) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (!_loading && _f.classes.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('You have no class to show.'))),
+          if (!_loading && !_loadingScores && _f.classId != null && _subjects.isEmpty && _error == null)
+            const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No scores have been entered for this class and term yet.'))),
+          if (_subjects.isNotEmpty) ...[
+            Text('Subject', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              for (final s in _subjects)
+                ChoiceChip(
+                  label: Text('${s['name']}'),
+                  selected: _subjectId == _i(s['id']),
+                  onSelected: (_) {
+                    setState(() => _subjectId = _i(s['id']));
+                    _fetch();
+                  },
+                ),
+            ]),
+            const SizedBox(height: 12),
+          ],
+          if (_subjectId != null && _rows.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 18,
+                columns: [
+                  const DataColumn(label: Text('Student')),
+                  DataColumn(label: Text(usesCa2 ? '1st CA (${_limits['max_ca1']})' : 'Test (${_limits['max_ca1']})'), numeric: true),
+                  if (usesCa2) DataColumn(label: Text('2nd CA (${_limits['max_ca2']})'), numeric: true),
+                  DataColumn(label: Text('Exam (${_limits['max_exam']})'), numeric: true),
+                  DataColumn(label: Text('Total (${_n(_total)})'), numeric: true),
+                ],
+                rows: [
+                  for (final r in _rows)
+                    DataRow(cells: [
+                      DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 160), child: Text('${r['name']}', overflow: TextOverflow.ellipsis))),
+                      DataCell(Text(_n(r['ca1']))),
+                      if (usesCa2) DataCell(Text(_n(r['ca2']))),
+                      DataCell(Text(_n(r['exam']))),
+                      DataCell(Text(_n(r['total']),
+                          style: TextStyle(fontWeight: FontWeight.w800, color: r['total'] != null && (r['total'] as num) < _pass ? Colors.red : null))),
+                    ]),
+                ],
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Broadsheet
+
+class BroadsheetScreen extends ConsumerStatefulWidget {
+  const BroadsheetScreen({super.key});
+
+  @override
+  ConsumerState<BroadsheetScreen> createState() => _BroadsheetScreenState();
+}
+
+class _BroadsheetScreenState extends ConsumerState<BroadsheetScreen> {
+  final _f = _Filters();
+  List<Map<String, dynamic>> _subjects = [], _rows = [];
+  num _pass = 0;
+  bool _loading = true, _loadingSheet = false;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init({int? sessionId}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await _loadFilters(_ctrl, _f, 'broadsheet', sessionId: sessionId);
+      if (_f.classId != null && !_f.classes.any((c) => _i(c['id']) == _f.classId)) _f.classId = null;
+      if (_f.classId != null) await _fetch();
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _fetch() async {
+    if (_f.classId == null) return;
+    setState(() => _loadingSheet = true);
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'results/broadsheet', query: {
+        'class_id': _f.classId,
+        if (_f.sessionId != null) 'session_id': _f.sessionId,
+        if (_f.termId != null) 'term_id': _f.termId,
+      }) as Map);
+      _subjects = _maps(d['subjects']);
+      _rows = _maps(d['rows']);
+      _pass = d['pass_mark'] as num;
+      _error = null;
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loadingSheet = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Broadsheet')),
+      body: RefreshIndicator(
+        onRefresh: () => _init(sessionId: _f.sessionId),
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          _PeriodFields(
+            f: _f,
+            onSession: (v) {
+              _f.termId = null;
+              _rows = [];
+              _init(sessionId: v);
+            },
+            onTerm: (v) {
+              setState(() {
+                _f.termId = v;
+                _rows = [];
+              });
+              _fetch();
+            },
+          ),
+          _ClassField(
+            f: _f,
+            onChanged: (v) {
+              setState(() {
+                _f.classId = v;
+                _rows = [];
+                _subjects = [];
+              });
+              _fetch();
+            },
+          ),
+          const SizedBox(height: 12),
+          if (_error != null) ErrorBox(_error!),
+          if (_loading || _loadingSheet) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (!_loading && !_loadingSheet && _f.classId != null && _rows.isEmpty && _error == null)
+            const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No scores to show for this class and term.'))),
+          if (_rows.isNotEmpty) ...[
+            Text('${_rows.length} students · ${_subjects.length} subjects. Scores below ${_n(_pass)} are in red.', style: t.bodySmall),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                columnSpacing: 14,
+                headingRowHeight: 56,
+                columns: [
+                  const DataColumn(label: Text('Pos')),
+                  const DataColumn(label: Text('Student')),
+                  for (final s in _subjects) DataColumn(label: SizedBox(width: 64, child: Text('${s['name']}', maxLines: 2, overflow: TextOverflow.ellipsis)), numeric: true),
+                  const DataColumn(label: Text('Total'), numeric: true),
+                  const DataColumn(label: Text('Avg'), numeric: true),
+                ],
+                rows: [
+                  for (final r in _rows)
+                    DataRow(cells: [
+                      DataCell(Text('${r['position']}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                      DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: Text('${r['name']}', overflow: TextOverflow.ellipsis))),
+                      for (final v in (r['scores'] as List))
+                        DataCell(Text(_n(v), style: TextStyle(color: v != null && (v as num) < _pass ? Colors.red : null))),
+                      DataCell(Text(_n(r['total']), style: const TextStyle(fontWeight: FontWeight.w700))),
+                      DataCell(Text(_n(r['average'], 2), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    ]),
+                ],
+              ),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Top students
+
+class TopStudentsScreen extends ConsumerStatefulWidget {
+  const TopStudentsScreen({super.key});
+
+  @override
+  ConsumerState<TopStudentsScreen> createState() => _TopStudentsScreenState();
+}
+
+class _TopStudentsScreenState extends ConsumerState<TopStudentsScreen> {
+  final _f = _Filters();
+  final _min = TextEditingController();
+  int? _sectionId;
+  String _subject = '';
+  List<Map<String, dynamic>> _rows = [];
+  bool _loading = true, _loadingRows = false;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  @override
+  void dispose() {
+    _min.dispose();
+    super.dispose();
+  }
+
+  Future<void> _init({int? sessionId}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await _loadFilters(_ctrl, _f, 'top', sessionId: sessionId);
+      await _fetch();
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _fetch() async {
+    setState(() => _loadingRows = true);
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'results/top', query: {
+        if (_f.sessionId != null) 'session_id': _f.sessionId,
+        if (_f.termId != null) 'term_id': _f.termId,
+        if (_sectionId != null) 'section_id': _sectionId,
+        if (_f.classId != null) 'class_id': _f.classId,
+        if (_subject.isNotEmpty) 'subject_name': _subject,
+        if (_min.text.trim().isNotEmpty) 'min_subjects': _min.text.trim(),
+      }) as Map);
+      _rows = _maps(d['rows']);
+      _error = null;
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loadingRows = false);
+  }
+
+  Color _medal(int pos) => pos == 1 ? const Color(0xFFFBBF24) : pos == 2 ? const Color(0xFF94A3B8) : const Color(0xFFFB923C);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final classes = _sectionId == null ? _f.classes : _f.classes.where((c) => c['section_id'] == _sectionId).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Top students')),
+      body: RefreshIndicator(
+        onRefresh: () => _init(sessionId: _f.sessionId),
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          _PeriodFields(
+            f: _f,
+            onSession: (v) {
+              _f.termId = null;
+              _init(sessionId: v);
+            },
+            onTerm: (v) {
+              setState(() => _f.termId = v);
+              _fetch();
+            },
+          ),
+          PickField<int?>(
+            value: _sectionId,
+            decoration: const InputDecoration(labelText: 'Section'),
+            items: [const DropdownMenuItem<int?>(value: null, child: Text('All sections')), for (final s in _f.sections) DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))],
+            onChanged: (v) {
+              setState(() {
+                _sectionId = v;
+                _f.classId = null;
+              });
+              _fetch();
+            },
+          ),
+          const SizedBox(height: 10),
+          PickField<int?>(
+            value: _f.classId,
+            decoration: const InputDecoration(labelText: 'Class'),
+            items: [const DropdownMenuItem<int?>(value: null, child: Text('All classes')), for (final c in classes) DropdownMenuItem<int?>(value: _i(c['id']), child: Text('${c['name']}'))],
+            onChanged: (v) {
+              setState(() => _f.classId = v);
+              _fetch();
+            },
+          ),
+          const SizedBox(height: 10),
+          PickField<String>(
+            value: _subject,
+            decoration: const InputDecoration(labelText: 'Subject'),
+            items: [const DropdownMenuItem<String>(value: '', child: Text('Overall (all subjects)')), for (final s in _f.subjectNames) DropdownMenuItem<String>(value: s, child: Text(s))],
+            onChanged: (v) {
+              setState(() => _subject = v ?? '');
+              _fetch();
+            },
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _min,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _fetch(),
+            decoration: InputDecoration(
+              labelText: 'Minimum subjects taken',
+              hintText: _subject.isEmpty ? '5' : '1',
+              suffixIcon: IconButton(icon: const Icon(Icons.refresh), onPressed: _fetch),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_error != null) ErrorBox(_error!),
+          if (_loading || _loadingRows) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (!_loading && !_loadingRows && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No results match these filters.'))),
+          for (final r in _rows)
+            Card(
+              child: ListTile(
+                leading: _i(r['position']) <= 3
+                    ? Icon(Icons.workspace_premium, color: _medal(_i(r['position'])), size: 32)
+                    : SizedBox(width: 32, child: Center(child: Text('${r['position']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)))),
+                title: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${r['class']} · ${r['subjects_taken']} subjects · total ${_n(r['grand_total'])}'),
+                trailing: Text(_n(r['average'], 2), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          if (_rows.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Ranked by average score. Equal averages share a position.', style: t.bodySmall)),
+        ]),
+      ),
+    );
+  }
+}
