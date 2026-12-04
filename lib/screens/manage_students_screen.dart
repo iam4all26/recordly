@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'split_class_screen.dart';
 import 'students_bulk_screen.dart';
 import 'student_profile_screen.dart';
 import 'students_records_screen.dart';
@@ -79,6 +80,16 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
       _error = 'Could not load. Check your connection.';
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _split() async {
+    if (_classId == null) return;
+    final msg = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => SplitClassScreen(classes: _classes, fromClassId: _classId!, students: _students),
+    ));
+    if (!mounted || msg == null) return;
+    _snack(msg);
+    _load();
   }
 
   void _snack(String m) {
@@ -174,6 +185,12 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
               tooltip: 'Export CSV',
               onPressed: _export,
               icon: const Icon(Icons.download_outlined),
+            ),
+          if (!_booting && _query.isEmpty && _sessionId == _currentSessionId && _classes.length > 1 && _students.isNotEmpty)
+            IconButton(
+              tooltip: 'Split class',
+              onPressed: _split,
+              icon: const Icon(Icons.call_split),
             ),
           if (!_booting)
             IconButton(
