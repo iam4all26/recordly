@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'dart:math';
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'state.dart';
 
 /// Public address of the Super Admin version check (no sign-in needed).
 const String kVersionCheckUrl = 'https://recordly.ng/super_admin/api/v1/app/version';
@@ -34,18 +37,19 @@ class _Verdict {
 
 /// Wraps the whole app. Asks the server whether this build is current, and shows
 /// either a dismissible "Update available" card or a blocking "Update required" screen.
-class VersionGate extends StatefulWidget {
+class VersionGate extends ConsumerStatefulWidget {
   final Widget child;
   const VersionGate({super.key, required this.child});
 
   @override
-  State<VersionGate> createState() => _VersionGateState();
+  ConsumerState<VersionGate> createState() => _VersionGateState();
 }
 
-class _VersionGateState extends State<VersionGate> with WidgetsBindingObserver {
+class _VersionGateState extends ConsumerState<VersionGate> with WidgetsBindingObserver {
   final Dio _dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 12), receiveTimeout: const Duration(seconds: 12), validateStatus: (_) => true));
   _Verdict? _verdict;
   int _installed = 0;
+  String _versionName = '';
   DateTime? _lastCheck;
   bool _checking = false;
   bool _hidden = false; // user tapped Later this session
@@ -82,9 +86,17 @@ class _VersionGateState extends State<VersionGate> with WidgetsBindingObserver {
       if (_installed == 0) {
         final info = await PackageInfo.fromPlatform();
         _installed = int.tryParse(info.buildNumber) ?? 0;
+        _versionName = info.version;
       }
       final res = await _dio.get<String>(kVersionCheckUrl,
-          queryParameters: {'app': _kAppKey, 'platform': Platform.isIOS ? 'ios' : 'android', 'build': _installed},
+          queryParameters: {
+            'app': _kAppKey,
+            'platform': Platform.isIOS ? 'ios' : 'android',
+            'build': _installed,
+            'version': _versionName,
+            'device': _deviceId(prefs),
+            'school': ref.read(appProvider).school?.code ?? '',
+          },
           options: Options(responseType: ResponseType.plain, headers: {'Accept': 'application/json'}));
       final j = jsonDecode(res.data ?? '');
       if (j is! Map || j['ok'] != true || j['data'] is! Map) throw Exception('bad reply');
@@ -125,6 +137,21 @@ class _VersionGateState extends State<VersionGate> with WidgetsBindingObserver {
       } catch (_) {}
     } finally {
       _checking = false;
+    }
+  }
+
+  /// An anonymous random id for this install, only used to count how many phones run each build.
+  String _deviceId(SharedPreferences? prefs) {
+    try {
+      var id = prefs?.getString('vg_device_v1');
+      if (id == null || id.length < 16) {
+        final r = Random.secure();
+        id = List.generate(24, (_) => r.nextInt(16).toRadixString(16)).join();
+        prefs?.setString('vg_device_v1', id);
+      }
+      return id;
+    } catch (_) {
+      return '';
     }
   }
 

@@ -41,12 +41,16 @@ class RecordlyApp extends ConsumerStatefulWidget {
 class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingObserver {
   Timer? _timer;
   bool _onboarded = false;
+  bool _splashDone = false; // the splash always stays up for a moment so it can be seen
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _onboarded = ref.read(prefsProvider).getBool('onboarded_v1') ?? false;
+    Future.delayed(const Duration(milliseconds: 2200), () {
+      if (mounted) setState(() => _splashDone = true);
+    });
     // Try to upload waiting changes soon after start, then every 45 seconds, and whenever the app comes back.
     Future.delayed(const Duration(seconds: 4), _tick);
     _timer = Timer.periodic(const Duration(seconds: 45), (_) => _tick());
@@ -117,8 +121,8 @@ class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingOb
         ]));
       },
       home: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        child: switch (app.phase) {
+        duration: const Duration(milliseconds: 450),
+        child: !_splashDone ? const _Splash(key: ValueKey('splash')) : switch (app.phase) {
           Phase.loading => const _Splash(key: ValueKey('splash')),
           Phase.needSchool => _onboarded
               ? const SchoolCodeScreen(key: ValueKey('code'))

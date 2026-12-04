@@ -103,6 +103,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _keys = [..._keys]..shuffle(Random()));
   }
 
+  /// White in light mode (unchanged); a dark surface in night mode so the dots and digits stay readable.
+  Color _fieldFill(BuildContext context) {
+    final t = Theme.of(context);
+    return t.brightness == Brightness.dark ? t.colorScheme.surfaceContainerHigh : Colors.white;
+  }
+
   Widget _pinBoxes(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -112,7 +118,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           height: 52,
           margin: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: _fieldFill(context),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
                 color: i == _pin.length ? cs.primary : cs.outlineVariant,
@@ -134,7 +140,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     Widget key(Widget child, VoidCallback onTap) => Padding(
           padding: const EdgeInsets.all(5),
           child: Material(
-            color: Colors.white,
+            color: _fieldFill(context),
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: cs.outlineVariant)),

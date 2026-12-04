@@ -147,7 +147,6 @@ class _SchoolCodeScreenState extends ConsumerState<SchoolCodeScreen> {
           onSubmitted: (_) => _find(),
           decoration: const InputDecoration(
             labelText: 'School code',
-            hintText: 'for example: ahs',
             prefixIcon: Icon(Icons.apartment),
           ),
         ),
