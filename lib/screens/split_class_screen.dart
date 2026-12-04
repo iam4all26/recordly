@@ -4,7 +4,7 @@ import '../core/api.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
-/// Split a class: pick the students to move and the class to move them into.
+/// Split a class: pick the students to move, then either create a new class B for them or move them into an existing class.
 /// Only the class changes. Scores, attendance, fees and every other record stay as they are.
 class SplitClassScreen extends ConsumerStatefulWidget {
   final List<Map<String, dynamic>> classes;
@@ -19,6 +19,10 @@ class SplitClassScreen extends ConsumerStatefulWidget {
 class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
   final Set<int> _picked = {};
   int? _toClassId;
+  bool _createNew = true;
+  bool _copyAssign = false;
+  late final TextEditingController _nameA;
+  late final TextEditingController _nameB;
   bool _busy = false;
   String? _error;
 
@@ -36,6 +40,24 @@ class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
     return '';
   }
 
+  @override
+  void initState() {
+    super.initState();
+    final base = _fromName == 'this class' ? '' : _fromName;
+    _nameA = TextEditingController(text: _endsAbc ? base : '$base A');
+    _nameB = TextEditingController(text: _endsAbc ? '' : '$base B');
+  }
+
+  @override
+  void dispose() {
+    _nameA.dispose();
+    _nameB.dispose();
+    super.dispose();
+  }
+
+  /// A name such as "JSS 1 A" or "Basic 3 B" already looks like a split class, so the admin types the names.
+  bool get _endsAbc => RegExp(r'(^|\s)[A-Ca-c]$').hasMatch(_fromName.trim());
+
   bool get _allPicked => widget.students.isNotEmpty && _picked.length == widget.students.length;
 
   void _toggleAll(bool on) => setState(() {
@@ -48,7 +70,17 @@ class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
       setState(() => _error = 'Select at least one student to move.');
       return;
     }
-    if (_toClassId == null) {
+    final na = _nameA.text.trim(), nb = _nameB.text.trim();
+    if (_createNew) {
+      if (na.isEmpty || nb.isEmpty) {
+        setState(() => _error = 'Enter both class names.');
+        return;
+      }
+      if (na.toLowerCase() == nb.toLowerCase()) {
+        setState(() => _error = 'The two classes need different names.');
+        return;
+      }
+    } else if (_toClassId == null) {
       setState(() => _error = 'Choose the class to move them into.');
       return;
     }
@@ -56,11 +88,13 @@ class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Move students'),
-        content: Text('Move $n student${n == 1 ? '' : 's'} from $_fromName to $_toName?\n\nOnly the class changes. Scores, attendance, fees and other records stay as they are.'),
+        title: Text(_createNew ? 'Split class' : 'Move students'),
+        content: Text(_createNew
+            ? 'Rename $_fromName to "$na", create the new class "$nb" and move $n student${n == 1 ? '' : 's'} into it?\n\nOnly the class changes. Scores, attendance, fees and other records stay as they are.'
+            : 'Move $n student${n == 1 ? '' : 's'} from $_fromName to $_toName?\n\nOnly the class changes. Scores, attendance, fees and other records stay as they are.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Move')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(_createNew ? 'Split' : 'Move')),
         ],
       ),
     );
@@ -72,10 +106,16 @@ class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
     try {
       final d = await ref.read(appProvider.notifier).authed('POST', 'students/split', body: {
         'from_class_id': widget.fromClassId,
-        'to_class_id': _toClassId,
+        if (_createNew) ...{
+          'create_new_class': true,
+          'name_a': na,
+          'name_b': nb,
+          'copy_assignments': _copyAssign,
+        } else
+          'to_class_id': _toClassId,
         'student_ids': _picked.toList(),
       });
-      final msg = (d is Map ? d['message'] : null)?.toString() ?? 'Students moved.';
+      final msg = (d is Map ? d['message'] : null)?.toString() ?? (_createNew ? 'Class split.' : 'Students moved.');
       if (!mounted) return;
       Navigator.of(context).pop(msg);
     } on ApiException catch (e) {
@@ -103,22 +143,58 @@ class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
                 : const Icon(Icons.call_split),
             label: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(_picked.isEmpty ? 'Move students' : 'Move ${_picked.length} student${_picked.length == 1 ? '' : 's'}'),
+              child: Text(_createNew
+                  ? (_picked.isEmpty ? 'Split class' : 'Split and move ${_picked.length} student${_picked.length == 1 ? '' : 's'}')
+                  : (_picked.isEmpty ? 'Move students' : 'Move ${_picked.length} student${_picked.length == 1 ? '' : 's'}')),
             ),
           ),
         ),
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
         if (_error != null) ErrorBox(_error!),
-        PickField<int>(
-          value: _toClassId,
-          decoration: const InputDecoration(labelText: 'Move the selected students into'),
-          items: others.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
-          onChanged: (v) => setState(() {
-            _toClassId = v;
-            _error = null;
-          }),
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: true, label: Text('New class B')),
+            ButtonSegment(value: false, label: Text('Existing class')),
+          ],
+          selected: {_createNew},
+          onSelectionChanged: _busy ? null : (v) => setState(() {
+                _createNew = v.first;
+                _error = null;
+              }),
         ),
+        const SizedBox(height: 12),
+        if (_createNew) ...[
+          Text(
+            _endsAbc
+                ? 'The name "$_fromName" already ends in A, B or C. Type the names you want for this class and the new class.'
+                : '$_fromName will become ${_nameA.text.trim().isEmpty ? '...' : _nameA.text.trim()}. A new class ${_nameB.text.trim().isEmpty ? '...' : _nameB.text.trim()} will be created with the same section and settings.',
+            style: tt.bodyMedium,
+          ),
+          const SizedBox(height: 10),
+          TextField(controller: _nameA, enabled: !_busy, maxLength: 50, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'This class becomes', counterText: '')),
+          const SizedBox(height: 10),
+          TextField(controller: _nameB, enabled: !_busy, maxLength: 50, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'New class', counterText: '')),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _copyAssign,
+            onChanged: _busy ? null : (v) => setState(() => _copyAssign = v),
+            title: const Text('Copy subject teachers'),
+            subtitle: const Text('Give the new class the same subject teachers as this class for the current term.'),
+          ),
+          Text('The class teacher is not copied and the timetable is not copied. Assign a class teacher to the new class and generate its timetable afterwards.',
+              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        ] else
+          PickField<int>(
+            value: _toClassId,
+            decoration: const InputDecoration(labelText: 'Move the selected students into'),
+            items: others.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
+            onChanged: (v) => setState(() {
+              _toClassId = v;
+              _error = null;
+            }),
+          ),
         const SizedBox(height: 8),
         Text('Only the class changes. Scores, attendance, fees and parents stay exactly as they are, and past sessions are not touched.',
             style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),

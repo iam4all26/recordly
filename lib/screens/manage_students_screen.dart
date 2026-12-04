@@ -89,6 +89,13 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
     ));
     if (!mounted || msg == null) return;
     _snack(msg);
+    // the split may have renamed this class and created a new one, so reload the class list too
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('students/options') as Map);
+      _classes = _maps(d['classes']);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {});
     _load();
   }
 
@@ -186,7 +193,7 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
               onPressed: _export,
               icon: const Icon(Icons.download_outlined),
             ),
-          if (!_booting && _query.isEmpty && _sessionId == _currentSessionId && _classes.length > 1 && _students.isNotEmpty)
+          if (!_booting && _query.isEmpty && _sessionId == _currentSessionId && _classes.isNotEmpty && _students.isNotEmpty)
             IconButton(
               tooltip: 'Split class',
               onPressed: _split,
