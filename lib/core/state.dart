@@ -15,8 +15,10 @@ class AppState {
   final School? school;
   final Profile? profile;
   final String? notice;
+  /// Set when the school's subscription has expired: the app shows the locked screen instead of the home screen.
+  final Map<String, dynamic>? lock;
 
-  const AppState({required this.phase, this.school, this.profile, this.notice});
+  const AppState({required this.phase, this.school, this.profile, this.notice, this.lock});
 
   AppState copyWith({
     Phase? phase,
@@ -26,12 +28,15 @@ class AppState {
     bool clearSchool = false,
     bool clearProfile = false,
     bool clearNotice = false,
+    Map<String, dynamic>? lock,
+    bool clearLock = false,
   }) =>
       AppState(
         phase: phase ?? this.phase,
         school: clearSchool ? null : (school ?? this.school),
         profile: clearProfile ? null : (profile ?? this.profile),
         notice: clearNotice ? null : (notice ?? this.notice),
+        lock: clearLock ? null : (lock ?? this.lock),
       );
 }
 
@@ -242,7 +247,8 @@ class AppController extends Notifier<AppState> {
     final raw = Map<String, dynamic>.from(m['profile'] as Map);
     await _saveProfile(raw);
     state = state.copyWith(
-        phase: Phase.ready, profile: Profile(raw), clearNotice: true);
+        phase: Phase.ready, profile: Profile(raw), clearNotice: true, clearLock: true);
+    checkSubscription();
     _registerDevice();
     _refreshBranding();
   }
@@ -266,7 +272,8 @@ class AppController extends Notifier<AppState> {
     } catch (_) {}
     final raw = Map<String, dynamic>.from(r['profile'] as Map);
     await _saveProfile(raw);
-    state = state.copyWith(phase: Phase.ready, profile: Profile(raw), clearNotice: true);
+    state = state.copyWith(phase: Phase.ready, profile: Profile(raw), clearNotice: true, clearLock: true);
+    checkSubscription();
     _refreshBranding();
   }
 
@@ -310,12 +317,35 @@ class AppController extends Notifier<AppState> {
     state = AppState(phase: Phase.needLogin, school: school);
   }
 
+  /// Asks the server whether the school is active and shows or clears the locked screen.
+  /// Quietly does nothing when there is no connection.
+  Future<void> checkSubscription() async {
+    try {
+      final d = await authed('GET', 'subscription/status');
+      final m = Map<String, dynamic>.from(d as Map);
+      if (m['expired'] == true) {
+        state = state.copyWith(lock: m);
+      } else if (state.lock != null) {
+        state = state.copyWith(clearLock: true);
+      }
+    } on ApiException catch (e) {
+      _lockFrom(e);
+    } catch (_) {}
+  }
+
+  void _lockFrom(ApiException e) {
+    if (e.code != 'subscription_expired') return;
+    final sub = e.extra['subscription'];
+    state = state.copyWith(lock: sub is Map ? Map<String, dynamic>.from(sub) : {'expired': true, 'audience': 'staff'});
+  }
+
   Future<void> refreshProfile({bool throwOnError = false}) async {
     try {
       final d = await authed('GET', 'me');
       final raw = Map<String, dynamic>.from(d as Map);
       await _saveProfile(raw);
       state = state.copyWith(profile: Profile(raw));
+      checkSubscription();
     } on ApiException catch (e) {
       if (e.isUnauthenticated) return; // authed() already moved to the sign-in screen
       if (throwOnError) rethrow;
@@ -341,6 +371,7 @@ class AppController extends Notifier<AppState> {
           notice: 'Your session has ended. Please sign in again.',
         );
       }
+      _lockFrom(e);
       rethrow;
     }
   }

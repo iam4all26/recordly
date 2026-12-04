@@ -8,7 +8,8 @@ class ApiException implements Exception {
   final int status;
   final String code;
   final String message;
-  ApiException(this.status, this.code, this.message);
+  final Map<String, dynamic> extra;
+  ApiException(this.status, this.code, this.message, [this.extra = const {}]);
 
   bool get isUnauthenticated => status == 401 && code == 'unauthenticated';
   bool get isNetwork => code == 'network';
@@ -66,6 +67,7 @@ class ApiClient {
         status,
         (err['code'] ?? 'error').toString(),
         (err['message'] ?? 'Something went wrong. Please try again.').toString(),
+        {for (final e in err.entries) e.key.toString(): e.value},
       );
     } on DioException {
       throw ApiException(0, 'network',

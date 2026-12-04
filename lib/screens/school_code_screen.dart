@@ -38,11 +38,6 @@ class _SchoolCodeScreenState extends ConsumerState<SchoolCodeScreen> {
     });
     try {
       final school = await ref.read(appProvider.notifier).lookupSchool(code);
-      if (school.expired) {
-        setState(() => _error =
-            'This school subscription has expired. Please contact the school.');
-        return;
-      }
       if (mounted) setState(() => _found = school);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);

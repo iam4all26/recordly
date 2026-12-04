@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -53,6 +54,8 @@ class _VersionGateState extends ConsumerState<VersionGate> with WidgetsBindingOb
   DateTime? _lastCheck;
   bool _checking = false;
   bool _hidden = false; // user tapped Later this session
+  String? _fallbackLink; // shown when the phone could not open the store by itself
+  bool _copied = false;
 
   @override
   void initState() {
@@ -155,13 +158,49 @@ class _VersionGateState extends ConsumerState<VersionGate> with WidgetsBindingOb
     }
   }
 
+  /// Opens the store page. Some phones have no default browser set, so the Play Store app is tried first,
+  /// then the web link in several ways. If everything fails the user is shown the link to copy.
   Future<void> _update() async {
     final u = _verdict?.url ?? '';
-    final uri = Uri.tryParse(u);
-    if (uri == null || !u.startsWith('http')) return;
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {}
+    final attempts = <Uri>[];
+    if (Platform.isAndroid) {
+      final id = RegExp(r'[?&]id=([A-Za-z0-9._]+)').firstMatch(u)?.group(1) ?? 'com.kainuwa.recordly';
+      attempts.add(Uri.parse('market://details?id=$id'));
+      attempts.add(Uri.parse('https://play.google.com/store/apps/details?id=$id'));
+    }
+    final given = Uri.tryParse(u);
+    if (given != null && u.startsWith('http') && !attempts.contains(given)) attempts.add(given);
+    for (final uri in attempts) {
+      for (final mode in [LaunchMode.externalApplication, LaunchMode.platformDefault, LaunchMode.inAppBrowserView]) {
+        try {
+          if (await launchUrl(uri, mode: mode)) return;
+        } catch (_) {}
+      }
+    }
+    final link = attempts.isNotEmpty ? attempts.last.toString() : 'https://play.google.com/store/apps/details?id=com.kainuwa.recordly';
+    if (mounted) setState(() => _fallbackLink = link);
+  }
+
+  Widget _fallbackPanel(ColorScheme cs, Color fg) {
+    final link = _fallbackLink;
+    if (link == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('This phone could not open the Play Store by itself. Open the Play Store, search for Recordly and tap Update, or copy the link below and open it in any browser.', textAlign: TextAlign.center, style: TextStyle(color: fg, fontSize: 13)),
+        const SizedBox(height: 6),
+        SelectableText(link, textAlign: TextAlign.center, style: TextStyle(color: fg, fontSize: 12)),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: link));
+            if (mounted) setState(() => _copied = true);
+          },
+          icon: Icon(_copied ? Icons.check : Icons.copy, size: 18),
+          label: Text(_copied ? 'Link copied' : 'Copy link'),
+        ),
+      ]),
+    );
   }
 
   Future<void> _later() async {
@@ -201,6 +240,7 @@ class _VersionGateState extends ConsumerState<VersionGate> with WidgetsBindingOb
                     if (v.latestVersion.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Latest version: ${v.latestVersion}', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant))),
                     const SizedBox(height: 28),
                     FilledButton.icon(onPressed: _update, icon: const Icon(Icons.download), label: const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Update now'))),
+                    _fallbackPanel(cs, cs.onSurfaceVariant),
                     const SizedBox(height: 8),
                     TextButton(onPressed: () => _check(), child: const Text('I have updated, check again')),
                   ]),
@@ -232,6 +272,7 @@ class _VersionGateState extends ConsumerState<VersionGate> with WidgetsBindingOb
                   Expanded(child: Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cs.onPrimaryContainer))),
                 ]),
                 if (v.message.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(v.message, style: TextStyle(color: cs.onPrimaryContainer))),
+                _fallbackPanel(cs, cs.onPrimaryContainer),
                 Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                   TextButton(onPressed: _later, child: Text('Later', style: TextStyle(color: cs.onPrimaryContainer))),
                   FilledButton(onPressed: _update, child: const Text('Update')),
