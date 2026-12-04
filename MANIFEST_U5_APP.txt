@@ -1,0 +1,1 @@
+App: replace lib/screens/home_screen.dart (home menu shows only cards that have a working screen; parent/student get a friendly 'coming soon' note)

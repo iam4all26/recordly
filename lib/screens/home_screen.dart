@@ -71,9 +71,10 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('facility.view', 'School facilities', Icons.domain),
   ];
   final seen = <String>{};
+  final staffAcct = p.type == 'staff';
   // admins review leave on the website, so they do not get the request tile
   return all
-      .where((t) => (t.cap.isEmpty ? p.type == 'staff' : p.can(t.cap)) && !(t.cap == 'leave.request' && p.isAdmin) && seen.add(t.label))
+      .where((t) => (t.cap.isEmpty ? p.type == 'staff' : p.can(t.cap)) && !(t.cap == 'leave.request' && p.isAdmin) && _screenFor(t, staffAcct) != null && seen.add(t.label))
       .toList();
 }
 
@@ -358,9 +359,16 @@ class _HomeTab extends ConsumerWidget {
               if (isStaff && profile.isAdmin)
                 const AdminHubs()
               else if (tiles.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 32),
-                  child: Center(child: Text('Nothing is available for this account yet.')),
+                Padding(
+                  padding: const EdgeInsets.only(top: 32),
+                  child: Center(
+                    child: Text(
+                      profile.type == 'staff'
+                          ? 'Nothing is available for this account yet.'
+                          : 'The ${profile.type == 'parent' ? 'parent' : 'student'} portal is coming soon to the app. For now, please use the school website.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 )
               else ...[
                 const SectionTitle('All features'),
