@@ -8,6 +8,7 @@ import 'expenses_screen.dart';
 import 'fee_report_screen.dart';
 import 'fees_screen.dart';
 import 'lessons_screen.dart';
+import 'my_loans_screen.dart';
 import 'payslips_screen.dart';
 import 'scores_screen.dart';
 import 'notifications_screen.dart';
@@ -56,6 +57,7 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('expenses.manage', 'Expenses', Icons.account_balance_wallet),
     _Tile('payroll.manage', 'Payroll', Icons.request_quote),
     _Tile('me.payroll', 'My payslips', Icons.paid),
+    _Tile('me.payroll', 'My loans', Icons.account_balance_wallet_outlined),
     _Tile('leave.request', 'My leave', Icons.event_busy),
     _Tile('leave.approve', 'Leave requests', Icons.beach_access),
     _Tile('students.admit', 'Admit student', Icons.person_add),
@@ -74,7 +76,7 @@ List<_Tile> _tilesFor(Profile p) {
   final staffAcct = p.type == 'staff';
   // admins review leave on the website, so they do not get the request tile
   return all
-      .where((t) => (t.cap.isEmpty ? p.type == 'staff' : p.can(t.cap)) && !(t.cap == 'leave.request' && p.isAdmin) && _screenFor(t, staffAcct) != null && seen.add(t.label))
+      .where((t) => (t.cap.isEmpty ? p.type == 'staff' : p.can(t.cap)) && !(t.cap == 'leave.request' && p.isAdmin) && !(t.label == 'My loans' && p.isAdmin) && _screenFor(t, staffAcct) != null && seen.add(t.label))
       .toList();
 }
 
@@ -84,6 +86,7 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
   if (tile.cap == 'scores.enter') return const ScoresScreen();
   if (tile.cap.isEmpty && tile.label == 'Notifications') return const NotificationsScreen();
   if (!isStaff) return null;
+  if (tile.label == 'My loans') return const MyLoansScreen();
   switch (tile.cap) {
     case 'lessons.view':
       return const LessonsScreen();
