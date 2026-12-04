@@ -9,6 +9,7 @@ import 'fee_report_screen.dart';
 import 'fees_screen.dart';
 import 'lessons_screen.dart';
 import 'my_loans_screen.dart';
+import 'scheme_screens.dart';
 import 'payslips_screen.dart';
 import 'scores_screen.dart';
 import 'notifications_screen.dart';
@@ -63,6 +64,7 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('students.admit', 'Admit student', Icons.person_add),
     _Tile('students.promote', 'Promote students', Icons.trending_up),
     _Tile('announcements.view', 'Announcements', Icons.campaign),
+    _Tile('', 'Scheme of work', Icons.checklist),
     _Tile('', 'Notifications', Icons.notifications),
     _Tile('messages.use', 'Messages', Icons.chat),
     _Tile('facility.library', 'Library', Icons.local_library),
@@ -87,6 +89,7 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
   if (tile.cap.isEmpty && tile.label == 'Notifications') return const NotificationsScreen();
   if (!isStaff) return null;
   if (tile.label == 'My loans') return const MyLoansScreen();
+  if (tile.label == 'Scheme of work') return const SchemeScreen();
   switch (tile.cap) {
     case 'lessons.view':
       return const LessonsScreen();
