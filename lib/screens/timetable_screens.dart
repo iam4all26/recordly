@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'timetable_build_screens.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -24,8 +25,10 @@ class TimetableScreen extends ConsumerWidget {
     final roles = ref.watch(appProvider).profile?.roles ?? const <String>[];
     final admin = roles.contains('admin') || roles.contains('super_admin');
     final settings = admin || roles.contains('ict_officer');
+    final canBuild = admin || roles.contains('head_teacher') || roles.contains('ict_officer');
     final tabs = <String, Widget>{
       'View': const _ViewTab(),
+      if (canBuild) 'Build': const TimetableBuildTab(),
       if (admin) 'Check': const _CheckTab(),
       if (settings) 'Settings': const _SettingsTab(),
     };
