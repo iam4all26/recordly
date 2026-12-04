@@ -35,14 +35,11 @@ class _Tile {
 /// The home menu is built from the capabilities the server returns.
 /// Labels differ a little by account type; the order here is the order shown.
 List<_Tile> _tilesFor(Profile p) {
-  final parent = p.type == 'parent';
-  final student = p.type == 'student';
   final all = <_Tile>[
     _Tile('admin.overview', 'School overview', Icons.dashboard),
     _Tile('settings.manage', 'School settings', Icons.settings_applications),
     _Tile('students.manage', 'Students', Icons.groups),
     _Tile('staff.manage', 'Staff', Icons.badge),
-    _Tile('students.view', parent ? 'My children' : (student ? 'My profile' : 'Students'), Icons.groups),
     _Tile('staff_attendance.mark', 'Staff sign in', Icons.location_on),
     _Tile('attendance.mark', 'Take attendance', Icons.fact_check),
     _Tile('attendance.view', 'Attendance', Icons.event_available),
