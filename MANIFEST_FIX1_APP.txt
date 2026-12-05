@@ -1,0 +1,2 @@
+FIX1 App (extract at the school repo root, overwrite)
+lib/screens/split_class_screen.dart (replace: subject teachers copied by default, clearer text)

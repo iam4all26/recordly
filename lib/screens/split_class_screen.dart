@@ -20,7 +20,7 @@ class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
   final Set<int> _picked = {};
   int? _toClassId;
   bool _createNew = true;
-  bool _copyAssign = false;
+  bool _copyAssign = true;
   late final TextEditingController _nameA;
   late final TextEditingController _nameB;
   bool _busy = false;
@@ -181,9 +181,9 @@ class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
             value: _copyAssign,
             onChanged: _busy ? null : (v) => setState(() => _copyAssign = v),
             title: const Text('Copy subject teachers'),
-            subtitle: const Text('Give the new class the same subject teachers as this class for the current term.'),
+            subtitle: const Text('Recommended. Scores only show on a class sheet for subjects that have a teacher.'),
           ),
-          Text('The class teacher is not copied and the timetable is not copied. Assign a class teacher to the new class and generate its timetable afterwards.',
+          Text('The new class gets the same subjects, and the students move with all their scores. The class teacher and the timetable are not copied: assign a class teacher and generate its timetable afterwards.',
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         ] else
           PickField<int>(
