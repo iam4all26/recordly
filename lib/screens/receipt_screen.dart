@@ -47,6 +47,14 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     for (final i in (r['items'] as List)) {
       b.writeln('${i['name']}: ${naira(i['amount'] as num)}');
     }
+    final pays = (r['payments'] as List?) ?? const [];
+    if (pays.length > 1) {
+      b.writeln('');
+      b.writeln('Payments received:');
+      for (final p in pays) {
+        b.writeln('${p['date'].toString().split(' ').first}: ${naira(p['amount'] as num)}');
+      }
+    }
     b.writeln('');
     b.writeln('Total due: ${naira(r['expected'] as num)}');
     b.writeln('Total paid: ${naira(r['paid'] as num)}');
@@ -112,6 +120,13 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                           const Divider(height: 28),
                           for (final i in (r['items'] as List))
                             _line(i['name'].toString(), naira(i['amount'] as num)),
+                          if (((r['payments'] as List?) ?? const []).length > 1) ...[
+                            const Divider(height: 28),
+                            Text('Payments received', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 4),
+                            for (final p in (r['payments'] as List))
+                              _line(p['date'].toString().split(' ').first, naira(p['amount'] as num)),
+                          ],
                           const Divider(height: 28),
                           _line('Total due', naira(r['expected'] as num)),
                           _line('Total paid', naira(r['paid'] as num), bold: true),
