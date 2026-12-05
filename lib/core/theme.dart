@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Recordly's own blue. Used before a school is chosen (splash, welcome, school code).
 /// After that the school's colour takes over.
-const Color kBrandBlue = Color(0xFF0B2A9E);
+const Color kBrandBlue = Color(0xFF4A6BFF);
 
 Color parseHexColor(String? hex, {Color fallback = const Color(0xFF4A6BFF)}) {
   if (hex == null) return fallback;
@@ -12,8 +12,24 @@ Color parseHexColor(String? hex, {Color fallback = const Color(0xFF4A6BFF)}) {
 }
 
 ThemeData buildTheme(Color seed, Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
   final light = brightness == Brightness.light;
+  // fromSeed invents its own shade of the colour; the school's colour must be used exactly as chosen.
+  // In dark mode only a very dark colour is lightened, so that it can still be seen.
+  var primary = seed;
+  if (!light && seed.computeLuminance() < 0.12) {
+    final h = HSLColor.fromColor(seed);
+    primary = h.withLightness(h.lightness < 0.55 ? 0.6 : h.lightness).toColor();
+  }
+  final onPrimary = primary.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+  final surface0 = light ? Colors.white : const Color(0xFF14161C);
+  final container = Color.lerp(primary, surface0, light ? 0.84 : 0.7)!;
+  final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness).copyWith(
+    primary: primary,
+    onPrimary: onPrimary,
+    primaryContainer: container,
+    onPrimaryContainer: Color.lerp(primary, light ? Colors.black : Colors.white, light ? 0.45 : 0.6),
+    surfaceTint: Colors.transparent,
+  );
   final page = light ? const Color(0xFFF3F5FB) : scheme.surface;
   final cardColor = light ? Colors.white : scheme.surfaceContainerHighest.withValues(alpha: 0.5);
   final border = scheme.outlineVariant.withValues(alpha: light ? 0.6 : 0.4);

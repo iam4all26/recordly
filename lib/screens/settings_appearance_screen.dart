@@ -15,11 +15,11 @@ class SettingsAppearanceScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsAppearanceScreenState extends ConsumerState<SettingsAppearanceScreen> {
-  static const _swatches = [
-    '#4a6bff', '#2563eb', '#0891b2', '#0d9488', '#16a34a', '#65a30d',
-    '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#9333ea', '#4f46e5',
-    '#0f172a', '#475569',
+  // Replaced by the website's presets from the server (same names and codes).
+  List<Map<String, String>> _presets = const [
+    {'name': 'Kainuwa Blue', 'hex': '#4a6bff'},
   ];
+  List<String> _logoColors = const [];
 
   final _hex = TextEditingController();
   bool _loading = true;
@@ -60,6 +60,11 @@ class _SettingsAppearanceScreenState extends ConsumerState<SettingsAppearanceScr
       if (!mounted) return;
       setState(() {
         _saved = (d['theme_color'] ?? '#4a6bff').toString().toLowerCase();
+        final ps = (d['presets'] as List?) ?? const [];
+        if (ps.isNotEmpty) {
+          _presets = [for (final p in ps) {'name': '${(p as Map)['name']}', 'hex': '${p['hex']}'.toLowerCase()}];
+        }
+        _logoColors = [for (final c in ((d['logo_colors'] as List?) ?? const [])) '$c'.toLowerCase()];
         _hex.text = _saved;
         _loading = false;
       });
@@ -96,6 +101,35 @@ class _SettingsAppearanceScreenState extends ConsumerState<SettingsAppearanceScr
     }
   }
 
+  Widget _swatchWrap(List<Map<String, String>> items, ColorScheme cs) {
+    return Wrap(spacing: 10, runSpacing: 10, children: [
+      for (final s in items)
+        Tooltip(
+          message: s['name'] == s['hex'] ? '${s['hex']}' : '${s['name']}  ${s['hex']}',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => _hex.text = s['hex']!,
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: parseHexColor(s['hex']),
+                shape: BoxShape.circle,
+                border: Border.all(color: _value == s['hex'] ? cs.onSurface : cs.outlineVariant, width: _value == s['hex'] ? 3 : 1),
+              ),
+            ),
+          ),
+        ),
+    ]);
+  }
+
+  String get _presetName {
+    for (final p in _presets) {
+      if (p['hex'] == (_valid ? _value : _saved)) return p['name']!;
+    }
+    return '';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -111,23 +145,15 @@ class _SettingsAppearanceScreenState extends ConsumerState<SettingsAppearanceScr
                     title: 'School colour',
                     hint: 'Used on the app, the website and PDF reports.',
                     children: [
-                      Wrap(spacing: 10, runSpacing: 10, children: [
-                        for (final s in _swatches)
-                          InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () => _hex.text = s,
-                            child: Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: parseHexColor(s),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                    color: _value == s ? cs.onSurface : Colors.transparent, width: 3),
-                              ),
-                            ),
-                          ),
-                      ]),
+                      if (_logoColors.isNotEmpty) ...[
+                        const Text('From your logo', style: TextStyle(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 8),
+                        _swatchWrap([for (final c in _logoColors) {'name': c, 'hex': c}], cs),
+                        const SizedBox(height: 16),
+                      ],
+                      const Text('Colour presets', style: TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 8),
+                      _swatchWrap(_presets, cs),
                       const SizedBox(height: 14),
                       TextField(
                         controller: _hex,
@@ -143,7 +169,7 @@ class _SettingsAppearanceScreenState extends ConsumerState<SettingsAppearanceScr
                         height: 56,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(color: preview, borderRadius: BorderRadius.circular(14)),
-                        child: Text('Preview',
+                        child: Text(_presetName.isEmpty ? 'Preview' : _presetName,
                             style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: preview.computeLuminance() > 0.55 ? Colors.black : Colors.white)),

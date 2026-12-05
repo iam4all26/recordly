@@ -27,6 +27,25 @@ import 'manage_students_screen.dart';
 import 'promote_students_screen.dart';
 import 'widgets.dart';
 
+Future<bool> _confirmDialog(BuildContext context, String title, String body, String action) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+          onPressed: () => Navigator.pop(c, true),
+          child: Text(action),
+        ),
+      ],
+    ),
+  );
+  return r == true;
+}
+
 class _Tile {
   final String cap;
   final String label;
@@ -136,6 +155,7 @@ void _openTile(BuildContext context, _Tile tile, bool isStaff) {
 
 const _shortLabels = {
   'attendance.mark': 'Attendance',
+  'leave.approve': 'Leave',
   'scores.enter': 'Scores',
   'lessons.view': 'Lessons',
   'fees.collect': 'Fees',
@@ -146,7 +166,7 @@ const _shortLabels = {
 /// Up to three feature shortcuts for the bottom bar, chosen by role from features that already exist in the app.
 List<_Tile> _shortcutsFor(Profile p, List<_Tile> tiles, bool isStaff) {
   final order = p.isAdmin
-      ? ['fees.collect', 'fees.reports', 'attendance.mark', 'scores.enter', 'lessons.view', 'expenses.manage']
+      ? ['fees.collect', 'fees.reports', 'leave.approve', 'expenses.manage']
       : p.roles.contains('bursar')
           ? ['fees.collect', 'fees.reports', 'expenses.manage', 'attendance.mark']
           : ['attendance.mark', 'scores.enter', 'lessons.view', 'fees.collect', 'fees.reports', 'expenses.manage'];
@@ -278,66 +298,77 @@ class _HomeTab extends ConsumerWidget {
         padding: EdgeInsets.zero,
         children: [
           CurvedHeader(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 44),
-            curve: 28,
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 30),
+            curve: 22,
             child: SafeArea(
               bottom: false,
               child: Column(children: [
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
                 Row(children: [
                   Container(
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    child: SchoolLogo(url: school?.logoUrl, size: 38),
+                    child: SchoolLogo(url: school?.logoUrl, size: 32),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(school?.name ?? 'Recordly',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                              color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
                       Text(profile.roleLabel,
-                          style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                          style: const TextStyle(color: Colors.white70, fontSize: 11)),
                     ]),
                   ),
                   if (isStaff)
                     IconButton(
                       tooltip: 'Notifications',
+                      visualDensity: VisualDensity.compact,
                       color: Colors.white,
                       icon: const Icon(Icons.notifications_none),
                       onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const NotificationsScreen())),
                     ),
-                ]),
-                const SizedBox(height: 20),
-                Row(children: [
-                  Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    child: PersonAvatar(
-                        photoUrl: profile.photoUrl, name: profile.name, radius: 28),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('Welcome back,',
-                          style: TextStyle(color: Colors.white70, fontSize: 13)),
-                      Text(profile.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.titleLarge?.copyWith(
-                              color: Colors.white, fontWeight: FontWeight.w800)),
-                      if (period.isNotEmpty)
-                        Text(period,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                    ]),
+                  IconButton(
+                    tooltip: 'Sign out',
+                    visualDensity: VisualDensity.compact,
+                    color: Colors.white,
+                    icon: const Icon(Icons.logout),
+                    onPressed: () async {
+                      if (await _confirmDialog(context, 'Sign out?', 'You will need to sign in again on this phone.', 'Sign out')) {
+                        await ref.read(appProvider.notifier).logout();
+                      }
+                    },
                   ),
                 ]),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      child: PersonAvatar(photoUrl: profile.photoUrl, name: profile.name, radius: 21),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Welcome back,', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text(profile.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                        if (period.isNotEmpty)
+                          Text(period, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                      ]),
+                    ),
+                  ]),
+                ),
               ]),
             ),
           ),
@@ -349,7 +380,7 @@ class _HomeTab extends ConsumerWidget {
               if (isStaff && profile.can('admin.overview')) const _AdminStats(),
               if (isStaff && !profile.isAdmin && profile.can('attendance.mark'))
                 const _TeacherStats(),
-              if (quick.isNotEmpty) ...[
+              if (quick.isNotEmpty && !(isStaff && profile.isAdmin)) ...[
                 const SectionTitle('Quick actions'),
                 Row(children: [
                   for (var i = 0; i < 4; i++) ...[
@@ -379,10 +410,10 @@ class _HomeTab extends ConsumerWidget {
               else ...[
                 const SectionTitle('All features'),
                 GridView.count(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 0.95,
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.82,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
@@ -445,20 +476,20 @@ class _TileCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: () => _openTile(context, tile, isStaff),
           child: Padding(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AccentIcon(tile.icon, color: color, size: 46),
-                const SizedBox(height: 8),
+                AccentIcon(tile.icon, color: color, size: 38),
+                const SizedBox(height: 6),
                 Text(tile.label,
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context)
                         .textTheme
-                        .labelMedium
-                        ?.copyWith(fontWeight: FontWeight.w600)),
+                        .labelSmall
+                        ?.copyWith(fontWeight: FontWeight.w600, height: 1.15)),
               ],
             ),
           ),
@@ -479,41 +510,25 @@ class _AdminStats extends ConsumerWidget {
       data: (d) {
         void open() => Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => const AdminOverviewScreen()));
+        final items = [
+          (Icons.groups, 'Students', '${_num(d['students']).toInt()}'),
+          (Icons.school, 'Teachers', '${_num(d['teachers']).toInt()}'),
+          (Icons.fact_check, 'Present today', '${_num(d['present_today']).toInt()}'),
+          (Icons.payments, 'Collected today', naira(_num(d['income_today']))),
+        ];
         return Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: GridView.count(
-            crossAxisCount: 2,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.1,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [
-              StatTile(
-                  icon: Icons.groups,
-                  label: 'Students',
-                  value: '${_num(d['students']).toInt()}',
-                  color: accentAt(0),
-                  onTap: open),
-              StatTile(
-                  icon: Icons.school,
-                  label: 'Teachers',
-                  value: '${_num(d['teachers']).toInt()}',
-                  color: accentAt(3),
-                  onTap: open),
-              StatTile(
-                  icon: Icons.fact_check,
-                  label: 'Present today',
-                  value: '${_num(d['present_today']).toInt()}',
-                  color: accentAt(1),
-                  onTap: open),
-              StatTile(
-                  icon: Icons.payments,
-                  label: 'Collected today',
-                  value: naira(_num(d['income_today'])),
-                  color: accentAt(2),
-                  onTap: open),
-            ],
+          padding: const EdgeInsets.only(top: 4, bottom: 10),
+          child: SizedBox(
+          height: 62,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, i) => SizedBox(
+              width: 150,
+              child: StatTile(icon: items[i].$1, label: items[i].$2, value: items[i].$3, color: accentAt(i), onTap: open),
+            ),
+          ),
           ),
         );
       },

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'admin_leaves_screen.dart';
 import 'admin_overview_screen.dart';
 import 'admit_student_screen.dart';
-import 'attendance_screen.dart';
 import 'comms_screens.dart';
 import 'parent_sms_screens.dart';
 import 'report_card_screens.dart';
@@ -72,7 +71,6 @@ final List<Hub> adminHubs = [
     HubCard('Graduate students', 'Graduate final-year students', Icons.workspace_premium, () => const StudentsRecordsScreen(initialTab: 0)),
     HubCard('Mark as left', 'Students who transferred or withdrew', Icons.logout, () => const StudentsRecordsScreen(initialTab: 1)),
     HubCard('Alumni and left students', 'See past students and re-admit them', Icons.history_edu, () => const StudentsRecordsScreen(initialTab: 2)),
-    HubCard('Student attendance', 'Mark and review daily attendance', Icons.fact_check, () => const AttendanceScreen()),
     HubCard('Review applications', 'Approve or decline online admission requests', Icons.inbox, () => const ApplicationsScreen()),
     HubCard('Student overview', 'Class-by-class numbers at a glance', Icons.pie_chart, () => const StudentOverviewScreen()),
     HubCard('Parents', 'Manage parent accounts', Icons.family_restroom, () => const ParentsScreen()),
@@ -181,8 +179,6 @@ class _AdminHubsState extends State<AdminHubs> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
     final q = _q.toLowerCase();
     final matches = <MapEntry<Hub, HubCard>>[];
     if (q.isNotEmpty) {
@@ -193,7 +189,6 @@ class _AdminHubsState extends State<AdminHubs> {
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SectionTitle('Manage your school'),
       TextField(
         controller: _search,
         onChanged: (v) => setState(() => _q = v.trim()),
@@ -211,7 +206,7 @@ class _AdminHubsState extends State<AdminHubs> {
                 ),
         ),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 10),
       if (q.isNotEmpty) ...[
         if (matches.isEmpty)
           const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Nothing matches that. Try another word.')))
@@ -230,63 +225,62 @@ class _AdminHubsState extends State<AdminHubs> {
               ),
             ),
       ] else ...[
-        Card(
-          child: ListTile(
-            leading: AccentIcon(Icons.dashboard, color: accentAt(5), size: 40),
-            title: const Text('School overview', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: const Text('Numbers for today at a glance'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminOverviewScreen())),
-          ),
-        ),
-        const SizedBox(height: 14),
         GridView.count(
           crossAxisCount: 3,
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
-          childAspectRatio: 0.82,
+          childAspectRatio: 1.1,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
-            for (var i = 0; i < adminHubs.length; i++) _HubTile(hub: adminHubs[i], color: accentAt(i)),
+            _GridTile(
+              icon: Icons.dashboard,
+              title: 'School overview',
+              color: accentAt(0),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminOverviewScreen())),
+            ),
+            for (var i = 0; i < adminHubs.length; i++)
+              _GridTile(
+                icon: adminHubs[i].icon,
+                title: adminHubs[i].title,
+                color: accentAt(i + 1),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HubScreen(hub: adminHubs[i], color: accentAt(i + 1)))),
+              ),
+            _GridTile(
+              icon: Icons.settings_applications,
+              title: 'School settings',
+              color: accentAt(0),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsHubScreen())),
+            ),
           ],
-        ),
-        const SizedBox(height: 10),
-        Card(
-          child: ListTile(
-            leading: AccentIcon(Icons.settings_applications, color: accentAt(1), size: 40),
-            title: const Text('School settings', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text('Profile, session, SMS, payments, appearance', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsHubScreen())),
-          ),
         ),
       ],
     ]);
   }
 }
 
-class _HubTile extends StatelessWidget {
-  final Hub hub;
+/// One square on the admin home: an area of the school, the overview, or the school settings.
+class _GridTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
   final Color color;
-  const _HubTile({required this.hub, required this.color});
+  final VoidCallback onTap;
+  const _GridTile({required this.icon, required this.title, required this.color, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
     return Card(
+      margin: EdgeInsets.zero,
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HubScreen(hub: hub, color: color))),
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
-            AccentIcon(hub.icon, color: color, size: 40),
-            const SizedBox(height: 8),
-            Text(hub.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 2),
-            Text('${hub.readyCount} of ${hub.cards.length}', textAlign: TextAlign.center, maxLines: 1, style: t.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+            AccentIcon(icon, color: color, size: 38),
+            const SizedBox(height: 6),
+            Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.15)),
           ]),
         ),
       ),

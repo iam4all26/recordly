@@ -61,7 +61,7 @@ class ErrorBox extends StatelessWidget {
 LinearGradient brandGradient(ColorScheme cs) => LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color.lerp(cs.primary, Colors.black, 0.5)!, cs.primary],
+      colors: [Color.lerp(cs.primary, Colors.black, 0.22)!, cs.primary],
     );
 
 /// The Recordly mark: the app icon on a white rounded tile.
@@ -158,14 +158,17 @@ class AccentIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The tile colours used to be a fixed palette; they now follow the school's own colour.
+    // Status colours (red for sign out and so on) are not in that palette and stay as given.
+    final c = kAccents.contains(color) ? Theme.of(context).colorScheme.primary : color;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
+        color: c.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(size * 0.32),
       ),
-      child: Icon(icon, color: color, size: size * 0.52),
+      child: Icon(icon, color: c, size: size * 0.52),
     );
   }
 }
@@ -194,9 +197,9 @@ class StatTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           child: Row(children: [
-            AccentIcon(icon, color: color, size: 42),
+            AccentIcon(icon, color: color, size: 38),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
