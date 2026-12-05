@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -380,7 +381,10 @@ class _LessonNoteScreenState extends ConsumerState<LessonNoteScreen> {
     final status = t['status']?.toString();
     final feedback = (t['feedback'] ?? '').toString();
     return Scaffold(
-      appBar: AppBar(title: const Text('Lesson note')),
+      appBar: AppBar(title: const Text('Lesson note'), actions: [
+        if (widget.topic['note_id'] != null && (t['text'] ?? '').toString().isNotEmpty)
+          PdfButton(path: 'lessons/note/pdf', query: () => {'note_id': widget.topic['note_id']}, dialogTitle: 'Save lesson note'),
+      ]),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

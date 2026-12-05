@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -139,6 +140,7 @@ class _SettingsLocationsScreenState extends ConsumerState<SettingsLocationsScree
                             subtitle: Text('${(l['latitude'] as num).toStringAsFixed(5)}, ${(l['longitude'] as num).toStringAsFixed(5)}\nWithin ${l['radius']} m'),
                             isThreeLine: true,
                             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                              PdfButton(path: 'attendance/locations/pdf', query: () => {'id': l['id']}, dialogTitle: 'Save QR sheet'),
                               Switch(
                                 value: l['active'] == true,
                                 onChanged: _busy ? null : (v) => _post({'action': 'toggle', 'id': l['id'], 'active': v}),
