@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'widgets.dart';
@@ -22,7 +21,7 @@ String _nice(String? s) {
   return d == null ? 'Not set' : '${d.day} ${_months[d.month - 1]} ${d.year}';
 }
 
-/// School holidays and staff sign-in locations. Admin only.
+/// The school calendar (term dates and holidays on a month view) and the holidays list. Admin only.
 class SettingsCalendarScreen extends ConsumerStatefulWidget {
   const SettingsCalendarScreen({super.key});
 
@@ -37,11 +36,9 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
   bool _busy = false;
   String? _error;
 
-  List<Map<String, dynamic>> _sessions = [], _terms = [], _holidays = [], _locations = [];
+  List<Map<String, dynamic>> _sessions = [], _terms = [], _holidays = [];
   int? _sessionId, _termId;
   bool _termDatesSet = true;
-  String _mode = 'standard';
-  bool _locAvailable = true;
 
   AppController get _ctrl => ref.read(appProvider.notifier);
 
@@ -77,7 +74,6 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
     });
     try {
       await _loadHolidays();
-      await _loadLocations();
     } on ApiException catch (e) {
       _error = e.message;
     }
@@ -93,13 +89,6 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
     _termId = (d['term_id'] as num?)?.toInt();
     _termDatesSet = d['term_dates_set'] == true;
     _holidays = _maps(d['holidays']);
-  }
-
-  Future<void> _loadLocations() async {
-    final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'attendance/locations') as Map);
-    _mode = (d['attendance_mode'] ?? 'standard').toString();
-    _locAvailable = d['available'] != false;
-    _locations = _maps(d['locations']);
   }
 
   Future<void> _reloadHolidays() async {
@@ -119,7 +108,6 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
       final d = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
       _snack((d['message'] ?? 'Saved.').toString());
       await _loadHolidays();
-      await _loadLocations();
     } on ApiException catch (e) {
       _snack(e.message);
     }
@@ -156,63 +144,10 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
     if (ok == true) await _post('academics/holidays', {'action': 'delete', 'ids': h['ids']});
   }
 
-  Future<void> _locationForm() async {
-    final r = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _LocationForm(),
-    );
-    if (r == null) return;
-    await _post('attendance/locations', {'action': 'add', ...r});
-  }
-
-  Future<void> _deleteLocation(Map<String, dynamic> l) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete location?'),
-        content: Text('${l['name']} will be deleted. This works only if no attendance was recorded there. Otherwise disable it.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok == true) await _post('attendance/locations', {'action': 'delete', 'id': l['id']});
-  }
-
   Widget _holidaysTab() {
     final cs = Theme.of(context).colorScheme;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-      PickField<int>(
-        value: _sessionId,
-        decoration: const InputDecoration(labelText: 'Session'),
-        items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
-        onChanged: _busy
-            ? null
-            : (v) {
-                if (v == null) return;
-                setState(() {
-                  _sessionId = v;
-                  _termId = null;
-                });
-                _reloadHolidays();
-              },
-      ),
-      const SizedBox(height: 12),
-      PickField<int>(
-        value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
-        decoration: const InputDecoration(labelText: 'Term'),
-        items: [for (final t in _termsOfSession) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
-        onChanged: _busy
-            ? null
-            : (v) {
-                if (v == null) return;
-                setState(() => _termId = v);
-                _reloadHolidays();
-              },
-      ),
+      _pickers(),
       const SizedBox(height: 16),
       if (!_termDatesSet)
         const ErrorBox('This term has no start and end dates yet. Set them in Session and term first, then holidays for the term will show here.')
@@ -244,58 +179,226 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
     ]);
   }
 
-  Widget _locationsTab() {
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-      if (_mode != 'multi_location')
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
-          child: ErrorBox('Multi-location mode is off. These places are used only when the attendance mode in General settings is set to multi-location.'),
-        ),
-      if (!_locAvailable)
-        const ErrorBox('Locations are not available for this school yet.')
-      else if (_locations.isEmpty)
-        const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No locations yet. Add the school gate or campus.')))
-      else
-        for (final l in _locations)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              child: ListTile(
-                leading: AccentIcon(Icons.place, color: l['active'] == true ? Colors.green.shade600 : Colors.grey),
-                title: Text(l['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${(l['latitude'] as num).toStringAsFixed(5)}, ${(l['longitude'] as num).toStringAsFixed(5)}\nWithin ${l['radius']} m'),
-                isThreeLine: true,
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Switch(
-                    value: l['active'] == true,
-                    onChanged: _busy ? null : (v) => _post('attendance/locations', {'action': 'toggle', 'id': l['id'], 'active': v}),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: _busy ? null : () => _deleteLocation(l),
-                  ),
-                ]),
-              ),
-            ),
-          ),
+  Widget _pickers() {
+    return Column(children: [
+      PickField<int>(
+        value: _sessionId,
+        decoration: const InputDecoration(labelText: 'Session'),
+        items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
+        onChanged: _busy
+            ? null
+            : (v) {
+                if (v == null) return;
+                setState(() {
+                  _sessionId = v;
+                  _termId = null;
+                });
+                _reloadHolidays();
+              },
+      ),
+      const SizedBox(height: 12),
+      PickField<int>(
+        value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
+        decoration: const InputDecoration(labelText: 'Term'),
+        items: [for (final t in _termsOfSession) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
+        onChanged: _busy
+            ? null
+            : (v) {
+                if (v == null) return;
+                setState(() => _termId = v);
+                _reloadHolidays();
+              },
+      ),
     ]);
   }
 
+  /// The school year as a calendar: term dates, holidays and school days for the chosen term.
+  Widget _calendarTab() {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    Map<String, dynamic>? term;
+    for (final x in _terms) {
+      if (x['id'] == _termId) term = x;
+    }
+    final start = _parse(term?['start_date']?.toString());
+    final end = _parse(term?['end_date']?.toString());
+    final children = <Widget>[_pickers(), const SizedBox(height: 16)];
+    if (term == null || !_termDatesSet || start == null || end == null || end.isBefore(start)) {
+      children.add(const ErrorBox('This term has no start and end dates yet. Set them in Session and term first, then the calendar will show here.'));
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: children);
+    }
+    DateTime d0(DateTime d) => DateTime(d.year, d.month, d.day);
+    final holidayDays = <DateTime>{};
+    for (final h in _holidays) {
+      final a = _parse(h['start_date']?.toString());
+      final b = _parse(h['end_date']?.toString());
+      if (a == null || b == null) continue;
+      for (var d = d0(a); !d.isAfter(d0(b)); d = d.add(const Duration(days: 1))) {
+        holidayDays.add(d);
+      }
+    }
+    var schoolDays = 0, daysLeft = 0;
+    final today = d0(DateTime.now());
+    for (var d = d0(start); !d.isAfter(d0(end)); d = d.add(const Duration(days: 1))) {
+      final open = d.weekday <= 5 && !holidayDays.contains(d);
+      if (open) {
+        schoolDays++;
+        if (!d.isBefore(today)) daysLeft++;
+      }
+    }
+    final weeks = ((end.difference(start).inDays + 1) / 7).ceil();
+    final inTerm = !today.isBefore(d0(start)) && !today.isAfter(d0(end));
+    DateTime? nextStart;
+    for (final x in _terms) {
+      final a = _parse(x['start_date']?.toString());
+      if (a != null && a.isAfter(end) && (nextStart == null || a.isBefore(nextStart))) nextStart = a;
+    }
+
+    children.add(Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(term['name'].toString(), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('${_nice(start.toIso8601String())} to ${_nice(end.toIso8601String())}', style: t.bodyMedium),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            _chip(context, '$weeks weeks'),
+            _chip(context, '$schoolDays school days'),
+            _chip(context, '${_holidays.length} holiday${_holidays.length == 1 ? '' : 's'}'),
+            if (inTerm) _chip(context, '$daysLeft school days left'),
+          ]),
+        ]),
+      ),
+    ));
+    children.add(const SizedBox(height: 12));
+
+    // month grids
+    var m = DateTime(start.year, start.month);
+    final last = DateTime(end.year, end.month);
+    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    while (!m.isAfter(last)) {
+      final first = m;
+      final daysIn = DateTime(m.year, m.month + 1, 0).day;
+      final lead = first.weekday - 1;
+      final cells = <Widget>[];
+      for (var i = 0; i < lead; i++) {
+        cells.add(const SizedBox.shrink());
+      }
+      for (var day = 1; day <= daysIn; day++) {
+        final d = DateTime(m.year, m.month, day);
+        final within = !d.isBefore(d0(start)) && !d.isAfter(d0(end));
+        final isEdge = d == d0(start) || d == d0(end);
+        final hol = holidayDays.contains(d);
+        final weekend = d.weekday > 5;
+        Color? bg;
+        Color fg = cs.onSurface;
+        if (within && hol) {
+          bg = Colors.orange.shade600;
+          fg = Colors.white;
+        } else if (isEdge) {
+          bg = cs.primary;
+          fg = cs.onPrimary;
+        } else if (within && !weekend) {
+          bg = cs.primaryContainer;
+        } else if (!within || weekend) {
+          fg = cs.onSurfaceVariant.withValues(alpha: 0.55);
+        }
+        cells.add(Container(
+          margin: const EdgeInsets.all(2),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(8),
+            border: d == today ? Border.all(color: cs.onSurface, width: 1.6) : null,
+          ),
+          child: Text('$day', style: TextStyle(fontSize: 12.5, fontWeight: (isEdge || hol) ? FontWeight.w800 : FontWeight.w500, color: fg)),
+        ));
+      }
+      children.add(Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text('${names[m.month - 1]} ${m.year}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+            Row(children: [
+              for (final w in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+                Expanded(child: Center(child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)))),
+            ]),
+            const SizedBox(height: 4),
+            GridView.count(
+              crossAxisCount: 7,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: 1.15,
+              children: cells,
+            ),
+          ]),
+        ),
+      ));
+      children.add(const SizedBox(height: 8));
+      m = DateTime(m.year, m.month + 1);
+    }
+
+    children.add(Wrap(spacing: 14, runSpacing: 6, children: [
+      _legend(cs.primary, 'Term opens / closes'),
+      _legend(cs.primaryContainer, 'School day'),
+      _legend(Colors.orange.shade600, 'Holiday'),
+    ]));
+    children.add(const SizedBox(height: 16));
+    children.add(Text('Key dates', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)));
+    children.add(const SizedBox(height: 6));
+    final keys = <(DateTime, String)>[
+      (start, 'Term opens'),
+      for (final h in _holidays)
+        if (_parse(h['start_date']?.toString()) != null) (_parse(h['start_date']!.toString())!, h['name'].toString()),
+      (end, 'Term closes'),
+      if (nextStart != null) (nextStart, 'Next term begins'),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    for (final k in keys) {
+      children.add(ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(Icons.event, color: cs.primary),
+        title: Text(k.$2),
+        trailing: Text(_nice(k.$1.toIso8601String()), style: TextStyle(color: cs.onSurfaceVariant)),
+      ));
+    }
+    children.add(Text('Change term dates in Session and term, and add holidays in the Holidays tab.', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)));
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: children);
+  }
+
+  Widget _chip(BuildContext context, String text) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(20)),
+      child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onPrimaryContainer)),
+    );
+  }
+
+  Widget _legend(Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 14, height: 14, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4))),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(fontSize: 12)),
+      ]);
+
   @override
   Widget build(BuildContext context) {
-    final onHolidays = _tabs.index == 0;
+    final onHolidays = _tabs.index == 1;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Holidays and locations'),
-        bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Holidays'), Tab(text: 'Locations')]),
+        title: const Text('School calendar'),
+        bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Calendar'), Tab(text: 'Holidays')]),
       ),
-      floatingActionButton: (_loading || _error != null)
+      floatingActionButton: (_loading || _error != null || !onHolidays)
           ? null
           : FloatingActionButton.extended(
-              onPressed: _busy ? null : () => onHolidays ? _holidayForm() : _locationForm(),
+              onPressed: _busy ? null : () => _holidayForm(),
               icon: const Icon(Icons.add),
-              label: Text(onHolidays ? 'Add holiday' : 'Add location'),
+              label: const Text('Add holiday'),
             ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -308,7 +411,10 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
                     OutlinedButton(onPressed: _load, child: const Text('Try again')),
                   ]),
                 )
-              : TabBarView(controller: _tabs, children: [_holidaysTab(), _locationsTab()]),
+              : Column(children: [
+                  if (_busy) const LinearProgressIndicator(minHeight: 3),
+                  Expanded(child: TabBarView(controller: _tabs, children: [_calendarTab(), _holidaysTab()])),
+                ]),
     );
   }
 }
@@ -400,122 +506,3 @@ class _HolidayFormState extends State<_HolidayForm> {
   }
 }
 
-class _LocationForm extends StatefulWidget {
-  const _LocationForm();
-
-  @override
-  State<_LocationForm> createState() => _LocationFormState();
-}
-
-class _LocationFormState extends State<_LocationForm> {
-  final _name = TextEditingController();
-  final _lat = TextEditingController();
-  final _lng = TextEditingController();
-  final _radius = TextEditingController(text: '100');
-  bool _locating = false;
-  String? _problem;
-  String? _note;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _lat.dispose();
-    _lng.dispose();
-    _radius.dispose();
-    super.dispose();
-  }
-
-  Future<void> _useMyPosition() async {
-    setState(() {
-      _locating = true;
-      _problem = null;
-      _note = null;
-    });
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        throw 'Turn on location (GPS) on this phone and try again.';
-      }
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        throw 'Location permission is needed. Allow it for Recordly in the phone settings.';
-      }
-      final p = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 25)),
-      );
-      if (p.isMocked) throw 'A fake location app is active. Turn it off and try again.';
-      _lat.text = p.latitude.toStringAsFixed(6);
-      _lng.text = p.longitude.toStringAsFixed(6);
-      _note = 'Position filled in (accuracy about ${p.accuracy.round()} m). Stand at the place you want to mark.';
-    } catch (e) {
-      _problem = e is String ? e : 'Could not get your position. Move outside and try again.';
-    }
-    if (mounted) setState(() => _locating = false);
-  }
-
-  void _save() {
-    final n = _name.text.trim();
-    final lat = double.tryParse(_lat.text.trim());
-    final lng = double.tryParse(_lng.text.trim());
-    final r = int.tryParse(_radius.text.trim());
-    if (n.isEmpty) return setState(() => _problem = 'Enter the location name.');
-    if (lat == null || lng == null || lat < -90 || lat > 90 || lng < -180 || lng > 180 || (lat == 0 && lng == 0)) {
-      return setState(() => _problem = 'Enter valid coordinates, or tap "Use my current position".');
-    }
-    if (r == null || r < 10 || r > 5000) return setState(() => _problem = 'The allowed radius must be from 10 to 5000 metres.');
-    Navigator.pop(context, {'name': n, 'latitude': lat, 'longitude': lng, 'radius': r});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
-      child: SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('Add location', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          TextField(controller: _name, maxLength: 100, decoration: const InputDecoration(labelText: 'Location name')),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _locating ? null : _useMyPosition,
-            icon: _locating
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.my_location),
-            label: const Text('Use my current position'),
-          ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _lat,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))],
-                decoration: const InputDecoration(labelText: 'Latitude'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _lng,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))],
-                decoration: const InputDecoration(labelText: 'Longitude'),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _radius,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-            decoration: const InputDecoration(labelText: 'Allowed distance (metres)', helperText: 'Staff must be within this distance to sign in.'),
-          ),
-          if (_note != null) ...[const SizedBox(height: 8), Text(_note!, style: Theme.of(context).textTheme.bodySmall)],
-          if (_problem != null) ...[const SizedBox(height: 12), ErrorBox(_problem!)],
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: const Text('Add location')),
-        ]),
-      ),
-    );
-  }
-}

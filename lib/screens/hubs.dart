@@ -82,7 +82,7 @@ final List<Hub> adminHubs = [
     HubCard('Staff accounts', 'Add staff, roles, photos, ID cards, lock or disable', Icons.manage_accounts, () => const ManageStaffScreen()),
     HubCard('Leave requests', 'Approve staff leave', Icons.beach_access, () => const AdminLeavesScreen()),
     HubCard('Staff sign in', 'Sign in and out with your location', Icons.location_on, () => const StaffAttendanceScreen()),
-    HubCard('Attendance locations', 'Where staff can sign in', Icons.pin_drop, () => const SettingsCalendarScreen()),
+    HubCard('Duty roster', 'Teacher duty assignments', Icons.assignment_ind, () => const DutyRosterScreen()),
     HubCard('Salaries', 'Salary levels and each staff member\'s salary', Icons.wallet, () => const SalaryScreen()),
     HubCard('Deduction rules', 'Late, absence and misconduct deductions', Icons.rule, () => const SettingsPayrollScreen()),
     HubCard('Run payroll', 'Calculate and approve monthly pay', Icons.request_quote, () => const PayrollScreen()),
@@ -108,14 +108,14 @@ final List<Hub> adminHubs = [
   ]),
   Hub('Academic', 'Sessions, terms, the school calendar and holidays', Icons.calendar_month, [
     HubCard('Session and term', 'Create sessions and set the current term', Icons.calendar_month, () => const SettingsSessionsScreen()),
-    HubCard('Holidays and calendar', 'School holidays and attendance locations', Icons.event, () => const SettingsCalendarScreen()),
+    HubCard('School calendar and holidays', 'Term dates on a calendar, and school holidays', Icons.event, () => const SettingsCalendarScreen()),
   ]),
   Hub('Classes and timetable', 'Classes, subjects, teachers, lessons and timetable', Icons.class_, [
     HubCard('Sections, classes and subjects', 'Set up how the school is organised', Icons.account_tree, () => const SettingsStructureScreen()),
     HubCard('Lesson notes', "Teachers' lesson notes", Icons.menu_book, () => const LessonsScreen()),
+    HubCard('Scheme of work', 'Weekly topics for each subject', Icons.checklist, () => const SchemeScreen()),
     HubCard('Assign teachers', 'Who teaches which subject each term', Icons.person_pin, () => const AssignTeachersScreen()),
     HubCard('Timetable', 'View, check and set up the timetable', Icons.table_chart, () => const TimetableScreen()),
-    HubCard('Duty roster', 'Teacher duty assignments', Icons.assignment_ind, () => const DutyRosterScreen()),
   ]),
   Hub('Exams and results', 'Scores, report sheets and CBT exams', Icons.assignment, [
     HubCard('Enter scores', 'Type scores for one subject', Icons.edit_note, () => const ScoresScreen()),
@@ -128,7 +128,6 @@ final List<Hub> adminHubs = [
     HubCard('Result PINs', 'Generate and manage result checking PINs', Icons.pin, () => const PinsScreen()),
     HubCard('Transcripts', 'Print a student transcript', Icons.article, () => const TranscriptsScreen()),
     const HubCard('CBT exams', 'Create and schedule computer-based exams', Icons.computer),
-    HubCard('Scheme of work', 'Weekly topics for each subject', Icons.checklist, () => const SchemeScreen()),
   ]),
   Hub('Messages and SMS', 'Talk to parents and staff', Icons.chat, [
     HubCard('Notifications', 'Alerts sent to you', Icons.notifications, () => const NotificationsScreen()),

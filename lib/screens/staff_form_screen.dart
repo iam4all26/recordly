@@ -35,6 +35,7 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
   bool _resolving = false;
   bool _printing = false;
   String? _photoUrl;
+  String? _sigUrl;
   String? _message; // returned to the list when something already changed here
 
   bool get _isNew => widget.staff == null;
@@ -61,6 +62,7 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
       _roles.add((r as num).toInt());
     }
     _photoUrl = s['photo_url'] as String?;
+    _sigUrl = s['signature_url'] as String?;
   }
 
   @override
@@ -167,6 +169,7 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
       setState(() {
         _busy = false;
         if (kind == 'passport') _photoUrl = (d as Map)['photo_url'] as String?;
+        if (kind == 'signature') _sigUrl = (d as Map)['signature_url'] as String?;
         _message = kind == 'passport' ? 'Photo updated.' : 'Signature updated.';
       });
       _snack(_message!);
@@ -280,6 +283,38 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
                 ]),
               ),
               const SizedBox(height: 8),
+              if (_sigUrl != null && _sigUrl!.isNotEmpty)
+                Center(
+                  child: GestureDetector(
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      builder: (c) => Dialog(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Text('Signature', style: Theme.of(c).textTheme.titleMedium),
+                            const SizedBox(height: 12),
+                            Container(
+                              color: Colors.white,
+                              padding: const EdgeInsets.all(8),
+                              child: Image.network(_sigUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Padding(padding: EdgeInsets.all(24), child: Text('The signature could not be shown.', style: TextStyle(color: Colors.black54)))),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    child: Container(
+                      width: 180,
+                      height: 76,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: cs.outlineVariant)),
+                      child: Image.network(_sigUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Text('Preview not available', style: TextStyle(fontSize: 12, color: Colors.black54)))),
+                    ),
+                  ),
+                ),
+              if (_sigUrl != null && _sigUrl!.isNotEmpty) const SizedBox(height: 2),
               Center(
                 child: TextButton.icon(
                   onPressed: _busy ? null : () => _pick('signature'),

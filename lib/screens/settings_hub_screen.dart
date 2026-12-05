@@ -6,6 +6,7 @@ import 'settings_sessions_screen.dart';
 import 'settings_structure_screen.dart';
 import 'settings_sms_screen.dart';
 import 'settings_calendar_screen.dart';
+import 'settings_locations_screen.dart';
 import 'settings_payments_screen.dart';
 import 'settings_appearance_screen.dart';
 import 'widgets.dart';
@@ -35,8 +36,10 @@ class SettingsHubScreen extends ConsumerWidget {
           SettingsStructureScreen()),
       const _Item('SMS settings', 'Sender name, balance, test message', Icons.sms,
           SettingsSmsScreen()),
-      const _Item('Holidays and locations', 'School holidays, attendance locations', Icons.event,
+      const _Item('School calendar and holidays', 'Term dates on a calendar, school holidays', Icons.event,
           SettingsCalendarScreen()),
+      const _Item('Attendance locations', 'Places where staff can sign in (multi-location)', Icons.pin_drop,
+          SettingsLocationsScreen()),
       const _Item('Payments', 'Online payment methods and bank details', Icons.account_balance, SettingsPaymentsScreen()),
       const _Item('Appearance', 'School colour', Icons.palette, SettingsAppearanceScreen()),
     ];
