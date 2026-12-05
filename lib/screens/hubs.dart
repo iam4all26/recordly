@@ -38,6 +38,7 @@ import 'timetable_screens.dart';
 import 'pins_screen.dart';
 import 'scheme_screens.dart';
 import 'student_idcards_screen.dart';
+import 'transcripts_screen.dart';
 import 'students_extra_screens.dart';
 import 'students_records_screen.dart';
 import 'widgets.dart';
@@ -127,7 +128,7 @@ final List<Hub> adminHubs = [
     HubCard('Skills and behaviour', 'Rate character traits and practical skills', Icons.emoji_people, () => const SkillsScreen()),
     HubCard('Top students', 'Best performers by class', Icons.emoji_events, () => const TopStudentsScreen()),
     HubCard('Result PINs', 'Generate and manage result checking PINs', Icons.pin, () => const PinsScreen()),
-    const HubCard('Transcripts', 'Print a student transcript', Icons.article),
+    HubCard('Transcripts', 'Print a student transcript', Icons.article, () => const TranscriptsScreen()),
     const HubCard('CBT exams', 'Create and schedule computer-based exams', Icons.computer),
     HubCard('Scheme of work', 'Weekly topics for each subject', Icons.checklist, () => const SchemeScreen()),
   ]),
