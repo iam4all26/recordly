@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -126,6 +127,7 @@ class _DutyRosterScreenState extends ConsumerState<DutyRosterScreen> {
     final t = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Duty roster'), actions: [
+        PdfButton(path: 'duty-roster/pdf', query: () => {}, dialogTitle: 'Save duty roster'),
         if (_canAssign || _isAdmin)
           PopupMenuButton<String>(
             onSelected: (v) {

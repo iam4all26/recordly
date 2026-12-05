@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -391,6 +392,14 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('School calendar'),
+        actions: [
+          PdfButton(
+            path: 'academics/holidays/pdf',
+            dialogTitle: 'Save school calendar',
+            enabled: !_loading && _error == null,
+            query: () => {if (_sessionId != null) 'session_id': _sessionId, if (_termId != null) 'term_id': _termId},
+          ),
+        ],
         bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Calendar'), Tab(text: 'Holidays')]),
       ),
       floatingActionButton: (_loading || _error != null || !onHolidays)

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'fees_screen.dart' show naira;
 import 'widgets.dart';
@@ -176,6 +177,13 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     final run = widget.runMode;
     return Scaffold(
       appBar: AppBar(title: Text(run ? 'Run payroll' : 'Payroll details'), actions: [
+        if (!run)
+          PdfButton(
+            path: 'payroll/pdf',
+            dialogTitle: 'Save payroll schedule',
+            enabled: _sessionId != null && _termId != null,
+            query: () => {'session_id': _sessionId, 'term_id': _termId},
+          ),
         if (run && _picked.isNotEmpty) IconButton(tooltip: 'Delete selected', onPressed: _busy ? null : _deleteSelected, icon: const Icon(Icons.delete_outline)),
       ]),
       body: RefreshIndicator(
@@ -338,7 +346,9 @@ class _PayrollSlipScreenState extends ConsumerState<PayrollSlipScreen> {
     final t = Theme.of(context).textTheme;
     final p = _p;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pay slip')),
+      appBar: AppBar(title: const Text('Pay slip'), actions: [
+        PdfButton(path: 'payroll/payslip/pdf', query: () => {'id': widget.id}, dialogTitle: 'Save pay slip', enabled: _p != null),
+      ]),
       body: _error != null
           ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
           : p == null

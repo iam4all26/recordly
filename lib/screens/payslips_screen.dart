@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -183,6 +184,7 @@ class _PayslipCard extends StatelessWidget {
               child: Text(status.isEmpty ? '' : status[0].toUpperCase() + status.substring(1),
                   style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600)),
             ),
+            PdfButton(path: 'payroll/payslip/pdf', query: () => {'id': p['id']}, dialogTitle: 'Save pay slip'),
           ]),
           const SizedBox(height: 2),
           Text('${_niceDate(p['start_date'])}  to  ${_niceDate(p['end_date'])}',
