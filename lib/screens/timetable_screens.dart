@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
@@ -118,6 +120,36 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
     if (mounted) setState(() => _loading = false);
   }
 
+  bool _saving = false;
+
+  Future<void> _savePdf() async {
+    setState(() => _saving = true);
+    String? err;
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'timetable/pdf', query: {
+        if (_sid != null) 'session_id': _sid,
+        if (_tid != null) 'term_id': _tid,
+        if (_classId != null) 'class_id': _classId,
+        if (_teacherId != null) 'teacher_id': _teacherId,
+      }) as Map);
+      final saved = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save timetable',
+        fileName: '${d['filename']}',
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+        bytes: base64Decode('${d['pdf']}'),
+      );
+      if (saved == null) err = 'Not saved.';
+    } on ApiException catch (e) {
+      err = e.message;
+    } catch (_) {
+      err = 'The timetable could not be saved.';
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    _say(context, err ?? 'Timetable saved.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final teacherMode = _d['mode'] == 'teacher';
@@ -168,6 +200,15 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
           ),
         ],
         const SizedBox(height: 12),
+        if (!_loading && _error == null && (teacherMode || _maps(_d['timetables']).isNotEmpty))
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: _saving ? null : _savePdf,
+              icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('Save as PDF'),
+            ),
+          ),
         if (_error != null) ErrorBox(_error!),
         if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
         if (!_loading && _error == null) ...[
