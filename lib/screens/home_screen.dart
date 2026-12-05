@@ -136,7 +136,7 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
     case 'fees.collect':
       return const FeesScreen();
     case 'fees.reports':
-      return const FeeReportScreen();
+      return const ReportsEntryScreen();
     case 'expenses.manage':
       return const ExpensesScreen();
   }

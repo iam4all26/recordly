@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/state.dart';
 import 'admin_leaves_screen.dart';
 import 'admin_overview_screen.dart';
 import 'admit_student_screen.dart';
@@ -37,6 +39,7 @@ import 'timetable_screens.dart';
 import 'pins_screen.dart';
 import 'scheme_screens.dart';
 import 'student_idcards_screen.dart';
+import 'reports_screens.dart';
 import 'transcripts_screen.dart';
 import 'students_extra_screens.dart';
 import 'students_records_screen.dart';
@@ -60,6 +63,31 @@ class Hub {
   final List<HubCard> cards;
   const Hub(this.title, this.subtitle, this.icon, this.cards);
   int get readyCount => cards.where((c) => c.ready).length;
+}
+
+/// Reports for the admin: money, staff and results in one place (also opened from the Reports button at the bottom of the home screen).
+final Hub reportsHub = Hub('Reports', 'Financial summary, fees, staff attendance and results', Icons.insights, [
+  HubCard('Financial summary', 'Collected, owing, expenses and profit, with a breakdown', Icons.stacked_bar_chart, () => const FinancialSummaryScreen()),
+  HubCard('Fee reports', 'Totals, monthly collection and daily payments', Icons.bar_chart, () => const FeeReportScreen()),
+  HubCard('Daily collection', "Today's payments in one list", Icons.today, () => const DailyCollectionScreen()),
+  HubCard('Debtors', 'Students who still owe fees', Icons.person_search, () => const DebtorsHubScreen()),
+  HubCard('Expenses', 'What the school spent this term', Icons.account_balance_wallet, () => const ExpensesScreen()),
+  HubCard('Staff attendance', 'Who was present, late or absent', Icons.how_to_reg, () => const StaffAttendanceReportScreen()),
+  HubCard('Payroll details', 'Review each staff pay slip', Icons.description, () => const PayrollScreen(runMode: false)),
+  HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart, () => const BroadsheetScreen()),
+  HubCard('Top students', 'Best performers by class', Icons.emoji_events, () => const TopStudentsScreen()),
+]);
+
+/// What the Reports button opens: the reports hub for the admin, the fee report for everyone else who may see fees.
+class ReportsEntryScreen extends ConsumerWidget {
+  const ReportsEntryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(appProvider).profile;
+    if (p != null && p.isAdmin) return HubScreen(hub: reportsHub, color: Theme.of(context).colorScheme.primary);
+    return const FeeReportScreen();
+  }
 }
 
 /// The admin hubs. Keep this list in step with the plan: a card gets a screen as soon as the feature is built.
@@ -106,6 +134,7 @@ final List<Hub> adminHubs = [
     HubCard('Result PIN fees', 'Fees for result checking PINs', Icons.confirmation_number, () => const PinFeesScreen()),
     HubCard('Audit log', 'Who changed what in finance', Icons.fact_check_outlined, () => const AuditLogScreen()),
   ]),
+  reportsHub,
   Hub('Academic', 'Sessions, terms, the school calendar and holidays', Icons.calendar_month, [
     HubCard('Session and term', 'Create sessions and set the current term', Icons.calendar_month, () => const SettingsSessionsScreen()),
     HubCard('School calendar and holidays', 'Term dates on a calendar, and school holidays', Icons.event, () => const SettingsCalendarScreen()),

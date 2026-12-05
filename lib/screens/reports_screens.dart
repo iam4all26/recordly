@@ -1,0 +1,417 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/api.dart';
+import '../core/state.dart';
+import 'fees_screen.dart' show naira;
+import 'widgets.dart';
+
+List<Map<String, dynamic>> _maps(dynamic l) =>
+    ((l as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+num _n(dynamic v) => v is num ? v : (num.tryParse('$v') ?? 0);
+
+const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+String _iso(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+String _nice(String s) {
+  final d = DateTime.tryParse(s);
+  return d == null ? s : '${d.day} ${_mon[d.month - 1]} ${d.year}';
+}
+
+class _Bar extends StatelessWidget {
+  final num value; // 0 to 100
+  final Color? color;
+  const _Bar(this.value, {this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: LinearProgressIndicator(
+        minHeight: 8,
+        value: (value.clamp(0, 100)) / 100,
+        backgroundColor: cs.outlineVariant.withValues(alpha: 0.5),
+        color: color ?? (value >= 90 ? Colors.green.shade600 : cs.primary),
+      ),
+    );
+  }
+}
+
+/// The website dashboard's Financials tab: what is expected, what came in, what is owed, what was spent and what is left.
+class FinancialSummaryScreen extends ConsumerStatefulWidget {
+  const FinancialSummaryScreen({super.key});
+
+  @override
+  ConsumerState<FinancialSummaryScreen> createState() => _FinancialSummaryScreenState();
+}
+
+class _FinancialSummaryScreenState extends ConsumerState<FinancialSummaryScreen> {
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic> _d = {};
+  List<Map<String, dynamic>> _sessions = [], _terms = [];
+  int? _sid, _tid;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'reports/financial', query: {
+        if (_sid != null) 'session_id': _sid,
+        if (_tid != null) 'term_id': _tid,
+      }) as Map);
+      _d = d;
+      _sessions = _maps(d['sessions']);
+      _terms = _maps(d['terms']);
+      _sid = (d['session_id'] as num?)?.toInt();
+      _tid = (d['term_id'] as num?)?.toInt();
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Widget _row(BuildContext context, String label, num collected, num expected) {
+    final t = Theme.of(context).textTheme;
+    final pct = expected > 0 ? collected / expected * 100 : (collected > 0 ? 100 : 0);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(label, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700))),
+          Text('${naira(collected)} of ${naira(expected)}', style: t.bodySmall),
+        ]),
+        const SizedBox(height: 6),
+        _Bar(pct),
+      ]),
+    );
+  }
+
+  Widget _stat(BuildContext context, String label, String value, {Color? color, String? note}) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: t.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 4),
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: color))),
+            if (note != null) Text(note, style: t.labelSmall?.copyWith(color: color ?? cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _classTable(BuildContext context, String title, String sub, List<Map<String, dynamic>> rows, {bool tuition = true}) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          Text(sub, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          if (rows.isEmpty) const Text('Nothing to show for this term.'),
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                  Text('${_n(r['progress']).round()}%', style: const TextStyle(fontWeight: FontWeight.w800)),
+                ]),
+                Text(
+                    '${r['students']} ${tuition ? 'billable students' : 'students with extra charges'}${tuition ? '  |  ${naira(_n(r['unit_fee']))} each' : ''}',
+                    style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                const SizedBox(height: 6),
+                _Bar(_n(r['progress'])),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Expanded(child: Text('Expected ${naira(_n(r['expected']))}', style: t.bodySmall)),
+                  Expanded(child: Text('Paid ${naira(_n(r['paid']))}', style: t.bodySmall)),
+                  Text('Owing ${naira(_n(r['balance']))}', style: t.bodySmall?.copyWith(color: _n(r['balance']) > 0 ? Colors.red.shade600 : Colors.green.shade700, fontWeight: FontWeight.w700)),
+                ]),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final exp = Map<String, dynamic>.from((_d['expected'] ?? {}) as Map);
+    final col = Map<String, dynamic>.from((_d['collected'] ?? {}) as Map);
+    final ex = Map<String, dynamic>.from((_d['expenses'] ?? {}) as Map);
+    final net = _n(_d['net_income']);
+    final proj = _n(_d['projected_profit']);
+    final termsOf = _terms.where((x) => x['session_id'] == _sid).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Financial summary')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+          if (_sessions.isNotEmpty) ...[
+            PickField<int>(
+              value: _sid,
+              decoration: const InputDecoration(labelText: 'Session'),
+              items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text('${s['name']}'))],
+              onChanged: (v) {
+                if (v == null) return;
+                _sid = v;
+                _tid = null;
+                _load();
+              },
+            ),
+            const SizedBox(height: 12),
+            PickField<int>(
+              value: termsOf.any((x) => x['id'] == _tid) ? _tid : null,
+              decoration: const InputDecoration(labelText: 'Term'),
+              items: [for (final s in termsOf) DropdownMenuItem(value: s['id'] as int, child: Text('${s['name']}'))],
+              onChanged: (v) {
+                if (v == null) return;
+                _tid = v;
+                _load();
+              },
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+          if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8), OutlinedButton(onPressed: _load, child: const Text('Try again'))],
+          if (!_loading && _error == null && _d.isNotEmpty) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Collected this term', style: t.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 4),
+                  Text(naira(_n(col['total'])), style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  _Bar(_n(_d['collection_rate'])),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: Text('Expected ${naira(_n(exp['total']))}', style: t.bodySmall)),
+                    Text('${_n(_d['collection_rate'])}% collected', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w800)),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text('Still owing ${naira(_n(_d['outstanding']))}', style: t.bodyMedium?.copyWith(color: _n(_d['outstanding']) > 0 ? Colors.red.shade600 : Colors.green.shade700, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text('${_d['students']} students  |  ${_d['freshers']} new this term', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Where the money comes from', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('A payment fills tuition first, then levies, then assigned fees.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 14),
+                  _row(context, 'Tuition', _n(col['tuition']), _n(exp['tuition'])),
+                  _row(context, 'Levies (new students)', _n(col['levies']), _n(exp['levies'])),
+                  _row(context, 'Assigned fees', _n(col['assigned']), _n(exp['assigned'])),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Money going out', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  Row(children: [const Expanded(child: Text('Operating expenses')), Text(naira(_n(ex['operating'])), style: const TextStyle(fontWeight: FontWeight.w700))]),
+                  const SizedBox(height: 6),
+                  Row(children: [const Expanded(child: Text('Staff payroll')), Text(naira(_n(ex['payroll'])), style: const TextStyle(fontWeight: FontWeight.w700))]),
+                  const Divider(height: 20),
+                  Row(children: [const Expanded(child: Text('Total outflow', style: TextStyle(fontWeight: FontWeight.w800))), Text(naira(_n(ex['total'])), style: const TextStyle(fontWeight: FontWeight.w800))]),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _stat(context, 'Net income so far', naira(net), color: net >= 0 ? Colors.green.shade700 : Colors.red.shade600, note: 'Collected minus outflow'),
+              const SizedBox(width: 10),
+              _stat(context, 'Projected profit', naira(proj), color: proj >= 0 ? Colors.green.shade700 : Colors.orange.shade800, note: proj >= 0 ? 'If every fee is paid' : 'Projected loss'),
+            ]),
+            const SizedBox(height: 12),
+            _classTable(context, 'Class tuition', 'School fees only', _maps(_d['tuition_classes'])),
+            _classTable(context, 'Extra fees and levies', 'Assigned charges and new-student levies', _maps(_d['extra_classes']), tuition: false),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Who came in, who was late and who was absent over a period, using the payroll's own rules.
+class StaffAttendanceReportScreen extends ConsumerStatefulWidget {
+  const StaffAttendanceReportScreen({super.key});
+
+  @override
+  ConsumerState<StaffAttendanceReportScreen> createState() => _StaffAttendanceReportScreenState();
+}
+
+class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceReportScreen> {
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic> _d = {};
+  late DateTime _from, _to;
+  bool _onlyIssues = false;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    final n = DateTime.now();
+    _from = DateTime(n.year, n.month, 1);
+    _to = n;
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      _d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'reports/staff-attendance', query: {'from': _iso(_from), 'to': _iso(_to)}) as Map);
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  void _preset(DateTime a, DateTime b) {
+    _from = a;
+    _to = b;
+    _load();
+  }
+
+  Future<void> _custom() async {
+    final r = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+      initialDateRange: DateTimeRange(start: _from, end: _to.isAfter(DateTime.now()) ? DateTime.now() : _to),
+    );
+    if (r != null) _preset(r.start, r.end);
+  }
+
+  Widget _count(BuildContext context, String label, int v, Color c) => Expanded(
+        child: Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(children: [
+              Text('$v', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: c)),
+              Text(label, style: Theme.of(context).textTheme.labelSmall),
+            ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final now = DateTime.now();
+    final tot = Map<String, dynamic>.from((_d['totals'] ?? {}) as Map);
+    var staff = _maps(_d['staff']);
+    if (_onlyIssues) staff = staff.where((s) => _n(s['late']) > 0 || _n(s['absent']) > 0).toList();
+    final lastMonthStart = DateTime(now.year, now.month - 1, 1);
+    final lastMonthEnd = DateTime(now.year, now.month, 0);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Staff attendance')),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            ChoiceChip(label: const Text('This month'), selected: _iso(_from) == _iso(DateTime(now.year, now.month, 1)), onSelected: (_) => _preset(DateTime(now.year, now.month, 1), now)),
+            ChoiceChip(label: const Text('Last month'), selected: _iso(_from) == _iso(lastMonthStart) && _iso(_to) == _iso(lastMonthEnd), onSelected: (_) => _preset(lastMonthStart, lastMonthEnd)),
+            ActionChip(avatar: const Icon(Icons.date_range, size: 18), label: const Text('Pick dates'), onPressed: _custom),
+          ]),
+          const SizedBox(height: 8),
+          Text('${_nice(_iso(_from))} to ${_nice(_iso(_to))}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          const SizedBox(height: 12),
+          if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+          if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8), OutlinedButton(onPressed: _load, child: const Text('Try again'))],
+          if (!_loading && _error == null && _d.isNotEmpty) ...[
+            Row(children: [
+              _count(context, 'Working days', (_d['working_days'] as num).toInt(), cs.primary),
+              const SizedBox(width: 8),
+              _count(context, 'Days present', _n(tot['present']).toInt(), Colors.green.shade700),
+              const SizedBox(width: 8),
+              _count(context, 'Late', _n(tot['late']).toInt(), Colors.orange.shade800),
+              const SizedBox(width: 8),
+              _count(context, 'Absent', _n(tot['absent']).toInt(), Colors.red.shade600),
+            ]),
+            const SizedBox(height: 6),
+            Text('Late means signing in after ${_d['late_after']}. Holidays and non-working days are left out.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Only staff with late or absent days'),
+              value: _onlyIssues,
+              onChanged: (v) => setState(() => _onlyIssues = v),
+            ),
+            if (staff.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No staff to show.'))),
+            for (final s in staff)
+              Card(
+                child: ExpansionTile(
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('Present ${s['present']}  |  Late ${s['late']}  |  Absent ${s['absent']}  |  ${s['rate']}%'),
+                  trailing: _n(s['absent']) > 0 || _n(s['late']) > 0
+                      ? Icon(Icons.warning_amber_rounded, color: _n(s['absent']) > 0 ? Colors.red.shade600 : Colors.orange.shade700)
+                      : Icon(Icons.check_circle, color: Colors.green.shade600),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_n(s['late']) == 0 && _n(s['absent']) == 0) const Text('On time every working day.'),
+                    if (_n(s['late']) > 0) ...[
+                      Text('Late days', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      for (final l in _maps(s['late_list'])) Text('${_nice('${l['date']}')}  at ${l['time']}'),
+                      const SizedBox(height: 8),
+                    ],
+                    if (_n(s['absent']) > 0) ...[
+                      Text('Absent days', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text([for (final d in (s['absent_list'] as List)) _nice('$d')].join(', ')),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
