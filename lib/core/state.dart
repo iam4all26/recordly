@@ -1,3 +1,4 @@
+import 'downloads.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
@@ -314,6 +315,7 @@ class AppController extends Notifier<AppState> {
       } catch (_) {}
     }
     await _clearSession();
+    await clearDownloads();
     state = AppState(phase: Phase.needLogin, school: school);
   }
 

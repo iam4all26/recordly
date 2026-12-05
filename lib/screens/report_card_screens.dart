@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/downloads.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -41,10 +41,9 @@ void _say(BuildContext context, String m) => ScaffoldMessenger.of(context)
 Future<String?> _savePdf(WidgetRef ref, Map<String, dynamic> body, String dialogTitle) async {
   try {
     final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('POST', 'report-cards/pdf', body: body) as Map);
-    final saved = await FilePicker.platform.saveFile(
+    final saved = await saveDownload(
       dialogTitle: dialogTitle,
       fileName: '${d['filename']}',
-      type: FileType.custom,
       allowedExtensions: const ['pdf'],
       bytes: base64Decode('${d['pdf']}'),
     );
@@ -309,7 +308,7 @@ class _ReportCardsScreenState extends ConsumerState<ReportCardsScreen> {
     final err = await _savePdf(ref, _body(), 'Save report cards');
     if (!mounted) return;
     setState(() => _busy = false);
-    _say(context, err ?? 'Report cards saved.');
+    if (err != null) _say(context, err);
   }
 
   @override
@@ -484,7 +483,7 @@ class _ReportCardPreviewScreenState extends ConsumerState<ReportCardPreviewScree
     final err = await _savePdf(ref, {'session_id': widget.sessionId, 'term_id': widget.termId, 'class_id': widget.classId, 'student_id': widget.studentId, 'mock_class_size': widget.mock}, 'Save report card');
     if (!mounted) return;
     setState(() => _busy = false);
-    _say(context, err ?? 'Report card saved.');
+    if (err != null) _say(context, err);
   }
 
   Widget _ratings(BuildContext context, String title, List<Map<String, dynamic>> items) {

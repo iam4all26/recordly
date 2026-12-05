@@ -21,6 +21,7 @@ import 'staff_attendance_screen.dart';
 import 'admin_overview_screen.dart';
 import 'admin_leaves_screen.dart';
 import 'admit_student_screen.dart';
+import 'downloads_screen.dart';
 import 'hubs.dart';
 import 'manage_staff_screen.dart';
 import 'manage_students_screen.dart';
@@ -749,6 +750,14 @@ class _MoreTab extends ConsumerWidget {
                 ),
                 const Divider(),
               ],
+              ListTile(
+                leading: AccentIcon(Icons.download_done, color: accentAt(1), size: 38),
+                title: const Text('Recent downloads'),
+                subtitle: const Text('Reports, ID cards and files you saved'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DownloadsScreen())),
+              ),
+              const Divider(),
               ListTile(
                 leading: AccentIcon(Icons.swap_horiz, color: accentAt(0), size: 38),
                 title: const Text('Change school'),

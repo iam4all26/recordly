@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/downloads.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -69,10 +69,9 @@ class _SchemeScreenState extends ConsumerState<SchemeScreen> {
     String? err;
     try {
       final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'scheme/pdf', query: {'class_id': _classId, 'subject_id': _subjectId, 'term': _term}) as Map);
-      final saved = await FilePicker.platform.saveFile(
+      final saved = await saveDownload(
         dialogTitle: 'Save scheme of work',
         fileName: '${d['filename']}',
-        type: FileType.custom,
         allowedExtensions: const ['pdf'],
         bytes: base64Decode('${d['pdf']}'),
       );
@@ -84,7 +83,7 @@ class _SchemeScreenState extends ConsumerState<SchemeScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    _say(context, err ?? 'PDF saved.');
+    if (err != null) _say(context, err);
   }
 
   Future<void> _edit() async {

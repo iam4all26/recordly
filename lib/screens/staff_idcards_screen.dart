@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/downloads.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -11,10 +11,9 @@ Future<String?> saveStaffIdCards(WidgetRef ref, List<int> ids) async {
   try {
     final d = Map<String, dynamic>.from(
         await ref.read(appProvider.notifier).authed('POST', 'staff/idcards', body: {'ids': ids}) as Map);
-    final saved = await FilePicker.platform.saveFile(
+    final saved = await saveDownload(
       dialogTitle: 'Save ID cards',
       fileName: '${d['filename']}',
-      type: FileType.custom,
       allowedExtensions: const ['pdf'],
       bytes: base64Decode('${d['pdf']}'),
     );
@@ -53,7 +52,7 @@ class _StaffIdCardsScreenState extends ConsumerState<StaffIdCardsScreen> {
     final err = await saveStaffIdCards(ref, _picked.toList());
     if (!mounted) return;
     setState(() => _busy = false);
-    _snack(err ?? 'ID cards saved.');
+    if (err != null) _snack(err);
   }
 
   @override

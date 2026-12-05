@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/downloads.dart';
 import '../core/state.dart';
 import 'timetable_build_screens.dart';
 import 'widgets.dart';
@@ -132,10 +132,9 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
         if (_classId != null) 'class_id': _classId,
         if (_teacherId != null) 'teacher_id': _teacherId,
       }) as Map);
-      final saved = await FilePicker.platform.saveFile(
+      final saved = await saveDownload(
         dialogTitle: 'Save timetable',
         fileName: '${d['filename']}',
-        type: FileType.custom,
         allowedExtensions: const ['pdf'],
         bytes: base64Decode('${d['pdf']}'),
       );
@@ -147,7 +146,7 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
     }
     if (!mounted) return;
     setState(() => _saving = false);
-    _say(context, err ?? 'Timetable saved.');
+    if (err != null) _say(context, err);
   }
 
   @override

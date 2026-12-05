@@ -149,7 +149,7 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
     final err = await saveStaffIdCards(ref, [(_s['id'] as num).toInt()]);
     if (!mounted) return;
     setState(() => _printing = false);
-    _snack(err ?? 'ID card saved.');
+    if (err != null) _snack(err);
   }
 
   Future<void> _pick(String kind) async {

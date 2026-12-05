@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/downloads.dart';
 import '../core/state.dart';
 import 'split_class_screen.dart';
 import 'students_bulk_screen.dart';
@@ -153,14 +153,12 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
         if (!all) 'class_id': _classId,
       }) as Map);
       final name = '${d['filename']}';
-      final saved = await FilePicker.platform.saveFile(
+      final saved = await saveDownload(
         dialogTitle: 'Save student list',
         fileName: name,
-        type: FileType.custom,
         allowedExtensions: const ['csv'],
         bytes: utf8.encode('${d['csv']}'),
       );
-      if (saved != null) _snack('Saved ${d['count']} student(s).');
     } on ApiException catch (e) {
       _snack(e.message);
     } catch (_) {
