@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'fees_screen.dart' show naira;
 import 'widgets.dart';
@@ -169,7 +170,14 @@ class _FinancialSummaryScreenState extends ConsumerState<FinancialSummaryScreen>
     final proj = _n(_d['projected_profit']);
     final termsOf = _terms.where((x) => x['session_id'] == _sid).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Financial summary')),
+      appBar: AppBar(title: const Text('Financial summary'), actions: [
+        PdfButton(
+          path: 'reports/financial/pdf',
+          dialogTitle: 'Save financial summary',
+          enabled: _d.isNotEmpty,
+          query: () => {if (_sid != null) 'session_id': _sid, if (_tid != null) 'term_id': _tid},
+        ),
+      ]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
@@ -348,7 +356,14 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
     final lastMonthStart = DateTime(now.year, now.month - 1, 1);
     final lastMonthEnd = DateTime(now.year, now.month, 0);
     return Scaffold(
-      appBar: AppBar(title: const Text('Staff attendance')),
+      appBar: AppBar(title: const Text('Staff attendance'), actions: [
+        PdfButton(
+          path: 'reports/staff-attendance/pdf',
+          dialogTitle: 'Save staff attendance',
+          enabled: _d.isNotEmpty,
+          query: () => {'from': _iso(_from), 'to': _iso(_to)},
+        ),
+      ]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [

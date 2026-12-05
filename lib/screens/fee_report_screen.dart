@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'expenses_screen.dart' show ymd;
 import 'fees_screen.dart' show naira;
@@ -89,7 +90,14 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
   Widget build(BuildContext context) {
     final r = _r;
     return Scaffold(
-      appBar: AppBar(title: const Text('Fee report')),
+      appBar: AppBar(title: const Text('Fee report'), actions: [
+        PdfButton(
+          path: 'fees/report/pdf',
+          dialogTitle: 'Save fee report',
+          enabled: _r != null,
+          query: () => {'session_id': _sessionId, 'term_id': _termId, 'date': ymd(_date)},
+        ),
+      ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
           Expanded(

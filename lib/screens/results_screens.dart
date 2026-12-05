@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -307,7 +308,18 @@ class _BroadsheetScreenState extends ConsumerState<BroadsheetScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Broadsheet')),
+      appBar: AppBar(title: const Text('Broadsheet'), actions: [
+        PdfButton(
+          path: 'results/broadsheet/pdf',
+          dialogTitle: 'Save broadsheet',
+          enabled: _f.classId != null && _rows.isNotEmpty,
+          query: () => {
+            'class_id': _f.classId,
+            if (_f.sessionId != null) 'session_id': _f.sessionId,
+            if (_f.termId != null) 'term_id': _f.termId,
+          },
+        ),
+      ]),
       body: RefreshIndicator(
         onRefresh: () => _init(sessionId: _f.sessionId),
         child: ListView(padding: const EdgeInsets.all(16), children: [

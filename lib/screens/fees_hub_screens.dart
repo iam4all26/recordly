@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'fees_screen.dart' show naira, DebtorsScreen;
 import 'receipt_screen.dart';
@@ -113,7 +114,13 @@ class _DailyCollectionScreenState extends ConsumerState<DailyCollectionScreen> {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Daily collection')),
+      appBar: AppBar(title: const Text('Daily collection'), actions: [
+        PdfButton(
+          path: 'fees/daily/pdf',
+          dialogTitle: 'Save daily collection',
+          query: () => {'date': _iso(_date), if (_classId != null) 'class_id': _classId},
+        ),
+      ]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.all(16), children: [

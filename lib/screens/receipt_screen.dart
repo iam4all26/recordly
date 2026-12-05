@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'fees_screen.dart' show naira;
 import 'widgets.dart';
@@ -76,7 +77,9 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text('Receipt ${widget.number}')),
+      appBar: AppBar(title: Text('Receipt ${widget.number}'), actions: [
+        PdfButton(path: 'fees/receipt/pdf', query: () => {'number': widget.number}, dialogTitle: 'Save receipt', enabled: _r != null),
+      ]),
       body: _error != null
           ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
           : r == null
