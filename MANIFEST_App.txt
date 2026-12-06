@@ -1,0 +1,5 @@
+Recordly app - Rules and regulations for all staff roles
+lib/screens/home_screen.dart  -> replace app/lib/screens/home_screen.dart
+ - new menu entry "Rules and regulations" for every staff account (opens the existing StaffRulesScreen)
+ - notice card on home for non-admin staff who have not acknowledged yet
+Not compiled by me. Admin still reaches it through the existing admin hub.

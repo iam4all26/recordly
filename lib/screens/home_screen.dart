@@ -15,6 +15,7 @@ import 'scores_screen.dart';
 import 'notifications_screen.dart';
 import '../core/theme_mode.dart';
 import 'settings_hub_screen.dart';
+import 'staff_rules_screen.dart';
 import 'sync_banner.dart';
 import 'setup_screen.dart';
 import 'staff_attendance_screen.dart';
@@ -85,6 +86,7 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('students.promote', 'Promote students', Icons.trending_up),
     _Tile('announcements.view', 'Announcements', Icons.campaign),
     _Tile('', 'Scheme of work', Icons.checklist),
+    _Tile('', 'Rules and regulations', Icons.gavel),
     _Tile('', 'Notifications', Icons.notifications),
     _Tile('messages.use', 'Messages', Icons.chat),
     _Tile('facility.library', 'Library', Icons.local_library),
@@ -108,6 +110,7 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
   if (tile.cap == 'scores.enter') return const ScoresScreen();
   if (tile.cap.isEmpty && tile.label == 'Notifications') return const NotificationsScreen();
   if (!isStaff) return null;
+  if (tile.label == 'Rules and regulations') return const StaffRulesScreen();
   if (tile.label == 'My loans') return const MyLoansScreen();
   if (tile.label == 'Scheme of work') return const SchemeScreen();
   switch (tile.cap) {
@@ -378,6 +381,7 @@ class _HomeTab extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const SyncBanner(),
               if (isStaff) const _SetupBanner(),
+              if (isStaff && !profile.isAdmin) const _RulesNotice(),
               if (isStaff && profile.can('admin.overview')) const _AdminStats(),
               if (isStaff && !profile.isAdmin && profile.can('attendance.mark'))
                 const _TeacherStats(),
@@ -577,6 +581,49 @@ class _TeacherStats extends ConsumerWidget {
               ),
             ),
           ]),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Shown to non-admin staff when the school has rules they have not acknowledged yet.
+final _rulesPendingProvider = FutureProvider.autoDispose<bool>((ref) async {
+  try {
+    final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'staff-rules') as Map);
+    final rules = (d['rules'] as List?) ?? const [];
+    return rules.isNotEmpty && d['acknowledged_at'] == null;
+  } catch (_) {
+    return false;
+  }
+});
+
+class _RulesNotice extends ConsumerWidget {
+  const _RulesNotice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pending = ref.watch(_rulesPendingProvider);
+    return pending.maybeWhen(
+      data: (needs) {
+        if (!needs) return const SizedBox.shrink();
+        final cs = Theme.of(context).colorScheme;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Card(
+            color: cs.tertiaryContainer,
+            child: ListTile(
+              leading: Icon(Icons.gavel, color: cs.onTertiaryContainer),
+              title: Text('Please read the school rules', style: TextStyle(color: cs.onTertiaryContainer)),
+              subtitle: Text('Open Rules and regulations and tap to acknowledge.', style: TextStyle(color: cs.onTertiaryContainer)),
+              trailing: Icon(Icons.chevron_right, color: cs.onTertiaryContainer),
+              onTap: () async {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffRulesScreen()));
+                ref.invalidate(_rulesPendingProvider);
+              },
+            ),
+          ),
         );
       },
       orElse: () => const SizedBox.shrink(),
