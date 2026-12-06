@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/pdf_export.dart';
 import '../core/state.dart';
+import 'lesson_writer_screens.dart';
 import 'widgets.dart';
 
 Color _statusColor(BuildContext c, String? s) {
@@ -70,6 +71,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
   int? _subjectId;
   int? _termId;
   bool _canPickTerm = false;
+  bool _canWrite = false;
   bool _loading = true;
   bool _loadingWeeksList = false;
   String? _error;
@@ -94,6 +96,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
       _terms = _maps(d['terms']);
       _termId = (d['current_term_id'] as num?)?.toInt();
       _canPickTerm = d['can_pick_term'] == true;
+      _canWrite = d['can_write'] == true;
       if (_classes.isNotEmpty) _classId = _classes.first['id'] as int;
       if (mounted) setState(() => _loading = false);
       if (_classId != null) await _loadSubjects();
@@ -174,6 +177,13 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
     if (changed == true) await _loadTopics(weekId, force: true);
   }
 
+  Future<void> _write(int weekId, Map<String, dynamic> topic) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => LessonEditorScreen(topicId: (topic['topic_id'] as num).toInt())),
+    );
+    if (saved == true) await _loadTopics(weekId, force: true);
+  }
+
   Widget _topicTile(int weekId, Map<String, dynamic> t) {
     final status = t['status']?.toString();
     final hasText = (t['text'] ?? '').toString().isNotEmpty;
@@ -188,10 +198,14 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
           if (t['author'] != null) Text(t['author'].toString(), style: Theme.of(context).textTheme.bodySmall),
         ]),
       ),
-      trailing: hasText ? const Icon(Icons.chevron_right) : null,
+      trailing: t['can_edit'] == true
+          ? IconButton(tooltip: 'Write or edit', icon: const Icon(Icons.edit_outlined), onPressed: () => _write(weekId, t))
+          : (hasText ? const Icon(Icons.chevron_right) : null),
       onTap: hasText
           ? () => _open(weekId, t)
-          : () => _snack(t['note_id'] == null
+          : t['can_edit'] == true
+              ? () => _write(weekId, t)
+              : () => _snack(t['note_id'] == null
               ? 'No lesson note has been written for this topic yet.'
               : 'This note is not available to you yet.'),
     );
@@ -200,7 +214,19 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Lesson notes')),
+      appBar: AppBar(title: const Text('Lesson notes'), actions: [
+        if (_canWrite && _classId != null && _subjectId != null)
+          IconButton(
+            tooltip: 'Lesson planner',
+            icon: const Icon(Icons.edit_note),
+            onPressed: () async {
+              final changed = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (_) => LessonPlannerScreen(classId: _classId!, subjectId: _subjectId!)),
+              );
+              if (changed == true) await _loadWeeks();
+            },
+          ),
+      ]),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _classes.isEmpty

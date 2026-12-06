@@ -34,6 +34,8 @@ import 'staff_attendance_screen.dart';
 import 'staff_pay_screens.dart';
 import 'assign_teachers_screen.dart';
 import 'duty_roster_screen.dart';
+import 'staff_manual_attendance_screen.dart';
+import 'staff_rules_screen.dart';
 import 'parents_screens.dart';
 import 'timetable_screens.dart';
 import 'pins_screen.dart';
@@ -110,6 +112,8 @@ final List<Hub> adminHubs = [
     HubCard('Staff accounts', 'Add staff, roles, photos, ID cards, lock or disable', Icons.manage_accounts, () => const ManageStaffScreen()),
     HubCard('Leave requests', 'Approve staff leave', Icons.beach_access, () => const AdminLeavesScreen()),
     HubCard('Staff sign in', 'Sign in and out with your location', Icons.location_on, () => const StaffAttendanceScreen()),
+    HubCard('Manual attendance', 'Mark or correct staff attendance for any day', Icons.edit_calendar, () => const StaffManualAttendanceScreen()),
+    HubCard('Rules and regulations', 'Staff rules and who has acknowledged them', Icons.gavel, () => const StaffRulesScreen()),
     HubCard('Duty roster', 'Teacher duty assignments', Icons.assignment_ind, () => const DutyRosterScreen()),
     HubCard('Salaries', 'Salary levels and each staff member\'s salary', Icons.wallet, () => const SalaryScreen()),
     HubCard('Deduction rules', 'Late, absence and misconduct deductions', Icons.rule, () => const SettingsPayrollScreen()),
