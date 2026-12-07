@@ -1,5 +1,6 @@
-Recordly app - Rules and regulations for all staff roles
-lib/screens/home_screen.dart  -> replace app/lib/screens/home_screen.dart
- - new menu entry "Rules and regulations" for every staff account (opens the existing StaffRulesScreen)
- - notice card on home for non-admin staff who have not acknowledged yet
-Not compiled by me. Admin still reaches it through the existing admin hub.
+Recordly app - layout fixes, timetable sections, automatic sign-in (not compiled; no Flutter in my workspace)
+Copy each file to the same path in the app repo:
+ lib/screens/home_screen.dart       - theme buttons stay on one line; quick actions and feature tiles keep icons on one line whatever the label length; long single words shrink instead of splitting ("Notifications"). Built on your StaffRules version.
+ lib/screens/timetable_screens.dart - adds TimetableViewScreen, TimetableBuildScreen, TimetableCheckScreen, TimetableSettingsScreen (existing TimetableScreen kept for staff tiles)
+ lib/screens/hubs.dart              - Classes and timetable hub: four cards instead of one. Built on my last hubs.dart (staff rules card included); if you changed hubs.dart yourself, only replace the one Timetable card.
+ lib/screens/login_screen.dart      - signs in automatically on the sixth digit; Sign in button kept

@@ -47,6 +47,39 @@ class TimetableScreen extends ConsumerWidget {
   }
 }
 
+/// One part of the timetable on its own screen, reached from its own card in the Classes and timetable hub.
+class _TimetableSection extends StatelessWidget {
+  final String title;
+  final Widget body;
+  const _TimetableSection(this.title, this.body);
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)), body: body);
+}
+
+class TimetableViewScreen extends StatelessWidget {
+  const TimetableViewScreen({super.key});
+  @override
+  Widget build(BuildContext context) => const _TimetableSection('View timetable', _ViewTab());
+}
+
+class TimetableBuildScreen extends StatelessWidget {
+  const TimetableBuildScreen({super.key});
+  @override
+  Widget build(BuildContext context) => const _TimetableSection('Build timetable', TimetableBuildTab());
+}
+
+class TimetableCheckScreen extends StatelessWidget {
+  const TimetableCheckScreen({super.key});
+  @override
+  Widget build(BuildContext context) => const _TimetableSection('Check timetable', _CheckTab());
+}
+
+class TimetableSettingsScreen extends StatelessWidget {
+  const TimetableSettingsScreen({super.key});
+  @override
+  Widget build(BuildContext context) => const _TimetableSection('Timetable settings', _SettingsTab());
+}
+
 // ------------------------------------------------------------------ shared pickers
 
 class _SessionTermPicker extends StatelessWidget {

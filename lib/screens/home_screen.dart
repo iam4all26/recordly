@@ -451,14 +451,10 @@ class _QuickAction extends StatelessWidget {
         child: Column(children: [
           AccentIcon(tile.icon, color: color, size: 56),
           const SizedBox(height: 6),
-          Text(_shortLabels[tile.cap] ?? tile.label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelMedium
-                  ?.copyWith(fontWeight: FontWeight.w600)),
+          _FixedLabel(
+            _shortLabels[tile.cap] ?? tile.label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.2),
+          ),
         ]),
       ),
     );
@@ -487,14 +483,10 @@ class _TileCard extends StatelessWidget {
               children: [
                 AccentIcon(tile.icon, color: color, size: 38),
                 const SizedBox(height: 6),
-                Text(tile.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelSmall
-                        ?.copyWith(fontWeight: FontWeight.w600, height: 1.15)),
+                _FixedLabel(
+                  tile.label,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.15),
+                ),
               ],
             ),
           ),
@@ -773,10 +765,14 @@ class _MoreTab extends ConsumerWidget {
                   width: double.infinity,
                   child: SegmentedButton<ThemeMode>(
                     showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4, vertical: 10)),
+                      visualDensity: VisualDensity.compact,
+                    ),
                     segments: const [
-                      ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto), label: Text('System')),
-                      ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode), label: Text('Light')),
-                      ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode), label: Text('Dark')),
+                      ButtonSegment(value: ThemeMode.system, label: _OneLine('System')),
+                      ButtonSegment(value: ThemeMode.light, label: _OneLine('Light')),
+                      ButtonSegment(value: ThemeMode.dark, label: _OneLine('Dark')),
                     ],
                     selected: {ref.watch(themeModeProvider)},
                     onSelectionChanged: (v) => ref.read(themeModeProvider.notifier).set(v.first),
@@ -857,6 +853,41 @@ class _MoreTab extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+
+/// One line of text that shrinks to fit instead of breaking in the middle of a word.
+class _OneLine extends StatelessWidget {
+  final String text;
+  const _OneLine(this.text);
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, softWrap: false));
+}
+
+/// A label that always takes the height of two lines, so a one-line and a two-line label leave the
+/// icon above it in exactly the same place. A single long word is made smaller rather than split.
+class _FixedLabel extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  const _FixedLabel(this.text, {this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final base = style ?? const TextStyle(fontSize: 12);
+    final fs = base.fontSize ?? 12;
+    final longest = text.split(RegExp(r'\s+')).fold<int>(0, (m, w) => w.length > m ? w.length : m);
+    final size = longest > 10 ? fs * 0.86 : fs;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(size) * (base.height ?? 1.2);
+    return SizedBox(
+      height: lineHeight * 2 + 2,
+      width: double.infinity,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Text(text, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: base.copyWith(fontSize: size)),
       ),
     );
   }

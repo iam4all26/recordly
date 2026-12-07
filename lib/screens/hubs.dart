@@ -148,7 +148,10 @@ final List<Hub> adminHubs = [
     HubCard('Lesson notes', "Teachers' lesson notes", Icons.menu_book, () => const LessonsScreen()),
     HubCard('Scheme of work', 'Weekly topics for each subject', Icons.checklist, () => const SchemeScreen()),
     HubCard('Assign teachers', 'Who teaches which subject each term', Icons.person_pin, () => const AssignTeachersScreen()),
-    HubCard('Timetable', 'View, check and set up the timetable', Icons.table_chart, () => const TimetableScreen()),
+    HubCard('View timetable', 'See the school timetable', Icons.table_chart, () => const TimetableViewScreen()),
+    HubCard('Build timetable', 'Set up the lessons of the timetable', Icons.construction, () => const TimetableBuildScreen()),
+    HubCard('Check timetable', 'Clashes, shortfalls and a health score', Icons.fact_check, () => const TimetableCheckScreen()),
+    HubCard('Timetable settings', 'Periods, days and breaks', Icons.tune, () => const TimetableSettingsScreen()),
   ]),
   Hub('Exams and results', 'Scores, report sheets and CBT exams', Icons.assignment, [
     HubCard('Enter scores', 'Type scores for one subject', Icons.edit_note, () => const ScoresScreen()),

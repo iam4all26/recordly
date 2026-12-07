@@ -92,6 +92,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _pin += d;
       _error = null;
     });
+    // The sixth digit signs the user in automatically (a short pause lets the last dot show first).
+    if (_pin.length == 6) {
+      Future.delayed(const Duration(milliseconds: 180), () {
+        if (mounted && !_busy && _pin.length == 6) _login();
+      });
+    }
   }
 
   void _back() {
