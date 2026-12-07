@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:trusted_time/trusted_time.dart';
 import '../core/api.dart';
+import '../core/background_sync.dart';
 import '../core/offline.dart';
 import '../core/state.dart';
 import 'widgets.dart';
@@ -40,6 +41,17 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     _cfg = _readMap(p.getString('sa_cfg_v1|$_scope'));
     _day = _readMap(p.getString('sa_day_v1|$_scope')) ?? {};
     _refresh();
+    _checkClock();
+  }
+
+  bool _checkingClock = false;
+
+  /// Asks the trusted clock for a fresh time sync (when online) and updates the status line.
+  Future<void> _checkClock() async {
+    if (_checkingClock) return;
+    setState(() => _checkingClock = true);
+    await ensureTrustedClock();
+    if (mounted) setState(() => _checkingClock = false);
   }
 
   Map<String, dynamic>? _readMap(String? s) {
@@ -183,6 +195,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
         body['accuracy'] = p.accuracy;
         body['mocked'] = false;
       }
+      if (!_clockTrusted) await ensureTrustedClock(); // one quick attempt so a fresh install can still be verified
       final epoch = _nowEpochMs ~/ 1000;
       final cid = 'sa-$_scope-$epoch-$action'.replaceAll(RegExp(r'[^A-Za-z0-9_.:-]'), '');
       body['client_id'] = cid;
@@ -322,6 +335,11 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
               ],
               const SizedBox(height: 6),
               Text('Works without internet. The school location is saved on this phone.', style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: Text('Phone clock check: ${_checkingClock ? 'checking...' : clockStatus}', style: Theme.of(context).textTheme.bodySmall)),
+                TextButton(onPressed: _checkingClock ? null : _checkClock, child: const Text('Check again')),
+              ]),
             ]),
           ),
         ),

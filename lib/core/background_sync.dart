@@ -25,12 +25,39 @@ void backgroundDispatcher() {
   });
 }
 
+/// What the trusted clock is doing, shown on the staff sign in screen so a problem can be seen instead of guessed.
+String clockStatus = 'Starting';
+
+/// Makes one attempt to get the tamper-checked time now (needs a connection). Returns true when it is available.
+Future<bool> ensureTrustedClock() async {
+  try {
+    if (TrustedTime.isTrusted) {
+      clockStatus = 'Verified';
+      return true;
+    }
+    await TrustedTime.forceResync().timeout(const Duration(seconds: 8));
+  } catch (e) {
+    clockStatus = 'Not verified: ${e.toString().split('\n').first}';
+  }
+  try {
+    if (TrustedTime.isTrusted) {
+      clockStatus = 'Verified';
+      return true;
+    }
+  } catch (_) {}
+  if (!clockStatus.startsWith('Not verified')) clockStatus = 'Not verified yet: no time source answered';
+  return false;
+}
+
 /// Called once from main(). Never throws and never delays the first screen.
 void startBackgroundServices() {
   unawaited(() async {
     try {
       await TrustedTime.initialize(); // tamper-checked clock; uses the last saved anchor when there is no connection
-    } catch (_) {}
+      clockStatus = TrustedTime.isTrusted ? 'Verified' : 'Starting: waiting for the first time sync';
+    } catch (e) {
+      clockStatus = 'Could not start: ${e.toString().split('\n').first}';
+    }
     try {
       if (Platform.isAndroid) {
         await Workmanager().initialize(backgroundDispatcher);
