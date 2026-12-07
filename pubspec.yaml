@@ -23,7 +23,7 @@ dependencies:
   path_provider: ^2.1.5
   open_filex: ^4.5.0
   workmanager: ^0.10.10
-  trusted_time: ^2.2.0
+  trusted_time: ^2.0.2
 
 dev_dependencies:
   flutter_test:
