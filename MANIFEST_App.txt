@@ -1,6 +1,2 @@
-Recordly app - lists keep their position after a save (not compiled; no Flutter in my workspace)
-Copy each file to the same path in the app repo (app/lib/screens/). 20 files, each changed the same small way:
-  _load() now takes {bool quiet = false}; with quiet the list is NOT replaced by a spinner, so the scroll position is kept.
-  The reload that follows a save, delete or approve calls _load(quiet: true). First open, pull to refresh and changing a filter still show the spinner.
-Files: admin_leaves, assign_teachers, comms, duty_roster, fee_setup, lesson_writer, loans, parent_sms, parents, payroll, pin_money, settings_payments, skills, staff_attendance, staff_manual_attendance, staff_pay, staff_rules, students_extra, timetable_build, timetable (screens).
-Built on my latest copy of each file. If you edited any of these yourself, send it to me or re-apply the same two small changes by hand.
+Recordly app - offline staff sign in / sign out (not compiled; no Flutter in my workspace)
+ app/lib/screens/staff_attendance_screen.dart (replaces the old one). No new packages: uses geolocator, shared_preferences and the app's existing upload queue (core/offline.dart), which already retries every 45 seconds and when the app comes back.

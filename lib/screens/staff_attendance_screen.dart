@@ -1,10 +1,19 @@
+import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/api.dart';
+import '../core/offline.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
+/// Staff sign in and sign out that works with no connection.
+///
+/// The school's coordinates, radius, holidays and the server clock are downloaded once and kept on the phone.
+/// After that the phone only reads its own GPS, checks the distance itself, and records the sign in or sign out.
+/// The record waits in the app's upload queue and is sent in the background as soon as the phone is online;
+/// the server checks the position again and keeps the time the staff member actually signed.
 class StaffAttendanceScreen extends ConsumerStatefulWidget {
   const StaffAttendanceScreen({super.key});
 
@@ -13,33 +22,73 @@ class StaffAttendanceScreen extends ConsumerStatefulWidget {
 }
 
 class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
-  Map<String, dynamic>? _d;
-  bool _loading = true;
+  Map<String, dynamic>? _cfg; // saved copy of GET staff-attendance/config
+  Map<String, dynamic> _day = {}; // today's record on this phone: {date, sign_in, sign_out}
   bool _busy = false;
+  bool _refreshing = false;
   String? _error;
   String? _result;
 
-  AppController get _ctrl => ref.read(appProvider.notifier);
+  late final String _scope;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _scope = OfflineStore.scopeOf(ref.read(appProvider));
+    final p = ref.read(prefsProvider);
+    _cfg = _readMap(p.getString('sa_cfg_v1|$_scope'));
+    _day = _readMap(p.getString('sa_day_v1|$_scope')) ?? {};
+    _refresh();
   }
 
-  Future<void> _load({bool quiet = false}) async {
-    setState(() {
-      if (!quiet) _loading = true;
-      _error = null;
-    });
+  Map<String, dynamic>? _readMap(String? s) {
+    if (s == null) return null;
     try {
-      _d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'staff-attendance/today') as Map);
-    } on ApiException catch (e) {
-      _error = e.message;
+      return Map<String, dynamic>.from(jsonDecode(s) as Map);
     } catch (_) {
-      _error = 'Could not load. Check your connection.';
+      return null;
     }
-    if (mounted) setState(() => _loading = false);
+  }
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  // ---- school clock: server time plus the offset measured when the settings were last downloaded ----
+  int get _offsetMs => (_cfg?['offset_ms'] as num?)?.toInt() ?? 0;
+  int get _tz => (_cfg?['tz_offset'] as num?)?.toInt() ?? 3600;
+  int get _nowEpochMs => DateTime.now().millisecondsSinceEpoch + _offsetMs;
+  DateTime get _schoolNow => DateTime.fromMillisecondsSinceEpoch(_nowEpochMs + _tz * 1000, isUtc: true);
+
+  String _date(DateTime t) => '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+  String _clock(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    return '${h.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')} ${t.hour >= 12 ? 'PM' : 'AM'}';
+  }
+
+  int _waiting() => OfflineStore.loadList(ref.read(prefsProvider), OfflineStore.queueKey(ref.read(appProvider)))
+      .where((e) => (e['key'] ?? '').toString().startsWith('sa|'))
+      .length;
+
+  Future<void> _saveDay() => ref.read(prefsProvider).setString('sa_day_v1|$_scope', jsonEncode(_day));
+
+  /// Downloads the settings quietly. Never blocks the screen; with no connection the saved copy is used.
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'staff-attendance/config') as Map);
+      d['offset_ms'] = ((d['server_epoch'] as num).toInt() * 1000) - DateTime.now().millisecondsSinceEpoch;
+      _cfg = d;
+      await ref.read(prefsProvider).setString('sa_cfg_v1|$_scope', jsonEncode(d));
+      // the server's view of today replaces ours only when nothing is waiting to upload
+      if (_waiting() == 0) {
+        _day = {'date': d['date'], 'sign_in': d['sign_in_time'], 'sign_out': d['sign_out_time']};
+        await _saveDay();
+      }
+      _error = null;
+    } on ApiException catch (e) {
+      if (!e.isNetwork && _cfg == null) _error = e.message;
+    } catch (_) {}
+    if (mounted) setState(() => _refreshing = false);
   }
 
   Future<Position> _position() async {
@@ -56,44 +105,105 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     );
   }
 
+  double _metres(double lat1, double lon1, double lat2, double lon2) {
+    const r = 6371000.0;
+    double rad(double d) => d * math.pi / 180;
+    final dLat = rad(lat2 - lat1), dLon = rad(lon2 - lon1);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) + math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.sin(dLon / 2) * math.sin(dLon / 2);
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  }
+
+  /// Same rule as the server: inside the radius plus 15 m. Throws the message to show when outside.
+  void _checkPlace(Position p) {
+    final kind = (_cfg?['geofence'] ?? 'none').toString();
+    if (kind == 'none') return;
+    final campuses = ((_cfg?['campuses'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    if (kind == 'multi') {
+      for (final c in campuses) {
+        final d = _metres((c['lat'] as num).toDouble(), (c['lng'] as num).toDouble(), p.latitude, p.longitude);
+        if (d <= (c['radius'] as num).toDouble() + 15) return;
+      }
+      throw 'You are not located within any registered campus premises. Please move closer.';
+    }
+    final c = campuses.isEmpty ? null : campuses.first;
+    if (c == null) return;
+    final radius = (c['radius'] as num).toDouble();
+    final d = _metres((c['lat'] as num).toDouble(), (c['lng'] as num).toDouble(), p.latitude, p.longitude);
+    if (d > radius + 15) {
+      throw 'You are not within school premises. Distance: ${d.round()}m (allowed: ${radius.round()} m).';
+    }
+  }
+
+  String _state() {
+    final today = _date(_schoolNow);
+    if ((_cfg?['holidays'] as Map?)?[today] != null) return 'holiday';
+    final d = _day['date'] == today ? _day : const <String, dynamic>{};
+    if (d['sign_in'] != null && d['sign_out'] != null) return 'completed';
+    if (d['sign_in'] != null) return 'signed_in';
+    return 'can_sign_in';
+  }
+
   Future<void> _sign(String action) async {
+    final cfg = _cfg;
+    if (cfg == null) return;
     setState(() {
       _busy = true;
       _error = null;
       _result = null;
     });
     try {
-      final needsGps = (_d?['geofence'] ?? 'none') != 'none';
+      final kind = (cfg['geofence'] ?? 'none').toString();
       final body = <String, dynamic>{'action': action};
-      if (needsGps) {
+      if (kind != 'none') {
         final p = await _position();
+        if (p.isMocked) throw 'A fake location was detected. Turn off mock locations and try again.';
+        _checkPlace(p);
         body['latitude'] = p.latitude;
         body['longitude'] = p.longitude;
         body['accuracy'] = p.accuracy;
-        body['mocked'] = p.isMocked;
+        body['mocked'] = false;
       }
-      final r = Map<String, dynamic>.from(
-          await _ctrl.authed('POST', 'staff-attendance/sign', body: body) as Map);
-      _result = (r['message'] ?? 'Done').toString();
-      await _load(quiet: true);
-    } on ApiException catch (e) {
-      _error = e.message;
+      final epoch = _nowEpochMs ~/ 1000;
+      final cid = 'sa-$_scope-$epoch-$action'.replaceAll(RegExp(r'[^A-Za-z0-9_.:-]'), '');
+      body['client_id'] = cid;
+      body['at'] = epoch;
+      final label = _clock(_schoolNow);
+      final today = _date(_schoolNow);
+      if (_day['date'] != today) _day = {'date': today, 'sign_in': null, 'sign_out': null};
+      _day[action == 'sign_in' ? 'sign_in' : 'sign_out'] = label;
+      await _saveDay();
+      await OfflineStore.enqueue(ref.read(prefsProvider), ref.read(appProvider), {
+        'key': 'sa|$cid',
+        'method': 'POST',
+        'path': 'staff-attendance/sync',
+        'body': body,
+        'label': 'Staff ${action == 'sign_in' ? 'sign in' : 'sign out'} at $label',
+      });
+      _result = action == 'sign_in'
+          ? 'You have signed in at $label.'
+          : 'You have signed out at $label. Have a great day!';
+      // upload in the background; with no connection the record simply waits
+      ref.read(syncProvider.notifier).flush().then((_) {
+        if (mounted) {
+          setState(() {});
+          if (_waiting() == 0) _refresh();
+        }
+      });
     } on String catch (m) {
       _error = m;
+    } on ApiException catch (e) {
+      _error = e.message;
     } catch (_) {
       _error = 'Could not get your location. Move to an open area and try again.';
     }
     if (mounted) setState(() => _busy = false);
   }
 
-    Widget _time(String label, dynamic value, IconData icon, Color color) {
+  Widget _time(String label, dynamic value, IconData icon, Color color) {
     final t = Theme.of(context).textTheme;
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(14),
-      ),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
       child: Row(children: [
         Icon(icon, color: color),
         const SizedBox(width: 10),
@@ -110,14 +220,44 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final d = _d;
-    final state = (d?['state'] ?? '').toString();
+    final sync = ref.watch(syncProvider); // rebuilds when an upload finishes
+    final cfg = _cfg;
+    final waiting = _waiting();
+    final refused = sync.failed.where((f) => (f['label'] ?? '').toString().startsWith('Staff ')).toList();
     Widget body;
-    if (_loading && d == null) {
-      body = const Center(child: CircularProgressIndicator());
-    } else {
+    if (cfg == null) {
       body = ListView(padding: const EdgeInsets.all(16), children: [
         if (_error != null) ErrorBox(_error!),
+        if (_refreshing)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+        else ...[
+          const Text('Connect to the internet once so the phone can download the school location. After that, sign in and sign out work with no connection.'),
+          const SizedBox(height: 12),
+          FilledButton.icon(onPressed: _refresh, icon: const Icon(Icons.download), label: const Text('Download school location')),
+        ],
+      ]);
+    } else {
+      final state = _state();
+      final today = _date(_schoolNow);
+      final day = _day['date'] == today ? _day : const <String, dynamic>{};
+      final holiday = ((cfg['holidays'] as Map?)?[today])?.toString();
+      final radius = (cfg['campuses'] as List?)?.isNotEmpty == true ? ((cfg['campuses'] as List).first as Map)['radius'] : null;
+      body = ListView(padding: const EdgeInsets.all(16), children: [
+        if (_error != null) ErrorBox(_error!),
+        for (final f in refused)
+          Container(
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(color: cs.errorContainer, borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              Expanded(child: Text('${f['label']}: ${f['message']}', style: TextStyle(color: cs.onErrorContainer))),
+              IconButton(
+                tooltip: 'Dismiss',
+                icon: Icon(Icons.close, color: cs.onErrorContainer),
+                onPressed: () => ref.read(syncProvider.notifier).dismissFailed(sync.failed.indexOf(f)),
+              ),
+            ]),
+          ),
         if (_result != null)
           Container(
             padding: const EdgeInsets.all(14),
@@ -125,51 +265,62 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
             decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(12)),
             child: Text(_result!, style: TextStyle(color: cs.onPrimaryContainer, fontWeight: FontWeight.w600)),
           ),
-        if (d != null) ...[
-          Text('Today, ${d['date']}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: _time('Signed in', d['sign_in_time'], Icons.login, accentAt(1))),
-                  const SizedBox(width: 10),
-                  Expanded(child: _time('Signed out', d['sign_out_time'], Icons.logout, accentAt(2))),
-                ]),
-                if (d['geofence'] == 'single') ...[
-                  const SizedBox(height: 6),
-                  Text('You must be within ${(d['radius_m'] as num).round()} m of the school.'),
-                ],
-                if (d['geofence'] == 'multi') ...[
-                  const SizedBox(height: 6),
-                  const Text('You must be at one of the school campuses.'),
-                ],
+        if (waiting > 0)
+          Container(
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(color: cs.tertiaryContainer, borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              Icon(Icons.cloud_upload_outlined, color: cs.onTertiaryContainer),
+              const SizedBox(width: 10),
+              Expanded(child: Text('$waiting record${waiting == 1 ? '' : 's'} saved on this phone. They upload automatically when you are online.', style: TextStyle(color: cs.onTertiaryContainer))),
+            ]),
+          ),
+        Text('Today, $today', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: _time('Signed in', day['sign_in'], Icons.login, accentAt(1))),
+                const SizedBox(width: 10),
+                Expanded(child: _time('Signed out', day['sign_out'], Icons.logout, accentAt(2))),
               ]),
+              if (cfg['geofence'] == 'single' && radius != null) ...[
+                const SizedBox(height: 6),
+                Text('You must be within ${(radius as num).round()} m of the school.'),
+              ],
+              if (cfg['geofence'] == 'multi') ...[
+                const SizedBox(height: 6),
+                const Text('You must be at one of the school campuses.'),
+              ],
+              const SizedBox(height: 6),
+              Text('Works without internet. The school location is saved on this phone.', style: Theme.of(context).textTheme.bodySmall),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (state == 'holiday')
+          Text('Today is a holiday (${holiday ?? ''}). Attendance not required.')
+        else if (state == 'completed')
+          const Text('You have completed your attendance for today.')
+        else
+          SizedBox(
+            height: 56,
+            child: FilledButton.icon(
+              onPressed: _busy ? null : () => _sign(state == 'signed_in' ? 'sign_out' : 'sign_in'),
+              icon: _busy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(state == 'signed_in' ? Icons.logout : Icons.login),
+              label: Text(state == 'signed_in' ? 'Sign out' : 'Sign in'),
             ),
           ),
-          const SizedBox(height: 16),
-          if (state == 'holiday')
-            Text('Today is a holiday (${d['holiday']}). Attendance not required.')
-          else if (state == 'completed')
-            const Text('You have completed your attendance for today.')
-          else
-            SizedBox(
-              height: 56,
-              child: FilledButton.icon(
-                onPressed: _busy ? null : () => _sign(state == 'signed_in' ? 'sign_out' : 'sign_in'),
-                icon: _busy
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Icon(state == 'signed_in' ? Icons.logout : Icons.login),
-                label: Text(state == 'signed_in' ? 'Sign out' : 'Sign in'),
-              ),
-            ),
-        ],
       ]);
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Staff sign in')),
-      body: RefreshIndicator(onRefresh: _load, child: body),
+      body: RefreshIndicator(onRefresh: _refresh, child: body),
     );
   }
 }
