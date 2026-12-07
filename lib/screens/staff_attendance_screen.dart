@@ -128,7 +128,8 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
   void _checkPlace(Position p) {
     final kind = (_cfg?['geofence'] ?? 'none').toString();
     if (kind == 'none') return;
-    final campuses = ((_cfg?['campuses'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final rawCampuses = _cfg?['campuses'];
+    final campuses = rawCampuses is List ? rawCampuses.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
     if (kind == 'multi') {
       for (final c in campuses) {
         final d = _metres((c['lat'] as num).toDouble(), (c['lng'] as num).toDouble(), p.latitude, p.longitude);
@@ -145,9 +146,17 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     }
   }
 
+  /// The holiday name for a date, or null. PHP sends an empty list ([]) instead of an empty object when there are no
+  /// holidays, so anything that is not a map simply means "no holidays".
+  String? _holidayOn(Map<String, dynamic>? cfg, String day) {
+    final h = cfg?['holidays'];
+    if (h is Map && h[day] != null) return h[day].toString();
+    return null;
+  }
+
   String _state() {
     final today = _date(_schoolNow);
-    if ((_cfg?['holidays'] as Map?)?[today] != null) return 'holiday';
+    if (_holidayOn(_cfg, today) != null) return 'holiday';
     final d = _day['date'] == today ? _day : const <String, dynamic>{};
     if (d['sign_in'] != null && d['sign_out'] != null) return 'completed';
     if (d['sign_in'] != null) return 'signed_in';
@@ -254,8 +263,10 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       final state = _state();
       final today = _date(_schoolNow);
       final day = _day['date'] == today ? _day : const <String, dynamic>{};
-      final holiday = ((cfg['holidays'] as Map?)?[today])?.toString();
-      final radius = (cfg['campuses'] as List?)?.isNotEmpty == true ? ((cfg['campuses'] as List).first as Map)['radius'] : null;
+      final holiday = _holidayOn(cfg, today);
+      final campusList = cfg['campuses'];
+      final firstCampus = campusList is List && campusList.isNotEmpty && campusList.first is Map ? campusList.first as Map : null;
+      final radius = firstCampus?['radius'];
       body = ListView(padding: const EdgeInsets.all(16), children: [
         if (_error != null) ErrorBox(_error!),
         for (final f in refused)
@@ -301,9 +312,9 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
                 const SizedBox(width: 10),
                 Expanded(child: _time('Signed out', day['sign_out'], Icons.logout, accentAt(2))),
               ]),
-              if (cfg['geofence'] == 'single' && radius != null) ...[
+              if (cfg['geofence'] == 'single' && radius is num) ...[
                 const SizedBox(height: 6),
-                Text('You must be within ${(radius as num).round()} m of the school.'),
+                Text('You must be within ${radius.round()} m of the school.'),
               ],
               if (cfg['geofence'] == 'multi') ...[
                 const SizedBox(height: 6),

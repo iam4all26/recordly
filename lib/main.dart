@@ -19,6 +19,23 @@ import 'screens/school_code_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+  // A screen that fails to draw shows what went wrong instead of a plain gray box.
+  ErrorWidget.builder = (FlutterErrorDetails d) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Material(
+          color: const Color(0xFFFFF4F4),
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: SelectableText(
+                'This screen could not be drawn.\n\nPlease send this text to support:\n\n${d.exceptionAsString()}\n\n'
+                '${(d.stack?.toString() ?? '').split('\n').take(8).join('\n')}',
+                style: const TextStyle(color: Color(0xFF7A1010), fontSize: 13),
+              ),
+            ),
+          ),
+        ),
+      );
   startBackgroundServices(); // trusted clock and the background uploader; never blocks start-up
   runApp(ProviderScope(
     overrides: [prefsProvider.overrideWithValue(prefs)],
