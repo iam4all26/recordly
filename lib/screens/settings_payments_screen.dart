@@ -38,9 +38,9 @@ class _SettingsPaymentsScreenState extends ConsumerState<SettingsPaymentsScreen>
     _bulk = (m['bulk_provider'] ?? 'flutterwave').toString();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -102,7 +102,7 @@ class _SettingsPaymentsScreenState extends ConsumerState<SettingsPaymentsScreen>
       showDragHandle: true,
       builder: (_) => _GatewayForm(method: method, type: type ?? method!['type'].toString()),
     );
-    if (saved == true) await _load();
+    if (saved == true) await _load(quiet: true);
   }
 
   @override

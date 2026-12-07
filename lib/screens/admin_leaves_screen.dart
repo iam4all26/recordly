@@ -26,9 +26,9 @@ class _AdminLeavesScreenState extends ConsumerState<AdminLeavesScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -62,7 +62,7 @@ class _AdminLeavesScreenState extends ConsumerState<AdminLeavesScreen> {
     });
     try {
       await _ctrl.authed('POST', 'admin/leaves/review', body: {'leave_id': r['id'], 'action': action});
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       _error = e.message;
     } catch (_) {

@@ -66,9 +66,9 @@ class _StudentOverviewScreenState extends ConsumerState<StudentOverviewScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -178,9 +178,9 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -199,7 +199,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
     try {
       final d = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: {'id': id}) as Map);
       if (mounted) _say(context, '${d['message']}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -322,9 +322,9 @@ class _PrefectsScreenState extends ConsumerState<PrefectsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -346,7 +346,7 @@ class _PrefectsScreenState extends ConsumerState<PrefectsScreen> {
     if (!await _confirm(context, 'Remove role?', 'Remove ${p['name']} as ${p['role']}?', 'Remove')) return;
     try {
       await _ctrl.authed('POST', 'prefects/remove', body: {'id': _i(p['id'])});
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {

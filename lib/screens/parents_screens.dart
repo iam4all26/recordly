@@ -61,9 +61,9 @@ class _ParentsScreenState extends ConsumerState<ParentsScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -83,7 +83,7 @@ class _ParentsScreenState extends ConsumerState<ParentsScreen> {
     try {
       final d = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
       if (mounted) _say(context, '${d['message'] ?? 'Done.'}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -482,9 +482,9 @@ class _StudentLoginsScreenState extends ConsumerState<StudentLoginsScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -520,7 +520,7 @@ class _StudentLoginsScreenState extends ConsumerState<StudentLoginsScreen> {
     if (!await _confirm(context, 'Mark inactive?', '${s['name']} will be marked inactive and removed from this list.', 'Mark inactive')) return;
     try {
       await _ctrl.authed('POST', 'student-logins/deactivate', body: {'id': _i(s['id'])});
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {

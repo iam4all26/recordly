@@ -56,9 +56,9 @@ class _BankPaymentsScreenState extends ConsumerState<BankPaymentsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -143,7 +143,7 @@ class _BankPaymentsScreenState extends ConsumerState<BankPaymentsScreen> {
     try {
       final r = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
       if (mounted) _say(context, '${r['message'] ?? 'Done.'}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -257,9 +257,9 @@ class _PinFeesScreenState extends ConsumerState<PinFeesScreen> {
     await _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -283,7 +283,7 @@ class _PinFeesScreenState extends ConsumerState<PinFeesScreen> {
           body: {'session_id': _sessionId, 'term_id': _termId, 'fee_amount': amt}) as Map);
       if (mounted) _say(context, '${r['message'] ?? 'Saved.'}');
       _amount.clear();
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -298,7 +298,7 @@ class _PinFeesScreenState extends ConsumerState<PinFeesScreen> {
     setState(() => _busy = true);
     try {
       await _ctrl.authed('POST', 'pinfees/delete', body: {'id': f['id']});
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {

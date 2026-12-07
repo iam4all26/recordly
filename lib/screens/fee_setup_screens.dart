@@ -165,8 +165,8 @@ class _SchoolFeeTabState extends ConsumerState<_SchoolFeeTab> with _Scope<_Schoo
     await _load();
   }
 
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+  Future<void> _load({bool quiet = false}) async {
+    setState(() { if (!quiet) _loading = true; _error = null; });
     try {
       final d = Map<String, dynamic>.from(await ctrl.authed('GET', 'feesetup/fees',
           query: {if (sessionId != null) 'session_id': sessionId, if (termId != null) 'term_id': termId}) as Map);
@@ -201,7 +201,7 @@ class _SchoolFeeTabState extends ConsumerState<_SchoolFeeTab> with _Scope<_Schoo
       if (mounted) _say(context, '${r['message'] ?? 'Saved.'}');
       _amount.clear();
       _pickSections.clear();
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -218,7 +218,7 @@ class _SchoolFeeTabState extends ConsumerState<_SchoolFeeTab> with _Scope<_Schoo
     setState(() => _busy = true);
     try {
       await ctrl.authed('POST', 'feesetup/fees/delete', body: {'ids': _pickDelete.toList()});
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -338,8 +338,8 @@ class _LeviesTabState extends ConsumerState<_LeviesTab> with _Scope<_LeviesTab>,
     await _load();
   }
 
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+  Future<void> _load({bool quiet = false}) async {
+    setState(() { if (!quiet) _loading = true; _error = null; });
     try {
       final d = Map<String, dynamic>.from(await ctrl.authed('GET', 'feesetup/levies',
           query: {if (_sectionId != null) 'section_id': _sectionId, if (termId != null) 'term_id': termId}) as Map);
@@ -371,7 +371,7 @@ class _LeviesTabState extends ConsumerState<_LeviesTab> with _Scope<_LeviesTab>,
       final r = Map<String, dynamic>.from(await ctrl.authed('POST', 'feesetup/levies/add', body: {'name': n}) as Map);
       _newName.clear();
       if (mounted) _say(context, '${r['message'] ?? 'Added.'}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -387,7 +387,7 @@ class _LeviesTabState extends ConsumerState<_LeviesTab> with _Scope<_LeviesTab>,
     try {
       await ctrl.authed('POST', 'feesetup/levies/delete', body: {'id': _i(l['id'])});
       _ctl.remove(_i(l['id']))?.dispose();
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {

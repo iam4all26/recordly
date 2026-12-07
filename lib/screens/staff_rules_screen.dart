@@ -31,9 +31,9 @@ class _StaffRulesScreenState extends ConsumerState<StaffRulesScreen> {
   List<Map<String, dynamic>> _maps(dynamic l) =>
       ((l as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -60,7 +60,7 @@ class _StaffRulesScreenState extends ConsumerState<StaffRulesScreen> {
     try {
       await _ctrl.authed('POST', path, body: body);
       if (done != null) _say(done);
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       _say(e.message);
     }

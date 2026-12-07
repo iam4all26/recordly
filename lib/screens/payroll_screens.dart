@@ -87,9 +87,9 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -125,7 +125,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     try {
       final r = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
       if (mounted) _say(context, '${r['message'] ?? 'Done.'}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {

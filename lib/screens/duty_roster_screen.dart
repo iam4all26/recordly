@@ -42,9 +42,9 @@ class _DutyRosterScreenState extends ConsumerState<DutyRosterScreen> {
       ..showSnackBar(SnackBar(content: Text(m)));
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -71,7 +71,7 @@ class _DutyRosterScreenState extends ConsumerState<DutyRosterScreen> {
     try {
       final d = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
       _say('${d['message']}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       _say(e.message);
     } catch (_) {

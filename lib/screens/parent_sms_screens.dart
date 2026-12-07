@@ -52,9 +52,9 @@ class _ParentMessagesScreenState extends ConsumerState<ParentMessagesScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -137,9 +137,9 @@ class _ParentThreadScreenState extends ConsumerState<ParentThreadScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -165,7 +165,7 @@ class _ParentThreadScreenState extends ConsumerState<ParentThreadScreen> {
     try {
       await _ctrl.authed('POST', 'parent-messages/reply', body: {'parent_id': widget.parentId, 'message': text});
       _reply.clear();
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -295,9 +295,9 @@ class _BuySmsScreenState extends ConsumerState<BuySmsScreen> with WidgetsBinding
     } catch (_) {}
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -340,7 +340,7 @@ class _BuySmsScreenState extends ConsumerState<BuySmsScreen> with WidgetsBinding
       final d = Map<String, dynamic>.from(await _ctrl.authed('POST', 'sms/buy/verify', body: {'reference': reference}) as Map);
       await _remember(null);
       if (mounted) _say(context, '${d['message']}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (e.code == 'not_found') await _remember(null);
       if (mounted) _say(context, e.message);

@@ -189,9 +189,9 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -214,7 +214,7 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
     setState(() => _busy = true);
     try {
       await _ctrl.authed('POST', 'announcements/delete', body: {'id': a['id']});
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -576,9 +576,9 @@ class _SmsHistoryScreenState extends ConsumerState<SmsHistoryScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {

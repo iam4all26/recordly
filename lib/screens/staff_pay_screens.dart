@@ -128,9 +128,9 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -154,7 +154,7 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
     try {
       final r = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
       if (mounted) _say(context, '${r['message'] ?? 'Done.'}');
-      if (reload) await _load();
+      if (reload) await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -314,9 +314,9 @@ class _StaffMisconductScreenState extends ConsumerState<StaffMisconductScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -338,7 +338,7 @@ class _StaffMisconductScreenState extends ConsumerState<StaffMisconductScreen> {
     try {
       final r = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
       if (mounted) _say(context, '${r['message'] ?? 'Done.'}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -467,9 +467,9 @@ class _ManualDeductionsScreenState extends ConsumerState<ManualDeductionsScreen>
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -491,7 +491,7 @@ class _ManualDeductionsScreenState extends ConsumerState<ManualDeductionsScreen>
     try {
       final r = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
       if (mounted) _say(context, '${r['message'] ?? 'Done.'}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {

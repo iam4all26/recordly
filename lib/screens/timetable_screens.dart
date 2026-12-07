@@ -131,9 +131,9 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -353,9 +353,9 @@ class _CheckTabState extends ConsumerState<_CheckTab> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -478,9 +478,9 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -631,7 +631,7 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
     if (ok != true) return;
     try {
       await _ctrl.authed('POST', 'timetable/practical/delete', body: {'id': _i(p['id'])});
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {

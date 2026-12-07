@@ -27,9 +27,9 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -75,7 +75,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       final r = Map<String, dynamic>.from(
           await _ctrl.authed('POST', 'staff-attendance/sign', body: body) as Map);
       _result = (r['message'] ?? 'Done').toString();
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       _error = e.message;
     } on String catch (m) {

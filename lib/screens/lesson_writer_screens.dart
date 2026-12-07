@@ -57,9 +57,9 @@ class _LessonPlannerScreenState extends ConsumerState<LessonPlannerScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -80,7 +80,7 @@ class _LessonPlannerScreenState extends ConsumerState<LessonPlannerScreen> {
       final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LessonEditorScreen(topicId: d['topic_id'] as int)));
       if (saved == true) {
         _changed = true;
-        await _load();
+        await _load(quiet: true);
       }
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));

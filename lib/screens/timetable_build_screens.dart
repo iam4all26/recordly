@@ -106,9 +106,9 @@ class _SubjectFrequencyScreenState extends ConsumerState<SubjectFrequencyScreen>
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -322,9 +322,9 @@ class _TimetableGenerateScreenState extends ConsumerState<TimetableGenerateScree
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -357,7 +357,7 @@ class _TimetableGenerateScreenState extends ConsumerState<TimetableGenerateScree
       _result = 'Could not complete. Check your connection and try again.';
     }
     if (mounted) setState(() => _busy = false);
-    await _load();
+    await _load(quiet: true);
   }
 
   @override
@@ -471,9 +471,9 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
       _pending.clear();
     });
@@ -506,7 +506,7 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
         ],
       });
       if (mounted) _say(context, 'Timetable updated.');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {

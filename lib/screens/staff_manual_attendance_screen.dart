@@ -34,9 +34,9 @@ class _StaffManualAttendanceScreenState extends ConsumerState<StaffManualAttenda
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
       _changed.clear();
     });
@@ -97,7 +97,7 @@ class _StaffManualAttendanceScreenState extends ConsumerState<StaffManualAttenda
     try {
       await _ctrl.authed('POST', 'staff-attendance/manual', body: {'date': _iso(_date), 'entries': entries});
       _say('Attendance saved.');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       _say(e.message);
     }

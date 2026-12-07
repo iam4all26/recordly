@@ -38,9 +38,9 @@ class _AssignTeachersScreenState extends ConsumerState<AssignTeachersScreen> {
       ..showSnackBar(SnackBar(content: Text(m)));
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -73,7 +73,7 @@ class _AssignTeachersScreenState extends ConsumerState<AssignTeachersScreen> {
         'term_id': _tid,
       }) as Map);
       _say('${d['message']}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       _say(e.message);
     } catch (_) {

@@ -79,9 +79,9 @@ class _LoansScreenState extends ConsumerState<LoansScreen> {
       ? {'approved': 'Ready to pay out', 'disbursed': 'Paid out', 'all': 'Both'}
       : {'all': 'All', 'pending': 'Pending', 'approved': 'Approved', 'disbursed': 'Disbursed', 'declined': 'Declined'};
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -114,7 +114,7 @@ class _LoansScreenState extends ConsumerState<LoansScreen> {
     try {
       final r = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
       if (mounted) _say(context, '${r['message'] ?? 'Done.'}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -278,9 +278,9 @@ class _RepaymentsScreenState extends ConsumerState<_RepaymentsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool quiet = false}) async {
     setState(() {
-      _loading = true;
+      if (!quiet) _loading = true;
       _error = null;
     });
     try {
@@ -301,7 +301,7 @@ class _RepaymentsScreenState extends ConsumerState<_RepaymentsScreen> {
     try {
       final res = Map<String, dynamic>.from(await _ctrl.authed('POST', 'loans/record-payment', body: {'repayment_id': r['id'], 'amount': r['amount']}) as Map);
       if (mounted) _say(context, '${res['message'] ?? 'Recorded.'}');
-      await _load();
+      await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
