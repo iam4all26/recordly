@@ -1,6 +1,7 @@
-Recordly app - layout fixes, timetable sections, automatic sign-in (not compiled; no Flutter in my workspace)
-Copy each file to the same path in the app repo:
- lib/screens/home_screen.dart       - theme buttons stay on one line; quick actions and feature tiles keep icons on one line whatever the label length; long single words shrink instead of splitting ("Notifications"). Built on your StaffRules version.
- lib/screens/timetable_screens.dart - adds TimetableViewScreen, TimetableBuildScreen, TimetableCheckScreen, TimetableSettingsScreen (existing TimetableScreen kept for staff tiles)
- lib/screens/hubs.dart              - Classes and timetable hub: four cards instead of one. Built on my last hubs.dart (staff rules card included); if you changed hubs.dart yourself, only replace the one Timetable card.
- lib/screens/login_screen.dart      - signs in automatically on the sixth digit; Sign in button kept
+Recordly app - lesson media, levies screen (not compiled; no Flutter in my workspace)
+Copy to the same path in the app repo (app/lib/screens/):
+ lesson_media_screen.dart  NEW  - videos, audio and YouTube links for a lesson topic: add link, upload file (MP4/WebM/MP3/M4A/OGG, 50 MB), open, remove
+ lesson_writer_screens.dart     - adds a "Videos and audio" button to the lesson note screen (built on my last copy)
+ fee_setup_screens.dart         - Levies tab: naira prefix instead of a floating label, new-levy row in a card, toggles with spacing, Set up levies can open directly on the Levies tab
+ hubs.dart                      - same as Fix62 plus a "Set up levies" card in Fees and money. Replaces the hubs.dart from Fix62.
+Needs file_picker and url_launcher in pubspec.yaml (both already there). Server side: Recordly_API_Lessons.zip.

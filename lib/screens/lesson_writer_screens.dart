@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'lesson_media_screen.dart';
 import 'widgets.dart';
 
 Color _stColor(BuildContext c, String? s) {
@@ -230,6 +231,13 @@ class _LessonEditorScreenState extends ConsumerState<LessonEditorScreen> {
     final editable = _note == null || _note!['editable'] == true;
     return Scaffold(
       appBar: AppBar(title: const Text('Lesson note'), actions: [
+        if (_topic != null)
+          IconButton(
+            tooltip: 'Videos and audio',
+            icon: const Icon(Icons.video_library_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => LessonMediaScreen(topicId: widget.topicId, title: _topic!['title'].toString()))),
+          ),
         if (_note != null) IconButton(tooltip: 'Delete this version', icon: const Icon(Icons.delete_outline), onPressed: _delete),
       ]),
       body: _loading

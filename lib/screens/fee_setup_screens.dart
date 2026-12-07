@@ -86,7 +86,9 @@ mixin _Scope<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 // ───────────────────────── Set up fees ─────────────────────────
 
 class SetUpFeesScreen extends ConsumerStatefulWidget {
-  const SetUpFeesScreen({super.key});
+  /// Opens on the Levies tab (used by the "Set up levies" card).
+  final bool levies;
+  const SetUpFeesScreen({super.key, this.levies = false});
 
   @override
   ConsumerState<SetUpFeesScreen> createState() => _SetUpFeesScreenState();
@@ -107,9 +109,10 @@ class _SetUpFeesScreenState extends ConsumerState<SetUpFeesScreen> {
     // The bursar can set levies but not the school fee itself.
     return DefaultTabController(
       length: _isAdmin ? 2 : 1,
+      initialIndex: (widget.levies && _isAdmin) ? 1 : 0,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Set up fees'),
+          title: Text(widget.levies ? 'Set up levies' : 'Set up fees'),
           bottom: TabBar(tabs: [
             if (_isAdmin) const Tab(text: 'School fee'),
             const Tab(text: 'Levies'),
@@ -456,11 +459,22 @@ class _LeviesTabState extends ConsumerState<_LeviesTab> with _Scope<_LeviesTab>,
             ),
           ),
           const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: TextField(controller: _newName, decoration: const InputDecoration(labelText: 'New levy name'))),
-            const SizedBox(width: 8),
-            FilledButton(onPressed: _busy ? null : _add, child: const Text('Add')),
-          ]),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(
+                  child: TextField(
+                    controller: _newName,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'New levy name', hintText: 'For example, Sports', isDense: true),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton.icon(onPressed: _busy ? null : _add, icon: const Icon(Icons.add), label: const Text('Add')),
+              ]),
+            ),
+          ),
           const SizedBox(height: 14),
         ],
         if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
@@ -475,12 +489,13 @@ class _LeviesTabState extends ConsumerState<_LeviesTab> with _Scope<_LeviesTab>,
                 child: Row(children: [
                   Expanded(child: Text('${l['name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
                   SizedBox(
-                    width: 120,
+                    width: 132,
                     child: TextField(
                       controller: _ctl[_i(l['id'])],
                       onChanged: (_) => setState(() {}),
+                      textAlign: TextAlign.right,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: '₦', isDense: true),
+                      decoration: const InputDecoration(prefixText: '₦ ', hintText: '0', isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
                     ),
                   ),
                   IconButton(onPressed: _busy ? null : () => _remove(l), icon: const Icon(Icons.delete_outline)),
@@ -498,9 +513,12 @@ class _LeviesTabState extends ConsumerState<_LeviesTab> with _Scope<_LeviesTab>,
               ]),
             ),
           ),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Apply to all sections'), value: _allSections, onChanged: (v) => setState(() => _allSections = v)),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Apply to all terms in this session'), value: _allTerms, onChanged: (v) => setState(() => _allTerms = v)),
+          const SizedBox(height: 6),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Apply to all sections'), subtitle: const Text('Use these prices for every section'), value: _allSections, onChanged: (v) => setState(() => _allSections = v)),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Apply to all terms'), subtitle: const Text('Every term in this session'), value: _allTerms, onChanged: (v) => setState(() => _allTerms = v)),
+          const SizedBox(height: 14),
           SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Save levy prices'))),
+          const SizedBox(height: 24),
         ],
       ]),
     );
