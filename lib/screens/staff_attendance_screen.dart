@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:trusted_time/trusted_time.dart';
 import '../core/api.dart';
 import '../core/offline.dart';
 import '../core/state.dart';
@@ -55,7 +56,17 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
   // ---- school clock: server time plus the offset measured when the settings were last downloaded ----
   int get _offsetMs => (_cfg?['offset_ms'] as num?)?.toInt() ?? 0;
   int get _tz => (_cfg?['tz_offset'] as num?)?.toInt() ?? 3600;
-  int get _nowEpochMs => DateTime.now().millisecondsSinceEpoch + _offsetMs;
+  /// The tamper-checked clock when it is available; otherwise the phone clock corrected by the server time measured
+  /// at the last download. Changing the phone's clock does not move the tamper-checked clock.
+  int? get _trustedMs {
+    try {
+      if (TrustedTime.isTrusted) return TrustedTime.now().millisecondsSinceEpoch;
+    } catch (_) {}
+    return null;
+  }
+
+  bool get _clockTrusted => _trustedMs != null;
+  int get _nowEpochMs => _trustedMs ?? (DateTime.now().millisecondsSinceEpoch + _offsetMs);
   DateTime get _schoolNow => DateTime.fromMillisecondsSinceEpoch(_nowEpochMs + _tz * 1000, isUtc: true);
 
   String _date(DateTime t) => '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
@@ -167,6 +178,8 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       final cid = 'sa-$_scope-$epoch-$action'.replaceAll(RegExp(r'[^A-Za-z0-9_.:-]'), '');
       body['client_id'] = cid;
       body['at'] = epoch;
+      body['time_source'] = _clockTrusted ? 'trusted' : 'device';
+      body['anchor_epoch'] = (cfg['server_epoch'] as num?)?.toInt() ?? 0; // the phone's last contact with the server
       final label = _clock(_schoolNow);
       final today = _date(_schoolNow);
       if (_day['date'] != today) _day = {'date': today, 'sign_in': null, 'sign_out': null};
@@ -179,9 +192,10 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
         'body': body,
         'label': 'Staff ${action == 'sign_in' ? 'sign in' : 'sign out'} at $label',
       });
-      _result = action == 'sign_in'
-          ? 'You have signed in at $label.'
-          : 'You have signed out at $label. Have a great day!';
+      _result = (action == 'sign_in'
+              ? 'You have signed in at $label.'
+              : 'You have signed out at $label. Have a great day!') +
+          (_clockTrusted ? '' : ' Your phone clock could not be verified, so this record is marked for the admin to review.');
       // upload in the background; with no connection the record simply waits
       ref.read(syncProvider.notifier).flush().then((_) {
         if (mounted) {

@@ -31,6 +31,25 @@ class OfflineStore {
   }
 
   static String queueKey(AppState s) => 'queue_v1|${scopeOf(s)}';
+
+  /// A two-minute lock shared by the app and the background worker, so a waiting record is never uploaded twice.
+  static const _lockKey = 'sync_lock_v1';
+  static Future<bool> takeLock(SharedPreferences p) async {
+    try {
+      await p.reload();
+      final t = p.getInt(_lockKey) ?? 0;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - t < 120000 && t <= now) return false;
+      await p.setInt(_lockKey, now);
+    } catch (_) {}
+    return true;
+  }
+
+  static Future<void> releaseLock(SharedPreferences p) async {
+    try {
+      await p.remove(_lockKey);
+    } catch (_) {}
+  }
   static String failedKey(AppState s) => 'failed_v1|${scopeOf(s)}';
 
   static Future<void> putCache(SharedPreferences p, String key, dynamic data) async {
@@ -115,6 +134,15 @@ class SyncController extends Notifier<SyncInfo> {
     final app = ref.read(appProvider);
     if (app.phase != Phase.ready) return;
     final p = ref.read(prefsProvider);
+    if (!await OfflineStore.takeLock(p)) return;
+    try {
+      await _flushLocked(app, p);
+    } finally {
+      await OfflineStore.releaseLock(p);
+    }
+  }
+
+  Future<void> _flushLocked(AppState app, SharedPreferences p) async {
     final qk = OfflineStore.queueKey(app);
     final fk = OfflineStore.failedKey(app);
     final queue = OfflineStore.loadList(p, qk);

@@ -1,0 +1,6 @@
+Extract at the app repo root.
+pubspec.yaml: built from my last copy (6 Dec); if you changed yours since, only copy the two new lines (workmanager, trusted_time).
+lib/main.dart
+lib/core/offline.dart
+lib/core/background_sync.dart
+lib/screens/staff_attendance_screen.dart
