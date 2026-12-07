@@ -1,3 +1,0 @@
-P1 app - Staff salaries, Staff misconduct, Manual deductions
-New: lib/screens/staff_pay_screens.dart
-Replace: lib/screens/hubs.dart (switches on 3 cards). Install the P1 API first.

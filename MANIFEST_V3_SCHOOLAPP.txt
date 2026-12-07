@@ -1,5 +1,0 @@
-V3 School App (extract at the school repo root)
-lib/main.dart - splash stays about 2 seconds, smoother fade
-lib/core/version_gate.dart - sends anonymous install id, version and school code for adoption counts
-lib/screens/login_screen.dart - password boxes and keypad follow night mode
-lib/screens/school_code_screen.dart - removed the "ahs" example

@@ -1,1 +1,0 @@
-U3: lib/screens/home_screen.dart only (More tab now holds profile, school, theme, change school, sign out)

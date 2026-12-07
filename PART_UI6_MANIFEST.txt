@@ -1,9 +1,0 @@
-RECORDLY APP - UI REDESIGN 6 (modern selection controls everywhere). Extract at the repository root, over UI Redesign 1 to 5.
-REPLACES: lib/core/theme.dart, lib/screens/widgets.dart,
-          lib/screens/admin_leaves_screen.dart, admit_student_screen.dart, attendance_screen.dart, expenses_screen.dart,
-          lib/screens/fee_report_screen.dart, fees_screen.dart, leave_screen.dart, lessons_screen.dart,
-          lib/screens/notifications_screen.dart, payslips_screen.dart, scores_screen.dart
-UPDATED:  RECORDLY_UI_GUIDE.md
-All 21 dropdowns now use PickField (bottom-sheet selector). Theme restyles bottom sheets, dialogs, date pickers, segmented buttons, checkboxes, switches.
-No logic, API, pubspec or package change.
-CHECKED: bracket balance and replacement counts only. NOT compiled, NOT run. Needs Flutter 3.27+ (DialogThemeData); the app already uses CardThemeData, so it should be fine.

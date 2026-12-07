@@ -1,3 +1,0 @@
-Recordly App P4 - copy into lib/ of the repo
-  lib/core/api.dart, lib/core/state.dart, lib/core/version_gate.dart, lib/main.dart,
-  lib/screens/school_code_screen.dart (replace), lib/screens/expired_screen.dart (new)

@@ -1,5 +1,0 @@
-Recordly App Fix 1. Extract at the repo root.
-CHANGED: lib/core/theme.dart (bottom bar: no circle, icon only changes colour)
-         lib/screens/login_screen.dart (two steps like the website: login ID, then 6-digit password boxes with keypad)
-         lib/screens/widgets.dart (avatar shows initials when a picture fails to load)
-Checked: bracket balance only. NOT compiled.

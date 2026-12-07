@@ -1,5 +1,0 @@
-RECORDLY APP - UI REDESIGN 3 (teacher daily screens). Extract at the repository root, over UI Redesign 1 and 2.
-REPLACES: lib/screens/attendance_screen.dart, lib/screens/scores_screen.dart, lib/screens/lessons_screen.dart
-Layout only. Saving, offline queue, discard prompts, validation and all API calls are unchanged. No pubspec, API or package change.
-Needs UI Redesign 1 (uses PersonAvatar, AccentIcon from widgets.dart).
-CHECKED: bracket balance and imports only. NOT compiled, NOT run.

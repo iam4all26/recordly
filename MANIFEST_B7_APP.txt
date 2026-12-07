@@ -1,4 +1,0 @@
-Recordly App B7 - student profile
- lib/screens/student_profile_screen.dart (new)
- lib/screens/manage_students_screen.dart (REPLACE - includes B6 icon; tapping a student opens the profile, Edit icon there opens the edit sheet)
-Needs B6 App + API B7. Not compiled (no Flutter in sandbox).

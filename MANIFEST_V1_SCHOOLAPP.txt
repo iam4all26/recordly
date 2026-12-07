@@ -1,6 +1,0 @@
-V1 School App - update gate (extract at the school app repo root)
-lib/core/version_gate.dart (new)
-lib/main.dart (changed: wraps the app in VersionGate)
-pubspec.yaml (changed: adds package_info_plus ^8.1.2 - run flutter pub get)
-Build number comes from pubspec "version: 1.0.0+N" (the N). Raise N for every release you publish.
-Needs the Super Admin S6 API installed (public endpoint recordly.ng/super_admin/api/v1/app/version).

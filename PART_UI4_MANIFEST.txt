@@ -1,5 +1,0 @@
-RECORDLY APP - UI REDESIGN 4 (money screens). Extract at the repository root, over UI Redesign 1, 2 and 3.
-REPLACES: lib/screens/fees_screen.dart, lib/screens/receipt_screen.dart, lib/screens/fee_report_screen.dart, lib/screens/expenses_screen.dart
-Layout only. Fee payment, receipts, reports, expenses, validation and all API calls are unchanged. No pubspec, API or package change.
-Needs UI Redesign 1 (uses PersonAvatar, AccentIcon, brandGradient, accentAt from widgets.dart).
-CHECKED: bracket balance and imports only. NOT compiled, NOT run.

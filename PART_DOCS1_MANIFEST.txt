@@ -1,5 +1,0 @@
-RECORDLY DOCS 1 - admin plan and handover. Extract at the repository root.
-NEW:      docs/ADMIN_PLAN.md            (admin plan: settings first, then students; steps, endpoints, screens, rules, open questions)
-          docs/WEBSITE_ADMIN_MAP.md     (facts read from the website code and the database schema)
-REPLACES: RECORDLY_HANDOVER.md          (same content as the repo's latest, plus a header pointer and a new section 8)
-Documentation only. No code, API, pubspec or workflow change. Safe to merge.

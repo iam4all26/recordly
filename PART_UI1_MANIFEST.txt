@@ -1,6 +1,0 @@
-RECORDLY APP - UI REDESIGN 1 (Recordly blue design, welcome flow, new sign-in, new home). Extract at the repository root.
-NEW:      lib/screens/onboarding_screen.dart
-REPLACES: lib/core/theme.dart, lib/main.dart, lib/screens/widgets.dart, lib/screens/school_code_screen.dart,
-          lib/screens/login_screen.dart, lib/screens/home_screen.dart
-No pubspec change. No API change. No new packages. No logic change in any other screen (they pick up the new theme).
-CHECKED: bracket balance and import paths only. NOT compiled, NOT run (no Flutter toolchain here). Build on GitHub Actions and send the analyzer log if anything fails.

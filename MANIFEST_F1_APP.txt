@@ -1,4 +1,0 @@
-F1 APP - Fees and Money hub, part 1. Extract at the repo root.
-New: lib/screens/fees_hub_screens.dart (DailyCollectionScreen, DebtorsHubScreen, AuditLogScreen)
-Changed: lib/screens/hubs.dart (3 cards switched on: Daily collection, Debtors, Audit log)
-Dart not compiled (no Flutter in the sandbox); brackets checked only. Install the API zip first.

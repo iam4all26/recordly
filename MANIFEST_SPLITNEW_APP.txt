@@ -1,4 +1,0 @@
-Split class + new class B - APP (extract at the school repo root, overwrite)
-lib/screens/split_class_screen.dart (replace)
-lib/screens/manage_students_screen.dart (replace)
-Built on your Recordly_App_Split files.

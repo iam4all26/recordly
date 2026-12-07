@@ -1,1 +1,0 @@
-App: copy lib/screens/manage_students_screen.dart (replace) and lib/screens/split_class_screen.dart (new). Needs Recordly_API_Split on the server.

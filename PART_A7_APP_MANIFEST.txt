@@ -1,4 +1,0 @@
-A7 APP - holidays and locations, plus the session date fix. Extract at the repo root, replacing files. No pubspec change (geolocator is already in).
-New: lib/screens/settings_calendar_screen.dart
-Replaced: lib/screens/settings_hub_screen.dart (the "Holidays and locations" row now opens the screen), lib/screens/settings_sessions_screen.dart (fixes dates shown as "30 Nov -1" and "- to -")
-Needs the A7 API ZIP installed first.

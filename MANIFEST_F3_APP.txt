@@ -1,3 +1,0 @@
-F3 app - Bank payments and Result PIN fees
-New: lib/screens/pin_money_screens.dart
-Replace: lib/screens/hubs.dart (switches on the two cards). Install the F3 API first.

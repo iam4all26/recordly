@@ -1,4 +1,0 @@
-Bulk student upload (B4). Extract at the repo root. file_picker is already in pubspec (A1).
-New: lib/screens/students_bulk_screen.dart (choose file or paste, check, review, save, result)
-Changed: lib/screens/manage_students_screen.dart (upload icon in the app bar; based on the latest repo)
-Checked: bracket balance only. NOT compiled.

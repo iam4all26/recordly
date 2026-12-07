@@ -1,8 +1,0 @@
-Recordly App D2 - Hub spacing + centred tiles, Inter font, Light/Dark/System theme
-App only. Repo-root paths. Includes D1 (hubs) - apply this INSTEAD of D1.
- pubspec.yaml (replace; adds the Inter font. If you changed pubspec since, add only the "fonts:" block under "flutter:")
- assets/fonts/Inter-Regular.otf, Inter-Medium.otf, Inter-SemiBold.otf, Inter-Bold.otf, Inter-LICENSE.txt (new)
- lib/core/theme_mode.dart (new)  lib/core/theme.dart (replace)  lib/main.dart (replace)
- lib/screens/settings_screen.dart (replace - "Display" card: System / Light / Dark)
- lib/screens/hubs.dart (new)  lib/screens/home_screen.dart (replace)  lib/screens/students_records_screen.dart (replace)
-Run "flutter pub get" after copying. Not compiled (no Flutter in my sandbox).

@@ -1,1 +1,0 @@
-T2 app: lib/screens/timetable_screens.dart (new), hubs.dart. Apply after T1.

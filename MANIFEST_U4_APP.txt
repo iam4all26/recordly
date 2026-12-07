@@ -1,1 +1,0 @@
-App: replace lib/screens/home_screen.dart (removes the Students card for every role except those with Manage students: admin, ICT officer)

@@ -1,4 +1,0 @@
-F2 app - Set up fees and Assign fees
-New: lib/screens/fee_setup_screens.dart (SetUpFeesScreen with School fee and Levies tabs, AssignFeesScreen)
-Replace: lib/screens/hubs.dart (switches on the two cards)
-Install the F2 API first. Admin sees both tabs; a bursar sees Levies only.

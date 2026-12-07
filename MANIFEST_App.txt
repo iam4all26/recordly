@@ -1,2 +1,0 @@
-Recordly app - offline staff sign in / sign out (not compiled; no Flutter in my workspace)
- app/lib/screens/staff_attendance_screen.dart (replaces the old one). No new packages: uses geolocator, shared_preferences and the app's existing upload queue (core/offline.dart), which already retries every 45 seconds and when the app comes back.

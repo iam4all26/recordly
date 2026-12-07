@@ -1,3 +1,0 @@
-S1 App - Student overview, Review applications, Prefects
-Copy into lib/screens/: students_extra_screens.dart (new), admit_student_screen.dart (prefill support), hubs.dart. No pubspec change.
-Needs U1 applied (hubs.dart builds on it).

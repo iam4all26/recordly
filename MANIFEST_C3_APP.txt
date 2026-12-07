@@ -1,6 +1,0 @@
-Recordly App C3 - staff ID cards + verify account name (C2 included)
-For the Flutter repo. Paths are repo-root.
- lib/screens/staff_idcards_screen.dart (new)
- lib/screens/manage_staff_screen.dart (replace)
- lib/screens/staff_form_screen.dart (replace)
-Needs API C3 on the server first. Not compiled (no Flutter in my sandbox).

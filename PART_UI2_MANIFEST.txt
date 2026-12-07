@@ -1,6 +1,0 @@
-RECORDLY APP - UI REDESIGN 2 (admin screens). Extract at the repository root, over UI Redesign 1.
-REPLACES: lib/screens/admin_overview_screen.dart, lib/screens/admin_leaves_screen.dart,
-          lib/screens/admit_student_screen.dart, lib/screens/settings_screen.dart
-Layout only. All API calls, validation, dialogs and rules are unchanged. No pubspec, API or package change.
-Needs UI Redesign 1 (uses PersonAvatar, AccentIcon, StatTile, SectionTitle from widgets.dart).
-CHECKED: bracket balance and imports only. NOT compiled, NOT run.

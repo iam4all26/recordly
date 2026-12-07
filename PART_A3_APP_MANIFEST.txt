@@ -1,4 +1,0 @@
-Recordly App A3 (session and term). Extract at the repo root. Needs A1 installed.
-NEW: lib/screens/settings_sessions_screen.dart
-CHANGED: lib/screens/settings_hub_screen.dart (Session and term now opens the screen)
-Checked: bracket balance only. NOT compiled.
