@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/api.dart';
 import '../core/pdf_export.dart';
 import '../core/state.dart';
@@ -322,6 +323,33 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
     _load();
   }
 
+  /// Marks an offline record as checked by the admin; it then stops being listed.
+  Future<void> _approve(String id) async {
+    try {
+      await _ctrl.authed('POST', 'reports/staff-attendance/review', body: {'client_id': id});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Record approved.')));
+      _load();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not approve. Check your connection.')));
+    }
+  }
+
+  /// Opens the sign in / out position in the phone's maps app.
+  Future<void> _openMap(dynamic loc, String label) async {
+    if (loc is! List || loc.length < 2) return;
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${loc[0]},${loc[1]}');
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!ok && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not open the map for $label.')));
+  }
+
   Future<void> _custom() async {
     final r = await showDateRangePicker(
       context: context,
@@ -418,8 +446,13 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
                       for (final f in _maps(s['flagged']))
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6),
-                          child: Text('${_nice('${f['date']}')}  ${f['action']} recorded ${f['recorded']}'
-                              '${f['phone_said'] != null && f['phone_said'] != f['recorded'] ? ' (phone said ${f['phone_said']})' : ''}\n${f['reason']}'),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Expanded(
+                              child: Text('${_nice('${f['date']}')}  ${f['action']} recorded ${f['recorded']}'
+                                  '${f['phone_said'] != null && f['phone_said'] != f['recorded'] ? ' (phone said ${f['phone_said']})' : ''}\n${f['reason']}'),
+                            ),
+                            TextButton(onPressed: () => _approve('${f['id']}'), child: const Text('Approve')),
+                          ]),
                         ),
                       const SizedBox(height: 8),
                     ],
@@ -436,9 +469,26 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
                       const SizedBox(height: 8),
                     ],
                     if (_maps(s['times']).isNotEmpty) ...[
-                      Text('Sign in and sign out times', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                      Text('Sign in and sign out times (tap an arrow to see the place on the map)', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 4),
-                      for (final r in _maps(s['times'])) Text('${_nice('${r['date']}')}   In ${r['in'] ?? '--'}   Out ${r['out'] ?? '--'}'),
+                      for (final r in _maps(s['times']))
+                        Row(children: [
+                          Expanded(child: Text('${_nice('${r['date']}')}   In ${r['in'] ?? '--'}   Out ${r['out'] ?? '--'}')),
+                          if (r['in_loc'] != null)
+                            IconButton(
+                              tooltip: 'Where ${s['name']} signed in',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(Icons.login, size: 20, color: Colors.green.shade700),
+                              onPressed: () => _openMap(r['in_loc'], 'sign in'),
+                            ),
+                          if (r['out_loc'] != null)
+                            IconButton(
+                              tooltip: 'Where ${s['name']} signed out',
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(Icons.logout, size: 20, color: Colors.orange.shade800),
+                              onPressed: () => _openMap(r['out_loc'], 'sign out'),
+                            ),
+                        ]),
                     ],
                   ],
                 ),
