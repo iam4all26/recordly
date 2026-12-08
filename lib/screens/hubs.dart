@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
 import 'admin_leaves_screen.dart';
+import 'blank_sheets_screen.dart';
 import 'admin_overview_screen.dart';
 import 'admit_student_screen.dart';
 import 'comms_screens.dart';
@@ -78,6 +79,7 @@ final Hub reportsHub = Hub('Reports', 'Financial summary, fees, staff attendance
   HubCard('Payroll details', 'Review each staff pay slip', Icons.description, () => const PayrollScreen(runMode: false)),
   HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart, () => const BroadsheetScreen()),
   HubCard('Top students', 'Best performers by class', Icons.emoji_events, () => const TopStudentsScreen()),
+  HubCard('Blank sheets', 'Blank report sheet, broadsheet and score sheet PDFs', Icons.print, () => const BlankSheetsScreen()),
 ]);
 
 /// What the Reports button opens: the reports hub for the admin, the fee report for everyone else who may see fees.
@@ -163,6 +165,7 @@ final List<Hub> adminHubs = [
     HubCard('Report settings', 'Resumption date, next term fees and what to show', Icons.tune, () => const ReportSettingsScreen()),
     HubCard('Skills and behaviour', 'Rate character traits and practical skills', Icons.emoji_people, () => const SkillsScreen()),
     HubCard('Top students', 'Best performers by class', Icons.emoji_events, () => const TopStudentsScreen()),
+    HubCard('Blank sheets', 'Blank report sheet, broadsheet and score sheet PDFs', Icons.print, () => const BlankSheetsScreen()),
     HubCard('Result PINs', 'Generate and manage result checking PINs', Icons.pin, () => const PinsScreen()),
     HubCard('Transcripts', 'Print a student transcript', Icons.article, () => const TranscriptsScreen()),
     const HubCard('CBT exams', 'Create and schedule computer-based exams', Icons.computer),
