@@ -26,6 +26,7 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
   final _acctName = TextEditingController();
   String _gender = '';
   String _bank = '';
+  String _emp = ''; // employment date, YYYY-MM-DD
   int _classId = 0;
   int _sectionId = 0;
   final Set<int> _roles = {};
@@ -56,6 +57,7 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
     _acctName.text = '${s['account_name'] ?? ''}';
     _gender = '${s['gender'] ?? ''}';
     _bank = '${s['bank_name'] ?? ''}';
+    _emp = '${s['employment_date'] ?? ''}'.replaceAll('null', '');
     _classId = (s['class_id'] as num?)?.toInt() ?? 0;
     _sectionId = (s['section_id'] as num?)?.toInt() ?? 0;
     for (final r in (s['role_ids'] as List?) ?? const []) {
@@ -63,6 +65,29 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
     }
     _photoUrl = s['photo_url'] as String?;
     _sigUrl = s['signature_url'] as String?;
+  }
+
+  Future<void> _pickEmp() async {
+    final now = DateTime.now();
+    final cur = DateTime.tryParse(_emp);
+    final d = await showDatePicker(
+      context: context,
+      initialDate: cur ?? now,
+      firstDate: DateTime(1990),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      helpText: 'Employment date',
+    );
+    if (d == null) return;
+    setState(() => _emp = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
+    _touch();
+  }
+
+  String _empLabel() {
+    final d = DateTime.tryParse(_emp);
+    if (d == null) return 'Not set';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const w = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    return '${w[d.weekday - 1]} ${d.day} ${m[d.month - 1]} ${d.year}';
   }
 
   @override
@@ -108,6 +133,7 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
         'account_number': _acctNo.text.trim(),
         'bank_name': _bank,
         'account_name': _acctName.text.trim(),
+        'employment_date': _emp,
         'role_ids': _roles.toList(),
         if (_classId > 0) 'class_id': _classId,
         if (_sectionId > 0) 'section_id': _sectionId,
@@ -343,6 +369,21 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
             TextField(controller: _email, keyboardType: TextInputType.emailAddress, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Email')),
             const SizedBox(height: 12),
             TextField(controller: _phone, keyboardType: TextInputType.phone, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Phone')),
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: _busy ? null : _pickEmp,
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Employment date',
+                  helperText: 'Attendance and payroll count from this date. Leave it empty to count every day.',
+                  helperMaxLines: 2,
+                  suffixIcon: _emp.isEmpty
+                      ? const Icon(Icons.calendar_today_outlined)
+                      : IconButton(icon: const Icon(Icons.clear), tooltip: 'Clear', onPressed: () { _emp = ''; _touch(); setState(() {}); }),
+                ),
+                child: Text(_empLabel()),
+              ),
+            ),
             _section('Sign in'),
             TextField(
               controller: _username,

@@ -17,6 +17,14 @@ const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 String _iso(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+const _dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/// "Monday 12 Sep 2025"
+String _day(String s) {
+  final d = DateTime.tryParse(s);
+  return d == null ? s : '${_dayNames[d.weekday - 1]} ${d.day} ${_mon[d.month - 1]} ${d.year}';
+}
+
 String _nice(String s) {
   final d = DateTime.tryParse(s);
   return d == null ? s : '${d.day} ${_mon[d.month - 1]} ${d.year}';
@@ -420,6 +428,47 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
     ]);
   }
 
+  /// A titled, tinted block with one row per day.
+  Widget _section(BuildContext context, String title, MaterialColor color, List<Widget> rows, {required IconData icon, String? hint}) {
+    final t = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      decoration: BoxDecoration(color: color.shade50, borderRadius: BorderRadius.circular(12), border: Border.all(color: color.shade100)),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(icon, size: 18, color: color.shade700),
+          const SizedBox(width: 8),
+          Expanded(child: Text(rows.isEmpty ? title : '$title (${rows.length})', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: color.shade800))),
+        ]),
+        if (hint != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(hint, style: t.bodySmall?.copyWith(color: color.shade700))),
+        if (rows.isNotEmpty) const SizedBox(height: 6),
+        for (var k = 0; k < rows.length; k++) ...[
+          if (k > 0) Divider(height: 1, color: color.shade100),
+          rows[k],
+        ],
+      ]),
+    );
+  }
+
+  /// One day: the day name and date on the left, optional detail and a trailing widget on the right.
+  Widget _dayRow(BuildContext context, String day, {String? middle, String? note, Widget? trailing}) {
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(day, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+            if (middle != null) Text(middle, style: t.bodySmall),
+            if (note != null && note.isNotEmpty) Text(note, style: t.bodySmall?.copyWith(fontStyle: FontStyle.italic)),
+          ]),
+        ),
+        if (trailing != null) trailing,
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -501,57 +550,48 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   expandedCrossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_n(s['late']) == 0 && _n(s['absent']) == 0 && _n(s['flagged_count']) == 0) const Text('On time every working day.'),
-                    if (_n(s['flagged_count']) > 0) ...[
-                      Text('To review (offline records)', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800, color: Colors.purple.shade600)),
-                      const SizedBox(height: 4),
-                      for (final f in _maps(s['flagged']))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Expanded(
-                              child: Text('${_nice('${f['date']}')}  ${f['action']} recorded ${f['recorded']}'
-                                  '${f['phone_said'] != null && f['phone_said'] != f['recorded'] ? ' (phone said ${f['phone_said']})' : ''}\n${f['reason']}'),
-                            ),
-                            TextButton(onPressed: () => _approve('${f['id']}'), child: const Text('Approve')),
-                          ]),
-                        ),
-                      const SizedBox(height: 8),
-                    ],
-                    if (_n(s['late']) > 0) ...[
-                      Text('Late days', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 4),
-                      for (final l in _maps(s['late_list'])) Text('${_nice('${l['date']}')}  at ${l['time']}'),
-                      const SizedBox(height: 8),
-                    ],
-                    if (_n(s['absent']) > 0) ...[
-                      Text('Absent days', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 4),
-                      Text([for (final d in (s['absent_list'] as List)) _nice('$d')].join(', ')),
-                      const SizedBox(height: 8),
-                    ],
-                    if (_maps(s['times']).isNotEmpty) ...[
-                      Text('Sign in and sign out times (tap an arrow to see the place on the map)', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 4),
-                      for (final r in _maps(s['times']))
-                        Row(children: [
-                          Expanded(child: Text('${_nice('${r['date']}')}   In ${r['in'] ?? '--'}   Out ${r['out'] ?? '--'}')),
-                          if (r['in_loc'] != null)
-                            IconButton(
-                              tooltip: 'Where ${s['name']} signed in',
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(Icons.login, size: 20, color: Colors.green.shade700),
-                              onPressed: () => _openMap(r['in_loc'], 'sign in'),
-                            ),
-                          if (r['out_loc'] != null)
-                            IconButton(
-                              tooltip: 'Where ${s['name']} signed out',
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(Icons.logout, size: 20, color: Colors.orange.shade800),
-                              onPressed: () => _openMap(r['out_loc'], 'sign out'),
-                            ),
-                        ]),
-                    ],
+                    if (_n(s['late']) == 0 && _n(s['absent']) == 0 && _n(s['flagged_count']) == 0)
+                      _section(context, 'On time every working day', Colors.green, [], icon: Icons.check_circle),
+                    if (_n(s['flagged_count']) > 0)
+                      _section(context, 'To review (offline records)', Colors.purple, [
+                        for (final f in _maps(s['flagged']))
+                          _dayRow(context, _day('${f['date']}'),
+                              middle: '${f['action']} recorded ${f['recorded']}'
+                                  '${f['phone_said'] != null && f['phone_said'] != f['recorded'] ? ' (phone said ${f['phone_said']})' : ''}',
+                              note: '${f['reason']}',
+                              trailing: TextButton(onPressed: () => _approve('${f['id']}'), child: const Text('Approve'))),
+                      ], icon: Icons.flag_outlined),
+                    if (_n(s['late']) > 0)
+                      _section(context, 'Late days', Colors.orange, [
+                        for (final l in _maps(s['late_list']))
+                          _dayRow(context, _day('${l['date']}'), trailing: Text('${l['time']}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                      ], icon: Icons.schedule),
+                    if (_n(s['absent']) > 0)
+                      _section(context, 'Absent days', Colors.red, [
+                        for (final d in (s['absent_list'] as List)) _dayRow(context, _day('$d')),
+                      ], icon: Icons.event_busy),
+                    if (_maps(s['times']).isNotEmpty)
+                      _section(context, 'Sign in and sign out', Colors.blueGrey, [
+                        for (final r in _maps(s['times']))
+                          _dayRow(context, _day('${r['date']}'),
+                              middle: 'In ${r['in'] ?? '--'}    Out ${r['out'] ?? '--'}',
+                              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                if (r['in_loc'] != null)
+                                  IconButton(
+                                    tooltip: 'Where ${s['name']} signed in',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: Icon(Icons.login, size: 20, color: Colors.green.shade700),
+                                    onPressed: () => _openMap(r['in_loc'], 'sign in'),
+                                  ),
+                                if (r['out_loc'] != null)
+                                  IconButton(
+                                    tooltip: 'Where ${s['name']} signed out',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: Icon(Icons.logout, size: 20, color: Colors.orange.shade800),
+                                    onPressed: () => _openMap(r['out_loc'], 'sign out'),
+                                  ),
+                              ])),
+                      ], icon: Icons.access_time, hint: 'Tap an arrow to see the place on the map.'),
                   ],
                 ),
               ),

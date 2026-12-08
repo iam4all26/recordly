@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/models.dart';
 import '../core/state.dart';
 import 'attendance_screen.dart';
+import 'change_password_screen.dart';
 import 'leave_screen.dart';
 import 'expenses_screen.dart';
 import 'fee_report_screen.dart';
@@ -213,6 +214,28 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _tab = 0; // 0 = Home, 1 = More
+  static String? _passwordCheckedFor; // the account already checked in this app session
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkDefaultPassword());
+  }
+
+  /// A staff member who still has the factory password 123456 is asked to change it.
+  Future<void> _checkDefaultPassword() async {
+    final p = ref.read(appProvider).profile;
+    if (p == null || p.type != 'staff') return;
+    final key = '${p.raw['id']}';
+    if (_passwordCheckedFor == key) return;
+    _passwordCheckedFor = key;
+    try {
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'account/password-status') as Map);
+      if (d['default_password'] == true && mounted) await showDefaultPasswordPrompt(context);
+    } catch (_) {
+      _passwordCheckedFor = null; // try again next time (for example when offline now)
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -799,6 +822,13 @@ class _MoreTab extends ConsumerWidget {
                 subtitle: const Text('Reports, ID cards and files you saved'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DownloadsScreen())),
+              ),
+              const Divider(),
+              ListTile(
+                leading: AccentIcon(Icons.lock_outline, color: accentAt(3), size: 38),
+                title: const Text('Change password'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
               ),
               const Divider(),
               ListTile(
