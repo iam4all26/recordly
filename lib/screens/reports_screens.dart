@@ -431,20 +431,25 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
   /// A titled, tinted block with one row per day.
   Widget _section(BuildContext context, String title, MaterialColor color, List<Widget> rows, {required IconData icon, String? hint}) {
     final t = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = dark ? color.shade900.withValues(alpha: 0.35) : color.shade50;
+    final line = dark ? color.shade700.withValues(alpha: 0.5) : color.shade100;
+    final head = dark ? color.shade200 : color.shade800;
+    final soft = dark ? color.shade300 : color.shade700;
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      decoration: BoxDecoration(color: color.shade50, borderRadius: BorderRadius.circular(12), border: Border.all(color: color.shade100)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(icon, size: 18, color: color.shade700),
+          Icon(icon, size: 18, color: soft),
           const SizedBox(width: 8),
-          Expanded(child: Text(rows.isEmpty ? title : '$title (${rows.length})', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: color.shade800))),
+          Expanded(child: Text(rows.isEmpty ? title : '$title (${rows.length})', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: head))),
         ]),
-        if (hint != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(hint, style: t.bodySmall?.copyWith(color: color.shade700))),
+        if (hint != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(hint, style: t.bodySmall?.copyWith(color: soft))),
         if (rows.isNotEmpty) const SizedBox(height: 6),
         for (var k = 0; k < rows.length; k++) ...[
-          if (k > 0) Divider(height: 1, color: color.shade100),
+          if (k > 0) Divider(height: 1, color: line),
           rows[k],
         ],
       ]),
