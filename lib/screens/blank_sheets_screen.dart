@@ -63,7 +63,7 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
 
   Map<String, dynamic> _query() => {
         'type': _type,
-        'class_id': _classId,
+        if (_classId != null) 'class_id': _classId,
         if (_usePeriod && _sessionId != null) 'session_id': _sessionId,
         if (_usePeriod && _termId != null) 'term_id': _termId,
         if (_type != 'scoresheet' && _picked.isNotEmpty) 'subject_ids': _picked.join(','),
@@ -84,7 +84,7 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
         PdfButton(
           path: 'blank-sheets/pdf',
           dialogTitle: 'Save blank sheet',
-          enabled: _classId != null,
+          enabled: true,
           query: _query,
         ),
       ]),
@@ -104,7 +104,7 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
               const SizedBox(height: 14),
               PickField<int>(
                 value: _classId,
-                decoration: const InputDecoration(labelText: 'Class'),
+                decoration: InputDecoration(labelText: 'Class (optional)', suffixIcon: _classId == null ? null : IconButton(icon: const Icon(Icons.clear), onPressed: () { _classId = null; _picked.clear(); _subjectId = null; _load(); })),
                 items: [for (final c in _classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
                 onChanged: (v) {
                   _classId = v;
@@ -159,10 +159,10 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
                     ),
                 ]),
               ],
+              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Leave class name blank'), subtitle: const Text('Prints a line to write the class on'), value: _blankClass, onChanged: (v) => setState(() => _blankClass = v)),
               if (_type == 'report') ...[
                 SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Character traits and skills'), value: _traits, onChanged: (v) => setState(() => _traits = v)),
                 SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Position line'), value: _position, onChanged: (v) => setState(() => _position = v)),
-                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Leave class blank'), value: _blankClass, onChanged: (v) => setState(() => _blankClass = v)),
               ] else
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -177,7 +177,7 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
                 IconButton(onPressed: _extra < 30 ? () => setState(() => _extra++) : null, icon: const Icon(Icons.add_circle_outline)),
               ]),
               const SizedBox(height: 8),
-              Text(_classId == null ? 'Pick a class, then tap the PDF button at the top.' : 'Tap the PDF button at the top to save the sheet.', style: t.bodySmall),
+              Text(_classId == null ? 'No class picked: sheets print with empty rows and a blank class line.' : 'Tap the PDF button at the top to save the sheet.', style: t.bodySmall),
             ]),
     );
   }
