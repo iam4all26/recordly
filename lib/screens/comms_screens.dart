@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'sms_review_screen.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -189,9 +190,9 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
     _load();
   }
 
-  Future<void> _load({bool quiet = false}) async {
+  Future<void> _load() async {
     setState(() {
-      if (!quiet) _loading = true;
+      _loading = true;
       _error = null;
     });
     try {
@@ -214,7 +215,7 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
     setState(() => _busy = true);
     try {
       await _ctrl.authed('POST', 'announcements/delete', body: {'id': a['id']});
-      await _load(quiet: true);
+      await _load();
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
     } catch (_) {
@@ -484,23 +485,15 @@ class _BulkSmsScreenState extends ConsumerState<BulkSmsScreen> {
     if (p == null) return;
     if (_i(p['recipients']) == 0) return _say(context, 'No valid phone numbers for the chosen people.');
     if (!mounted) return;
-    final ok = await _confirm(context, 'Send SMS',
-        'Send to ${p['recipients']} people? This uses about ${p['units']} units. You have ${p['balance_units']} units.${_i(p['invalid']) > 0 ? ' ${p['invalid']} people have no usable number and will be skipped.' : ''}');
-    if (!ok) return;
-    setState(() => _busy = true);
-    try {
-      final r = Map<String, dynamic>.from(await _ctrl.authed('POST', 'sms/send', body: {'audience': _aud.toJson(), 'message': _msg.text.trim()}) as Map);
-      if (mounted) {
-        _say(context, '${r['message'] ?? 'Sent.'}');
+    final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => SmsReviewScreen(audience: _aud.toJson(), message: _msg.text.trim(), preview: p),
+    ));
+    if (sent == true && mounted) {
+      setState(() {
         _msg.clear();
         _preview = null;
-      }
-    } on ApiException catch (e) {
-      if (mounted) _say(context, e.message);
-    } catch (_) {
-      if (mounted) _say(context, 'Could not send. Check your connection.');
+      });
     }
-    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -537,7 +530,7 @@ class _BulkSmsScreenState extends ConsumerState<BulkSmsScreen> {
               Row(children: [
                 Expanded(child: OutlinedButton(onPressed: _busy ? null : _check, child: const Text('Check cost'))),
                 const SizedBox(width: 10),
-                Expanded(child: FilledButton(onPressed: _busy ? null : _send, child: const Text('Send'))),
+                Expanded(child: FilledButton(onPressed: _busy ? null : _send, child: const Text('Review and send'))),
               ]),
             ]),
     );
@@ -576,9 +569,9 @@ class _SmsHistoryScreenState extends ConsumerState<SmsHistoryScreen> {
     super.dispose();
   }
 
-  Future<void> _load({bool quiet = false}) async {
+  Future<void> _load() async {
     setState(() {
-      if (!quiet) _loading = true;
+      _loading = true;
       _error = null;
     });
     try {

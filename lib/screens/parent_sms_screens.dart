@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'payment_webview_screen.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -320,11 +320,13 @@ class _BuySmsScreenState extends ConsumerState<BuySmsScreen> with WidgetsBinding
     try {
       final d = Map<String, dynamic>.from(await _ctrl.authed('POST', 'sms/buy', body: {'bundle_id': _i(b['id'])}) as Map);
       await _remember('${d['reference']}');
-      final ok = await launchUrl(Uri.parse('${d['authorization_url']}'), mode: LaunchMode.externalApplication);
-      if (!ok) {
-        if (mounted) _say(context, 'Could not open the payment page. Check that you have a browser installed.');
-      } else {
-        _waiting = true;
+      if (!mounted) return;
+      final back = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => PaymentWebViewScreen(url: '${d['authorization_url']}', title: 'Pay for SMS units'),
+      ));
+      if (mounted && _ref != null) {
+        // Back from the payment page: check it once. A cancelled payment simply says it is not paid.
+        if (back != null) await _verify(_ref!);
       }
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
@@ -420,7 +422,7 @@ class _BuySmsScreenState extends ConsumerState<BuySmsScreen> with WidgetsBinding
               ),
             ),
           const SizedBox(height: 8),
-          Text('You will pay on Paystack in your browser. When you return to the app, the payment is checked automatically.', style: t.bodySmall),
+          Text('You will pay on Paystack inside the app. When the payment finishes, it is checked automatically.', style: t.bodySmall),
         ]),
       ),
     );
