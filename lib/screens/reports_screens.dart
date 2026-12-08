@@ -352,7 +352,7 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
     final now = DateTime.now();
     final tot = Map<String, dynamic>.from((_d['totals'] ?? {}) as Map);
     var staff = _maps(_d['staff']);
-    if (_onlyIssues) staff = staff.where((s) => _n(s['late']) > 0 || _n(s['absent']) > 0).toList();
+    if (_onlyIssues) staff = staff.where((s) => _n(s['late']) > 0 || _n(s['absent']) > 0 || _n(s['flagged_count']) > 0).toList();
     final lastMonthStart = DateTime(now.year, now.month - 1, 1);
     final lastMonthEnd = DateTime(now.year, now.month, 0);
     return Scaffold(
@@ -386,12 +386,14 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
               _count(context, 'Late', _n(tot['late']).toInt(), Colors.orange.shade800),
               const SizedBox(width: 8),
               _count(context, 'Absent', _n(tot['absent']).toInt(), Colors.red.shade600),
+              const SizedBox(width: 8),
+              _count(context, 'To review', _n(tot['flagged']).toInt(), Colors.purple.shade600),
             ]),
             const SizedBox(height: 6),
-            Text('Late means signing in after ${_d['late_after']}. Holidays and non-working days are left out.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            Text('Late means signing in after ${_d['late_after']}. Holidays and non-working days are left out. To review means a sign in or out made offline whose phone clock could not be verified, or whose time the server corrected.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Only staff with late or absent days'),
+              title: const Text('Only staff with late, absent or review items'),
               value: _onlyIssues,
               onChanged: (v) => setState(() => _onlyIssues = v),
             ),
@@ -402,14 +404,25 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
                   shape: const Border(),
                   collapsedShape: const Border(),
                   title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('Present ${s['present']}  |  Late ${s['late']}  |  Absent ${s['absent']}  |  ${s['rate']}%'),
-                  trailing: _n(s['absent']) > 0 || _n(s['late']) > 0
-                      ? Icon(Icons.warning_amber_rounded, color: _n(s['absent']) > 0 ? Colors.red.shade600 : Colors.orange.shade700)
+                  subtitle: Text('Present ${s['present']}  |  Late ${s['late']}  |  Absent ${s['absent']}  |  ${s['rate']}%${_n(s['flagged_count']) > 0 ? '  |  To review ${s['flagged_count']}' : ''}'),
+                  trailing: _n(s['absent']) > 0 || _n(s['late']) > 0 || _n(s['flagged_count']) > 0
+                      ? Icon(Icons.warning_amber_rounded, color: _n(s['absent']) > 0 ? Colors.red.shade600 : (_n(s['flagged_count']) > 0 ? Colors.purple.shade600 : Colors.orange.shade700))
                       : Icon(Icons.check_circle, color: Colors.green.shade600),
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   expandedCrossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_n(s['late']) == 0 && _n(s['absent']) == 0) const Text('On time every working day.'),
+                    if (_n(s['late']) == 0 && _n(s['absent']) == 0 && _n(s['flagged_count']) == 0) const Text('On time every working day.'),
+                    if (_n(s['flagged_count']) > 0) ...[
+                      Text('To review (offline records)', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800, color: Colors.purple.shade600)),
+                      const SizedBox(height: 4),
+                      for (final f in _maps(s['flagged']))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text('${_nice('${f['date']}')}  ${f['action']} recorded ${f['recorded']}'
+                              '${f['phone_said'] != null && f['phone_said'] != f['recorded'] ? ' (phone said ${f['phone_said']})' : ''}\n${f['reason']}'),
+                        ),
+                      const SizedBox(height: 8),
+                    ],
                     if (_n(s['late']) > 0) ...[
                       Text('Late days', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 4),
@@ -420,6 +433,12 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
                       Text('Absent days', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 4),
                       Text([for (final d in (s['absent_list'] as List)) _nice('$d')].join(', ')),
+                      const SizedBox(height: 8),
+                    ],
+                    if (_maps(s['times']).isNotEmpty) ...[
+                      Text('Sign in and sign out times', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      for (final r in _maps(s['times'])) Text('${_nice('${r['date']}')}   In ${r['in'] ?? '--'}   Out ${r['out'] ?? '--'}'),
                     ],
                   ],
                 ),

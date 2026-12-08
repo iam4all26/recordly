@@ -236,6 +236,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         textInputAction: TextInputAction.go,
                         onSubmitted: (_) => _next(),
                         keyboardType: TextInputType.emailAddress,
+                        inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
                         decoration: const InputDecoration(
                           labelText: 'Username, email or phone',
                           helperText: 'Students: use your registration number.',

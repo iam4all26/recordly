@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/models.dart';
@@ -139,6 +140,7 @@ class _SchoolCodeScreenState extends ConsumerState<SchoolCodeScreen> {
           enableSuggestions: false,
           textInputAction: TextInputAction.go,
           keyboardType: TextInputType.url,
+          inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
           onSubmitted: (_) => _find(),
           decoration: const InputDecoration(
             labelText: 'School code',
