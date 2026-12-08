@@ -20,6 +20,7 @@ class BlankSheetsScreen extends ConsumerStatefulWidget {
 
 class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
   String _type = 'report';
+  String _split = 'none';
   List<Map<String, dynamic>> _classes = [], _sessions = [], _terms = [], _subjects = [];
   int? _classId, _sessionId, _termId, _subjectId;
   final Set<int> _picked = {};
@@ -72,6 +73,7 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
         'show_position': _position ? 1 : 0,
         'blank_class': _blankClass ? 1 : 0,
         'with_students': _withStudents ? 1 : 0,
+        if (_type == 'broadsheet') 'split': _split,
         'extra_rows': _extra,
       };
 
@@ -171,6 +173,21 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
                   value: _withStudents,
                   onChanged: (v) => setState(() => _withStudents = v),
                 ),
+              if (_type == 'broadsheet') ...[
+                const SizedBox(height: 4),
+                Text('Subject columns', style: t.labelLarge),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'none', label: Text('Total')),
+                    ButtonSegment(value: 'ca_exam', label: Text('CA, Exam')),
+                    ButtonSegment(value: 'ca_exam_total', label: Text('CA, Exam, Total')),
+                  ],
+                  selected: {_split},
+                  onSelectionChanged: (v) => setState(() => _split = v.first),
+                ),
+                const SizedBox(height: 8),
+              ],
               Row(children: [
                 Expanded(child: Text('Extra empty rows: $_extra')),
                 IconButton(onPressed: _extra > 0 ? () => setState(() => _extra--) : null, icon: const Icon(Icons.remove_circle_outline)),
