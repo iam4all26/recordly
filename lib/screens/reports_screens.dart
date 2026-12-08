@@ -290,6 +290,7 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
   Map<String, dynamic> _d = {};
   late DateTime _from, _to;
   bool _onlyIssues = false;
+  int? _sessionId, _termId; // a chosen term replaces the dates
 
   AppController get _ctrl => ref.read(appProvider.notifier);
 
@@ -308,7 +309,14 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
       _error = null;
     });
     try {
-      _d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'reports/staff-attendance', query: {'from': _iso(_from), 'to': _iso(_to)}) as Map);
+      _d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'reports/staff-attendance',
+          query: _termId != null ? {'session_id': _sessionId, 'term_id': _termId} : {'from': _iso(_from), 'to': _iso(_to)}) as Map);
+      final f = DateTime.tryParse('${_d['from']}'), t = DateTime.tryParse('${_d['to']}');
+      if (f != null && t != null) {
+        _from = f;
+        _to = t;
+      }
+      _sessionId ??= (_d['session_id'] as num?)?.toInt();
     } on ApiException catch (e) {
       _error = e.message;
     } catch (_) {
@@ -320,6 +328,7 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
   void _preset(DateTime a, DateTime b) {
     _from = a;
     _to = b;
+    _termId = null; // dates were chosen, not a term
     _load();
   }
 
@@ -360,18 +369,56 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
     if (r != null) _preset(r.start, r.end);
   }
 
-  Widget _count(BuildContext context, String label, int v, Color c) => Expanded(
-        child: Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Column(children: [
-              Text('$v', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: c)),
-              Text(label, style: Theme.of(context).textTheme.labelSmall),
-            ]),
-          ),
+  /// One equal-size tile (same width, same height, one line for the label).
+  Widget _count(BuildContext context, String label, int v, Color c) => Card(
+        margin: EdgeInsets.zero,
+        child: SizedBox(
+          height: 78,
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text('$v', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: c)),
+            const SizedBox(height: 2),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: Theme.of(context).textTheme.labelMedium)),
+          ]),
         ),
       );
+
+  Widget _pickers() {
+    final sessions = ((_d['sessions'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final terms = ((_d['terms'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).where((t) => t['session_id'] == _sessionId).toList();
+    if (sessions.isEmpty) return const SizedBox.shrink();
+    return Column(children: [
+      Row(children: [
+        Expanded(
+          child: PickField<int>(
+            value: sessions.any((x) => x['id'] == _sessionId) ? _sessionId : null,
+            decoration: const InputDecoration(labelText: 'Session'),
+            items: [for (final x in sessions) DropdownMenuItem(value: x['id'] as int, child: Text('${x['name']}'))],
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() {
+                _sessionId = v;
+                _termId = null;
+              });
+            },
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: PickField<int>(
+            value: terms.any((x) => x['id'] == _termId) ? _termId : null,
+            decoration: const InputDecoration(labelText: 'Term'),
+            items: [for (final x in terms) DropdownMenuItem(value: x['id'] as int, child: Text('${x['name']}'))],
+            onChanged: (v) {
+              if (v == null) return;
+              _termId = v;
+              _load();
+            },
+          ),
+        ),
+      ]),
+      const SizedBox(height: 12),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -389,15 +436,16 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
           path: 'reports/staff-attendance/pdf',
           dialogTitle: 'Save staff attendance',
           enabled: _d.isNotEmpty,
-          query: () => {'from': _iso(_from), 'to': _iso(_to)},
+          query: () => {'from': _iso(_from), 'to': _iso(_to)}, // the period shown (a chosen term sets these dates)
         ),
       ]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+          _pickers(),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            ChoiceChip(label: const Text('This month'), selected: _iso(_from) == _iso(DateTime(now.year, now.month, 1)), onSelected: (_) => _preset(DateTime(now.year, now.month, 1), now)),
-            ChoiceChip(label: const Text('Last month'), selected: _iso(_from) == _iso(lastMonthStart) && _iso(_to) == _iso(lastMonthEnd), onSelected: (_) => _preset(lastMonthStart, lastMonthEnd)),
+            ChoiceChip(label: const Text('This month'), selected: _termId == null && _iso(_from) == _iso(DateTime(now.year, now.month, 1)), onSelected: (_) => _preset(DateTime(now.year, now.month, 1), now)),
+            ChoiceChip(label: const Text('Last month'), selected: _termId == null && _iso(_from) == _iso(lastMonthStart) && _iso(_to) == _iso(lastMonthEnd), onSelected: (_) => _preset(lastMonthStart, lastMonthEnd)),
             ActionChip(avatar: const Icon(Icons.date_range, size: 18), label: const Text('Pick dates'), onPressed: _custom),
           ]),
           const SizedBox(height: 8),
@@ -406,17 +454,22 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
           if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
           if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8), OutlinedButton(onPressed: _load, child: const Text('Try again'))],
           if (!_loading && _error == null && _d.isNotEmpty) ...[
-            Row(children: [
-              _count(context, 'Working days', (_d['working_days'] as num).toInt(), cs.primary),
-              const SizedBox(width: 8),
-              _count(context, 'Days present', _n(tot['present']).toInt(), Colors.green.shade700),
-              const SizedBox(width: 8),
-              _count(context, 'Late', _n(tot['late']).toInt(), Colors.orange.shade800),
-              const SizedBox(width: 8),
-              _count(context, 'Absent', _n(tot['absent']).toInt(), Colors.red.shade600),
-              const SizedBox(width: 8),
-              _count(context, 'To review', _n(tot['flagged']).toInt(), Colors.purple.shade600),
-            ]),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: 78,
+              children: [
+                _count(context, 'Staff', _n(_d['staff_count']).toInt(), cs.onSurface),
+                _count(context, 'Working days', (_d['working_days'] as num).toInt(), cs.primary),
+                _count(context, 'Days present', _n(tot['present']).toInt(), Colors.green.shade700),
+                _count(context, 'Late', _n(tot['late']).toInt(), Colors.orange.shade800),
+                _count(context, 'Absent', _n(tot['absent']).toInt(), Colors.red.shade600),
+                _count(context, 'To review', _n(tot['flagged']).toInt(), Colors.purple.shade600),
+              ],
+            ),
             const SizedBox(height: 6),
             Text('Late means signing in after ${_d['late_after']}. Holidays and non-working days are left out. To review means a sign in or out made offline whose phone clock could not be verified, or whose time the server corrected.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             SwitchListTile(
@@ -432,7 +485,16 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
                   shape: const Border(),
                   collapsedShape: const Border(),
                   title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('Present ${s['present']}  |  Late ${s['late']}  |  Absent ${s['absent']}  |  ${s['rate']}%${_n(s['flagged_count']) > 0 ? '  |  To review ${s['flagged_count']}' : ''}'),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(spacing: 10, runSpacing: 2, children: [
+                      Text('Present ${s['present']}'),
+                      Text('Late ${s['late']}'),
+                      Text('Absent ${s['absent']}'),
+                      Text('${s['rate']}%', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      if (_n(s['flagged_count']) > 0) Text('To review ${s['flagged_count']}', style: TextStyle(color: Colors.purple.shade600, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
                   trailing: _n(s['absent']) > 0 || _n(s['late']) > 0 || _n(s['flagged_count']) > 0
                       ? Icon(Icons.warning_amber_rounded, color: _n(s['absent']) > 0 ? Colors.red.shade600 : (_n(s['flagged_count']) > 0 ? Colors.purple.shade600 : Colors.orange.shade700))
                       : Icon(Icons.check_circle, color: Colors.green.shade600),

@@ -40,13 +40,14 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
   List<Map<String, dynamic>> _sessions = [], _terms = [], _holidays = [];
   int? _sessionId, _termId;
   bool _termDatesSet = true;
+  List<Map<String, dynamic>> _weeks = [];
 
   AppController get _ctrl => ref.read(appProvider.notifier);
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this)..addListener(() => setState(() {}));
+    _tabs = TabController(length: 3, vsync: this)..addListener(() => setState(() {}));
     _load();
   }
 
@@ -90,6 +91,137 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
     _termId = (d['term_id'] as num?)?.toInt();
     _termDatesSet = d['term_dates_set'] == true;
     _holidays = _maps(d['holidays']);
+    await _loadWeeks();
+  }
+
+  /// The weeks of the chosen term with their activities (the website's "weekly activities").
+  Future<void> _loadWeeks() async {
+    try {
+      final w = Map<String, dynamic>.from(await _ctrl.authed('GET', 'academics/weekly-activities',
+          query: {if (_sessionId != null) 'session_id': _sessionId, if (_termId != null) 'term_id': _termId}) as Map);
+      _weeks = _maps(w['weeks']);
+    } catch (_) {
+      _weeks = [];
+    }
+  }
+
+  Future<void> _editWeek(Map<String, dynamic> w) async {
+    final c = TextEditingController(text: '${w['activity'] ?? ''}');
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Week ${w['week']} activity'),
+        content: TextField(controller: c, maxLines: 5, maxLength: 2000, decoration: const InputDecoration(hintText: 'What is happening this week?')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (text == null || _termId == null) return;
+    await _post('academics/weekly-activities', {'term_id': _termId, 'week': w['week'], 'activity': text});
+  }
+
+  Widget _weeksTab() {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+      _pickers(),
+      const SizedBox(height: 12),
+      if (_weeks.isEmpty)
+        const ErrorBox('No weeks to show. Set the term start and end dates in Session and term first.')
+      else
+        for (final w in _weeks)
+          Card(
+            shape: w['current'] == true ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: cs.primary, width: 1.6)) : null,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text('Week ${w['week']}${w['current'] == true ? '  (this week)' : ''}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  ),
+                  IconButton(
+                    tooltip: 'Edit activity',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    onPressed: _busy ? null : () => _editWeek(w),
+                  ),
+                ]),
+                Text('${_nice('${w['start']}')} to ${_nice('${w['end']}')}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                const SizedBox(height: 8),
+                if ('${w['activity']}'.isNotEmpty) Text('${w['activity']}') else Text('No activity set for this week.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                if ((w['holidays'] as List?)?.isNotEmpty == true) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final h in (w['holidays'] as List))
+                      Chip(
+                        visualDensity: VisualDensity.compact,
+                        avatar: Icon(Icons.beach_access, size: 16, color: Colors.orange.shade800),
+                        label: Text('$h', style: const TextStyle(fontSize: 12)),
+                      ),
+                  ]),
+                ],
+              ]),
+            ),
+          ),
+    ]);
+  }
+
+  /// Holidays that cover a day (a holiday group has a start and an end date).
+  List<Map<String, dynamic>> _holidaysOn(DateTime d) {
+    final out = <Map<String, dynamic>>[];
+    for (final h in _holidays) {
+      final a = _parse(h['start_date']?.toString());
+      final b = _parse(h['end_date']?.toString());
+      if (a == null || b == null) continue;
+      final day = DateTime(d.year, d.month, d.day);
+      if (!day.isBefore(DateTime(a.year, a.month, a.day)) && !day.isAfter(DateTime(b.year, b.month, b.day))) out.add(h);
+    }
+    return out;
+  }
+
+  void _showHoliday(DateTime d) {
+    final list = _holidaysOn(d);
+    if (list.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final t = Theme.of(ctx).textTheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final h in list) ...[
+                Row(children: [
+                  Icon(Icons.beach_access, color: Colors.orange.shade800),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('${h['name']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 6),
+                Text(h['start_date'] == h['end_date'] ? _nice('${h['start_date']}') : '${_nice('${h['start_date']}')} to ${_nice('${h['end_date']}')}'),
+                if (h['start_date'] != h['end_date'])
+                  Text('${(_parse('${h['end_date']}')!.difference(_parse('${h['start_date']}')!).inDays + 1)} days', style: t.bodySmall),
+                const SizedBox(height: 4),
+                Text('Attendance cannot be taken on a holiday.', style: t.bodySmall),
+                const SizedBox(height: 12),
+              ],
+              Row(children: [
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _holidayForm(list.first);
+                  },
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit'),
+                ),
+              ]),
+            ]),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _reloadHolidays() async {
@@ -305,7 +437,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
         } else if (!within || weekend) {
           fg = cs.onSurfaceVariant.withValues(alpha: 0.55);
         }
-        cells.add(Container(
+        final cell = Container(
           margin: const EdgeInsets.all(2),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -314,7 +446,8 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
             border: d == today ? Border.all(color: cs.onSurface, width: 1.6) : null,
           ),
           child: Text('$day', style: TextStyle(fontSize: 12.5, fontWeight: (isEdge || hol) ? FontWeight.w800 : FontWeight.w500, color: fg)),
-        ));
+        );
+        cells.add((within && hol) ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _showHoliday(d), child: cell) : cell);
       }
       children.add(Card(
         child: Padding(
@@ -346,7 +479,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
     children.add(Wrap(spacing: 14, runSpacing: 6, children: [
       _legend(cs.primary, 'Term opens / closes'),
       _legend(cs.primaryContainer, 'School day'),
-      _legend(Colors.orange.shade600, 'Holiday'),
+      _legend(Colors.orange.shade600, 'Holiday (tap for details)'),
     ]));
     children.add(const SizedBox(height: 16));
     children.add(Text('Key dates', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)));
@@ -400,7 +533,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
             query: () => {if (_sessionId != null) 'session_id': _sessionId, if (_termId != null) 'term_id': _termId},
           ),
         ],
-        bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Calendar'), Tab(text: 'Holidays')]),
+        bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Calendar'), Tab(text: 'Holidays'), Tab(text: 'Weekly')]),
       ),
       floatingActionButton: (_loading || _error != null || !onHolidays)
           ? null
@@ -422,7 +555,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
                 )
               : Column(children: [
                   if (_busy) const LinearProgressIndicator(minHeight: 3),
-                  Expanded(child: TabBarView(controller: _tabs, children: [_calendarTab(), _holidaysTab()])),
+                  Expanded(child: TabBarView(controller: _tabs, children: [_calendarTab(), _holidaysTab(), _weeksTab()])),
                 ]),
     );
   }

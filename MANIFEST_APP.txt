@@ -1,4 +1,7 @@
 Extract at the app repo root.
+lib/screens/hubs.dart
+lib/screens/parent_sms_screens.dart
+lib/screens/reports_screens.dart
+lib/screens/settings_calendar_screen.dart
 lib/screens/login_screen.dart
 lib/screens/school_code_screen.dart
-lib/screens/reports_screens.dart

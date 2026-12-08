@@ -112,6 +112,7 @@ final List<Hub> adminHubs = [
     HubCard('Staff accounts', 'Add staff, roles, photos, ID cards, lock or disable', Icons.manage_accounts, () => const ManageStaffScreen()),
     HubCard('Leave requests', 'Approve staff leave', Icons.beach_access, () => const AdminLeavesScreen()),
     HubCard('Staff sign in', 'Sign in and out with your location', Icons.location_on, () => const StaffAttendanceScreen()),
+    HubCard('Attendance records', 'Who signed in, was late or absent, by term', Icons.fact_check, () => const StaffAttendanceReportScreen()),
     HubCard('Manual attendance', 'Mark or correct staff attendance for any day', Icons.edit_calendar, () => const StaffManualAttendanceScreen()),
     HubCard('Rules and regulations', 'Staff rules and who has acknowledged them', Icons.gavel, () => const StaffRulesScreen()),
     HubCard('Duty roster', 'Teacher duty assignments', Icons.assignment_ind, () => const DutyRosterScreen()),

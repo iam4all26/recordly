@@ -399,10 +399,24 @@ class _BuySmsScreenState extends ConsumerState<BuySmsScreen> with WidgetsBinding
           if (!_loading && _bundles.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No SMS packs are available right now.'))),
           for (final b in _bundles)
             Card(
-              child: ListTile(
-                title: Text('${_i(b['units'])} units', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                subtitle: Text(_money(b['price'] as num)),
-                trailing: FilledButton(onPressed: (_busy || !_ready) ? null : () => _buy(b), child: const Text('Buy')),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${_i(b['units'])} units', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text(_money(b['price'] as num), style: t.bodyMedium),
+                    ]),
+                  ),
+                  const SizedBox(width: 12),
+                  // the app's buttons stretch to full width by default, so this one gets its own fixed size
+                  FilledButton(
+                    style: FilledButton.styleFrom(minimumSize: const Size(96, 44), maximumSize: const Size(120, 44)),
+                    onPressed: (_busy || !_ready) ? null : () => _buy(b),
+                    child: const Text('Buy'),
+                  ),
+                ]),
               ),
             ),
           const SizedBox(height: 8),
