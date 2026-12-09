@@ -25,6 +25,7 @@ dependencies:
   workmanager: ^0.10.10
   trusted_time: ^2.0.2
   webview_flutter: ^4.10.0
+  pdfx: ^2.9.2
 
 dev_dependencies:
   flutter_test:

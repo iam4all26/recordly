@@ -1,0 +1,5 @@
+Extract at the repo root, then run: flutter pub get
+pubspec.yaml                              adds pdfx: ^2.9.2 (renders the sample PDF inside the app)
+lib/screens/report_card_screens.dart      Report settings: design cards with colour strip, "In use" badge on the saved design, highlighted outline on the tapped one, in-app preview of that design (cached, tap to enlarge/zoom), "Use X design" button, Save PDF button
+No API change (uses GET report-cards/design/preview).
+Dart not compiled and pdfx not installed here: review by reading only. Build once and tell me any error.

@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pdfx/pdfx.dart';
 import '../core/api.dart';
 import '../core/downloads.dart';
 import '../core/state.dart';
@@ -73,7 +75,13 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
   bool _pos = true, _att = true, _psy = true, _aff = true, _pp = false;
   bool _fee = true, _head = true;
   String _feesPos = 'bottom';
-  String _design = 'classic';
+  String _design = 'classic'; // the one highlighted in the picker
+  String _savedDesign = 'classic'; // the one the school is using now
+  final Map<String, List<Uint8List>> _previews = {}; // rendered pages per design and options
+  final Map<String, Uint8List> _pdfBytes = {};
+  bool _previewLoading = false;
+  String? _previewError;
+  int _previewToken = 0;
   List<Map<String, dynamic>> _designs = [];
   bool _configured = true, _loading = true, _saving = false, _sampling = false;
   String? _error;
@@ -124,6 +132,7 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
       _feesPos = s['fees_position'] == 'top' ? 'top' : 'bottom';
       _designs = _maps(d['designs']);
       _design = '${d['design'] ?? 'classic'}';
+      _savedDesign = _design;
       for (final c in _fees.values) {
         c.dispose();
       }
@@ -137,6 +146,7 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
       _error = 'Could not load. Check your connection.';
     }
     if (mounted) setState(() => _loading = false);
+    if (mounted && _error == null) _loadPreview();
   }
 
   Future<void> _pickDate() async {
@@ -169,6 +179,192 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
     if (mounted) setState(() => _sampling = false);
   }
 
+  String get _previewKeyNow => '$_design|${_fee ? 1 : 0}|${_head ? 1 : 0}|$_feesPos|${_att ? 1 : 0}';
+
+  static const Map<String, List<Color>> _swatches = {
+    'classic': [Color(0xFF4A6BFF), Color(0xFF323232)],
+    'modern': [Color(0xFF0A9B6E), Color(0xFFE6F4EF)],
+    'formal': [Color(0xFF282828), Color(0xFFEBEBEB)],
+    'compact': [Color(0xFFE1E1E1), Color(0xFF787878)],
+    'performance': [Color(0xFF0A9B6E), Color(0xFFA5AAB4)],
+    'royal': [Color(0xFF182A5C), Color(0xFFC49626)],
+  };
+
+  /// Downloads the sample for the highlighted design and draws its pages inside the app. Results are kept, so going
+  /// back to a design already seen is instant. A newer tap cancels an older one still loading.
+  Future<void> _loadPreview() async {
+    final key = _previewKeyNow;
+    if (_previews.containsKey(key)) {
+      setState(() {
+        _previewError = null;
+        _previewLoading = false;
+      });
+      return;
+    }
+    final token = ++_previewToken;
+    setState(() {
+      _previewLoading = true;
+      _previewError = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'report-cards/design/preview', query: {
+        'design': _design, 'fees': _fee ? 1 : 0, 'head': _head ? 1 : 0, 'pos': _feesPos, 'att': _att ? 1 : 0,
+      }) as Map);
+      final bytes = base64Decode('${d['pdf']}');
+      final doc = await PdfDocument.openData(bytes);
+      final pages = <Uint8List>[];
+      try {
+        for (var i = 1; i <= doc.pagesCount && i <= 3; i++) {
+          final page = await doc.getPage(i);
+          final img = await page.render(width: page.width * 2, height: page.height * 2, format: PdfPageImageFormat.png, backgroundColor: '#FFFFFF');
+          await page.close();
+          if (img != null) pages.add(img.bytes);
+        }
+      } finally {
+        await doc.close();
+      }
+      if (pages.isEmpty) throw 'empty';
+      _previews[key] = pages;
+      _pdfBytes[key] = bytes;
+    } on ApiException catch (e) {
+      if (token == _previewToken) _previewError = e.message;
+    } catch (_) {
+      if (token == _previewToken) _previewError = 'Could not show the preview. Use "Save the sample PDF" below instead.';
+    }
+    if (mounted && token == _previewToken) setState(() => _previewLoading = false);
+  }
+
+  void _pickDesign(String key) {
+    setState(() => _design = key);
+    _loadPreview();
+  }
+
+  void _openFull(List<Uint8List> pages) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Sample report sheet')),
+        body: InteractiveViewer(
+          minScale: 1,
+          maxScale: 5,
+          child: ListView(children: [for (final b in pages) Image.memory(b, fit: BoxFit.fitWidth)]),
+        ),
+      ),
+    ));
+  }
+
+  Widget _designPicker(TextTheme t) {
+    final cs = Theme.of(context).colorScheme;
+    final pages = _previews[_previewKeyNow];
+    final name = '${_designs.firstWhere((d) => '${d['key']}' == _design, orElse: () => <String, dynamic>{'name': _design})['name']}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Report sheet design', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      Text('Tap a design to see a real sample made with your school logo and colour.', style: t.bodySmall),
+      const SizedBox(height: 8),
+      LayoutBuilder(builder: (context, c) {
+        final w = (c.maxWidth - 10) / 2;
+        return Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final d in _designs)
+            SizedBox(
+              width: w,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _pickDesign('${d['key']}'),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: _design == '${d['key']}' ? cs.primary.withValues(alpha: 0.06) : null,
+                    border: Border.all(color: _design == '${d['key']}' ? cs.primary : Theme.of(context).dividerColor, width: _design == '${d['key']}' ? 2.5 : 1),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        gradient: LinearGradient(colors: _swatches['${d['key']}'] ?? [cs.primary, cs.secondary]),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: Text('${d['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                      if ('${d['key']}' == _savedDesign)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(color: Colors.green.shade100, borderRadius: BorderRadius.circular(20)),
+                          child: Text('In use', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.green.shade800)),
+                        ),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text('${d['desc']}', style: t.bodySmall, maxLines: 4, overflow: TextOverflow.ellipsis),
+                  ]),
+                ),
+              ),
+            ),
+        ]);
+      }),
+      const SizedBox(height: 14),
+      Row(children: [
+        Expanded(child: Text('Preview: $name', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+        IconButton(
+          tooltip: 'Refresh preview',
+          onPressed: _previewLoading
+              ? null
+              : () {
+                  _previews.remove(_previewKeyNow);
+                  _pdfBytes.remove(_previewKeyNow);
+                  _loadPreview();
+                },
+          icon: const Icon(Icons.refresh),
+        ),
+      ]),
+      Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 220),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: cs.primary, width: 2),
+        ),
+        child: _previewLoading
+            ? const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+            : _previewError != null
+                ? Padding(padding: const EdgeInsets.all(16), child: Text(_previewError!))
+                : pages == null
+                    ? Padding(padding: const EdgeInsets.all(16), child: Center(child: FilledButton(onPressed: _loadPreview, child: const Text('Show preview'))))
+                    : GestureDetector(
+                        onTap: () => _openFull(pages),
+                        child: Column(children: [
+                          for (final b in pages)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              decoration: const BoxDecoration(color: Colors.white, boxShadow: [BoxShadow(blurRadius: 4, color: Colors.black26)]),
+                              child: Image.memory(b, fit: BoxFit.fitWidth, width: double.infinity),
+                            ),
+                          Text('Tap to enlarge and zoom', style: t.bodySmall),
+                        ]),
+                      ),
+      ),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: _saving || (_design == _savedDesign && _configured) ? null : _save,
+            icon: const Icon(Icons.check),
+            label: Text(_design == _savedDesign ? '$name is in use' : 'Use $name design'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: _sampling ? null : _sample,
+          icon: _sampling ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
+          label: const Text('Save PDF'),
+        ),
+      ]),
+    ]);
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
@@ -189,6 +385,7 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
         'section_fees': {for (final e in _fees.entries) '${e.key}': double.tryParse(e.value.text.trim().replaceAll(',', '')) ?? 0},
       });
       _configured = true;
+      _savedDesign = _design;
       if (mounted) _say(context, 'Report settings saved.');
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
@@ -252,39 +449,7 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
               onChanged: (v) => setState(() => _feesPos = v ?? 'bottom'),
             ),
             const SizedBox(height: 16),
-            Text('Report sheet design', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            LayoutBuilder(builder: (context, c) {
-              final w = (c.maxWidth - 10) / 2;
-              return Wrap(spacing: 10, runSpacing: 10, children: [
-                for (final d in _designs)
-                  SizedBox(
-                    width: w,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => setState(() => _design = '${d['key']}'),
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _design == '${d['key']}' ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor, width: _design == '${d['key']}' ? 2 : 1),
-                        ),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${d['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 4),
-                          Text('${d['desc']}', style: t.bodySmall, maxLines: 4, overflow: TextOverflow.ellipsis),
-                        ]),
-                      ),
-                    ),
-                  ),
-              ]);
-            }),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _sampling ? null : _sample,
-              icon: _sampling ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
-              label: const Text('View sample of this design'),
-            ),
+            _designPicker(t),
             const SizedBox(height: 16),
             Text('Next term fees by section', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
