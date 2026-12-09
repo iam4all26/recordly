@@ -97,7 +97,7 @@ class _AssignTeachersScreenState extends ConsumerState<AssignTeachersScreen> {
   }
 
   Future<void> _assign() async {
-    final done = await showModalBottomSheet<bool>(
+    final done = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

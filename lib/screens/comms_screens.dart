@@ -597,7 +597,7 @@ class _SmsHistoryScreenState extends ConsumerState<SmsHistoryScreen> {
       final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'sms/invalid-contacts') as Map);
       final rows = _maps(d['contacts']);
       if (!mounted) return;
-      showModalBottomSheet<void>(
+      showAppSheet<void>(
         context: context,
         isScrollControlled: true,
         builder: (c) => DraggableScrollableSheet(

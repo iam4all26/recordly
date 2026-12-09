@@ -164,7 +164,7 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
   }
 
   Future<void> _levelForm([Map<String, dynamic>? l]) async {
-    final r = await showModalBottomSheet<Map<String, dynamic>>(
+    final r = await showAppSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

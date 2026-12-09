@@ -76,7 +76,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
   Future<void> _edit([Map<String, dynamic>? row]) async {
     if (_termId == null) return;
-    final done = await showModalBottomSheet<String>(
+    final done = await showAppSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

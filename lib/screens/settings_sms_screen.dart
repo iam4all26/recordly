@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'parent_sms_screens.dart' show BuySmsScreen;
 import 'settings_widgets.dart';
 import 'widgets.dart';
 
@@ -224,20 +225,18 @@ class _SettingsSmsScreenState extends ConsumerState<SettingsSmsScreen> {
                       ),
                       SettingsGroup(
                           title: 'Buy units',
-                          hint: 'Buying units is done on the website because it uses the online payment page.',
+                          hint: 'Pay online with Paystack inside the app. Your balance updates when the payment is confirmed.',
                           children: [
-                            SelectableText(_buyUrl, style: t.bodyMedium?.copyWith(color: cs.primary)),
-                            const SizedBox(height: 8),
                             Align(
                               alignment: Alignment.centerLeft,
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(minimumSize: const Size(140, 44)),
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(minimumSize: const Size(160, 44)),
                                 onPressed: () async {
-                                  await Clipboard.setData(ClipboardData(text: _buyUrl));
-                                  _snack('Link copied. Open it in your browser and sign in.');
+                                  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BuySmsScreen()));
+                                  if (mounted) _load();
                                 },
-                                icon: const Icon(Icons.copy),
-                                label: const Text('Copy link'),
+                                icon: const Icon(Icons.shopping_cart_outlined),
+                                label: const Text('Buy SMS units'),
                               ),
                             ),
                           ]),

@@ -89,7 +89,7 @@ class _DutyRosterScreenState extends ConsumerState<DutyRosterScreen> {
   }
 
   Future<void> _auto() async {
-    final body = await showModalBottomSheet<Map<String, dynamic>>(
+    final body = await showAppSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -99,7 +99,7 @@ class _DutyRosterScreenState extends ConsumerState<DutyRosterScreen> {
   }
 
   Future<void> _manage() async {
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

@@ -92,7 +92,7 @@ class _ParentsScreenState extends ConsumerState<ParentsScreen> {
   }
 
   Future<void> _edit([Map<String, dynamic>? p]) async {
-    final done = await showModalBottomSheet<bool>(
+    final done = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -102,7 +102,7 @@ class _ParentsScreenState extends ConsumerState<ParentsScreen> {
   }
 
   Future<void> _link(Map<String, dynamic> p) async {
-    final done = await showModalBottomSheet<bool>(
+    final done = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -112,7 +112,7 @@ class _ParentsScreenState extends ConsumerState<ParentsScreen> {
   }
 
   Future<void> _bulk() async {
-    final done = await showModalBottomSheet<bool>(
+    final done = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -507,7 +507,7 @@ class _StudentLoginsScreenState extends ConsumerState<StudentLoginsScreen> {
   }
 
   Future<void> _edit(Map<String, dynamic> s) async {
-    final done = await showModalBottomSheet<bool>(
+    final done = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

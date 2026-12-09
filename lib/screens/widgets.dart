@@ -283,6 +283,35 @@ class PersonAvatar extends StatelessWidget {
 // Same parameters as DropdownButtonFormField, so screens only change the name.
 // ---------------------------------------------------------------------------
 
+/// Bottom sheet that always stays clear of the phone's navigation bar, so the last items can be reached and scrolled to.
+Future<T?> showAppSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  bool showDragHandle = false,
+  bool useSafeArea = false,
+  bool isDismissible = true,
+  bool enableDrag = true,
+  Color? backgroundColor,
+  ShapeBorder? shape,
+  BoxConstraints? constraints,
+  Clip? clipBehavior,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    showDragHandle: showDragHandle,
+    useSafeArea: useSafeArea,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
+    backgroundColor: backgroundColor,
+    shape: shape,
+    constraints: constraints,
+    clipBehavior: clipBehavior,
+    builder: (c) => SafeArea(top: false, child: builder(c)),
+  );
+}
+
 class _Picked<T> {
   final T? value;
   const _Picked(this.value);
@@ -312,7 +341,7 @@ class PickField<T> extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     FocusScope.of(context).unfocus();
-    final picked = await showModalBottomSheet<_Picked<T>>(
+    final picked = await showAppSheet<_Picked<T>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -440,6 +469,8 @@ class _PickSheetState<T> extends State<_PickSheet<T>> {
                   : ListView.builder(
                       controller: _scroll,
                       shrinkWrap: true,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                       itemCount: shown.length,
                       itemBuilder: (context, i) {

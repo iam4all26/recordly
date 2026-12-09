@@ -80,7 +80,7 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
   }
 
   Future<void> _apply() async {
-    final msg = await showModalBottomSheet<String>(
+    final msg = await showAppSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

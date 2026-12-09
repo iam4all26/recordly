@@ -206,12 +206,12 @@ class _ReceiptSettingsScreenState extends ConsumerState<ReceiptSettingsScreen> {
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show school logo'), value: _logo, onChanged: (v) => _change(() => _logo = v)),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show balance'), value: _balance, onChanged: (v) => _change(() => _balance = v)),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show signature line'), value: _sig, onChanged: (v) => _change(() => _sig = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show footer line'), value: _footer, onChanged: (v) => _change(() => _footer = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show my own footer line'), value: _footer, onChanged: (v) => _change(() => _footer = v)),
             if (_footer)
               TextField(
                 controller: _footerText,
                 maxLength: 160,
-                decoration: const InputDecoration(labelText: 'Footer text'),
+                decoration: const InputDecoration(labelText: 'Your footer line (optional)', helperText: 'App by RECORDLY (www.recordly.ng) is always printed under it'),
                 onSubmitted: (_) => _loadPreview(),
                 onEditingComplete: _loadPreview,
               ),

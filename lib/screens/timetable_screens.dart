@@ -557,7 +557,7 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
       _say(context, 'Enter the number of periods first (1 to 15).');
       return;
     }
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -607,7 +607,7 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
   }
 
   Future<void> _addPractical() async {
-    final done = await showModalBottomSheet<bool>(
+    final done = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

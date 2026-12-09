@@ -96,7 +96,7 @@ class _SettingsPaymentsScreenState extends ConsumerState<SettingsPaymentsScreen>
   }
 
   Future<void> _openForm({Map<String, dynamic>? method, String? type}) async {
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

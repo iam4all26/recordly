@@ -187,7 +187,7 @@ class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
   }
 
   Future<void> _leave() async {
-    final r = await showModalBottomSheet<Map<String, String>>(
+    final r = await showAppSheet<Map<String, String>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -202,7 +202,7 @@ class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
   }
 
   Future<void> _readmit() async {
-    final r = await showModalBottomSheet<Map<String, int>>(
+    final r = await showAppSheet<Map<String, int>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

@@ -70,7 +70,7 @@ class _StaffRulesScreenState extends ConsumerState<StaffRulesScreen> {
   Future<void> _edit([Map<String, dynamic>? rule]) async {
     final title = TextEditingController(text: rule?['title']?.toString() ?? '');
     final content = TextEditingController(text: rule?['content']?.toString() ?? '');
-    final ok = await showModalBottomSheet<bool>(
+    final ok = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => Padding(
@@ -118,7 +118,7 @@ class _StaffRulesScreenState extends ConsumerState<StaffRulesScreen> {
 
   void _showAcks() {
     final done = _staff.where((s) => s['acknowledged_at'] != null).length;
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => DraggableScrollableSheet(

@@ -120,7 +120,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
   }
 
   Future<void> _openStudent(Map<String, dynamic> s) async {
-    final done = await showModalBottomSheet<String>(
+    final done = await showAppSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

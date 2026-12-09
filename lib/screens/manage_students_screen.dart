@@ -119,7 +119,7 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
   }
 
   Future<void> _edit(Map<String, dynamic> s) async {
-    final msg = await showModalBottomSheet<String>(
+    final msg = await showAppSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -132,7 +132,7 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
   }
 
   Future<void> _add() async {
-    final msg = await showModalBottomSheet<String>(
+    final msg = await showAppSheet<String>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

@@ -72,7 +72,7 @@ class _SettingsLocationsScreenState extends ConsumerState<SettingsLocationsScree
   }
 
   Future<void> _locationForm() async {
-    final r = await showModalBottomSheet<Map<String, dynamic>>(
+    final r = await showAppSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

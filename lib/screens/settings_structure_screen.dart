@@ -142,7 +142,7 @@ class _SettingsStructureScreenState extends ConsumerState<SettingsStructureScree
     return r == true;
   }
 
-  Future<T?> _sheet<T>(Widget child) => showModalBottomSheet<T>(
+  Future<T?> _sheet<T>(Widget child) => showAppSheet<T>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,

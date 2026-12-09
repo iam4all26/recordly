@@ -184,7 +184,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
   void _showHoliday(DateTime d) {
     final list = _holidaysOn(d);
     if (list.isEmpty) return;
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) {
@@ -248,7 +248,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
   }
 
   Future<void> _holidayForm([Map<String, dynamic>? h]) async {
-    final r = await showModalBottomSheet<Map<String, dynamic>>(
+    final r = await showAppSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

@@ -523,7 +523,7 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
     final assigned = Map<String, dynamic>.from((_d['assigned'] as Map?) ?? const {});
     int? sub = pend != null ? pend['subject_id'] : (current?['subject_id'] as num?)?.toInt();
     int? tea = pend != null ? pend['teacher_id'] : (current?['teacher_id'] as num?)?.toInt();
-    final result = await showModalBottomSheet<Map<String, int?>>(
+    final result = await showAppSheet<Map<String, int?>>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

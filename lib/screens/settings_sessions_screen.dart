@@ -185,7 +185,7 @@ class _SettingsSessionsScreenState extends ConsumerState<SettingsSessionsScreen>
   }
 
   Future<void> _newSession() async {
-    final r = await showModalBottomSheet<Map<String, String>>(
+    final r = await showAppSheet<Map<String, String>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -195,7 +195,7 @@ class _SettingsSessionsScreenState extends ConsumerState<SettingsSessionsScreen>
   }
 
   Future<void> _termForm(Map<String, dynamic> session, [Map<String, dynamic>? term]) async {
-    final r = await showModalBottomSheet<Map<String, String>>(
+    final r = await showAppSheet<Map<String, String>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

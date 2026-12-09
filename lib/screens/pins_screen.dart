@@ -126,7 +126,7 @@ class _PinsScreenState extends ConsumerState<PinsScreen> {
     ..showSnackBar(SnackBar(content: Text(m)));
 
   Future<void> _generate() async {
-    final made = await showModalBottomSheet<List<String>>(
+    final made = await showAppSheet<List<String>>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

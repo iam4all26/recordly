@@ -70,7 +70,7 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
   }
 
   Future<void> _newRequest() async {
-    final done = await showModalBottomSheet<bool>(
+    final done = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
