@@ -1,4 +1,0 @@
-Recordly app - Super Admin messages on the admin home (extract at the repo root)
-lib/screens/platform_message.dart (new) - coloured cards, popup with link button and optional locked "must read" timer
-lib/screens/home_screen.dart (changed, built on your 09-dec copy) - import + one line: admin home shows PlatformNotice
-App-screen links supported: Rules and regulations, Notifications. Dart NOT compiled by me.

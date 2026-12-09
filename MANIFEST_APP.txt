@@ -1,2 +1,0 @@
-Extract at the app repo root. This zip already contains every app file from Recordly_App_Calendar.zip as well.
-change_password_screen.dart home_screen.dart hubs.dart login_screen.dart parent_sms_screens.dart reports_screens.dart school_code_screen.dart settings_calendar_screen.dart staff_form_screen.dart 
