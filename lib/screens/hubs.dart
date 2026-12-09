@@ -7,6 +7,7 @@ import 'admin_overview_screen.dart';
 import 'admit_student_screen.dart';
 import 'comms_screens.dart';
 import 'parent_sms_screens.dart';
+import 'receipt_settings_screen.dart';
 import 'report_card_screens.dart';
 import 'results_screens.dart';
 import 'skills_screens.dart';
@@ -133,6 +134,7 @@ final List<Hub> adminHubs = [
     HubCard('Fee reports', 'Totals and payment reports', Icons.bar_chart, () => const FeeReportScreen()),
     HubCard('Expenses', 'Record what the school spends', Icons.account_balance_wallet, () => const ExpensesScreen()),
     HubCard('Set up fees', 'School fee for each section and term', Icons.tune, () => const SetUpFeesScreen()),
+    HubCard('Receipt design', 'Choose how receipts look and the paper size', Icons.receipt_long, () => const ReceiptSettingsScreen()),
     HubCard('Set up levies', 'Prices of each levy, per section and term', Icons.price_change, () => const SetUpFeesScreen(levies: true)),
     HubCard('Assign fees', 'Add extra charges to chosen students', Icons.request_page, () => const AssignFeesScreen()),
     HubCard('Daily collection', "Today's payments in one list", Icons.today, () => const DailyCollectionScreen()),
