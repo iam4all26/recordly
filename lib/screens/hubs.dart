@@ -13,6 +13,7 @@ import 'results_screens.dart';
 import 'skills_screens.dart';
 import 'expenses_screen.dart';
 import 'fee_report_screen.dart';
+import 'fee_sms_screens.dart';
 import 'fees_hub_screens.dart';
 import 'fee_setup_screens.dart';
 import 'fees_screen.dart';
@@ -139,6 +140,7 @@ final List<Hub> adminHubs = [
     HubCard('Assign fees', 'Add extra charges to chosen students', Icons.request_page, () => const AssignFeesScreen()),
     HubCard('Daily collection', "Today's payments in one list", Icons.today, () => const DailyCollectionScreen()),
     HubCard('Debtors', 'Students who still owe fees', Icons.person_search, () => const DebtorsHubScreen()),
+    HubCard('Fee reminder SMS', 'Text parents who owe fees, with a message you can edit', Icons.sms, () => const FeeReminderSmsScreen()),
     const HubCard('Student ledger', 'Full money history of one student', Icons.menu_book),
     HubCard('Bank payments', 'Check bank transfer receipts from parents', Icons.account_balance, () => const BankPaymentsScreen()),
     HubCard('Result PIN fees', 'Fees for result checking PINs', Icons.confirmation_number, () => const PinFeesScreen()),
