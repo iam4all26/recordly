@@ -1,0 +1,3 @@
+Extract at the repo root.
+lib/screens/staff_attendance_screen.dart  multi-reading GPS (up to 25 s, best accuracy kept, early stop), accuracy-aware radius, borderline cases saved and flagged, live "Finding your location" status
+Dart not compiled; only reviewed by reading.

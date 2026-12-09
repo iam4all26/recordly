@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -114,6 +115,11 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     if (mounted) setState(() => _refreshing = false);
   }
 
+  String? _status; // live message while the phone is finding its position
+
+  /// Finds the best position within about 25 seconds. A single GPS reading is often coarse or stale, especially
+  /// indoors or right after the phone wakes up, so several readings are collected and the most accurate one is kept.
+  /// It stops early as soon as a reading is accurate enough or clearly inside the school.
   Future<Position> _position() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw 'Turn on your phone location (GPS) and try again.';
@@ -123,9 +129,60 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
       throw 'Location permission is needed to sign in. Allow it in your phone settings.';
     }
-    return Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)),
-    );
+    Position? best;
+    try {
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null && DateTime.now().difference(last.timestamp).inSeconds.abs() < 90) best = last;
+    } catch (_) {}
+    final done = Completer<void>();
+    late final StreamSubscription<Position> sub;
+    sub = Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.best, distanceFilter: 0),
+    ).listen((p) {
+      if (p.isMocked) {
+        if (!done.isCompleted) done.completeError('A fake location was detected. Turn off mock locations and try again.');
+        return;
+      }
+      if (best == null || p.accuracy < best!.accuracy || best!.timestamp.isBefore(DateTime.now().subtract(const Duration(seconds: 90)))) best = p;
+      if (mounted) setState(() => _status = 'Finding your location... accuracy ${best!.accuracy.round()} m');
+      if (best!.accuracy <= 25 || _clearlyInside(best!)) {
+        if (!done.isCompleted) done.complete();
+      }
+    }, onError: (_) {});
+    try {
+      await done.future.timeout(const Duration(seconds: 25));
+    } on TimeoutException {
+      // use the best reading collected so far
+    } finally {
+      await sub.cancel();
+      if (mounted) setState(() => _status = null);
+    }
+    if (best == null) {
+      try {
+        best = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 10)));
+      } catch (_) {}
+    }
+    if (best == null) throw 'Could not get your location. Go near a window or an open area, wait a few seconds and try again.';
+    return best!;
+  }
+
+  /// The campuses saved on the phone as [lat, lng, radius] lists.
+  List<List<double>> _fences() {
+    final raw = _cfg?['campuses'];
+    if (raw is! List) return [];
+    return raw
+        .whereType<Map>()
+        .map((c) => [(c['lat'] as num).toDouble(), (c['lng'] as num).toDouble(), (c['radius'] as num).toDouble()])
+        .toList();
+  }
+
+  /// True when the whole accuracy circle of the reading is inside a campus (no need to wait for a better reading).
+  bool _clearlyInside(Position p) {
+    if ((_cfg?['geofence'] ?? 'none') == 'none') return false;
+    for (final f in _fences()) {
+      if (_metres(f[0], f[1], p.latitude, p.longitude) + p.accuracy <= f[2]) return true;
+    }
+    return false;
   }
 
   double _metres(double lat1, double lon1, double lat2, double lon2) {
@@ -136,26 +193,29 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
   }
 
-  /// Same rule as the server: inside the radius plus 15 m. Throws the message to show when outside.
-  void _checkPlace(Position p) {
+  /// Same rule as the server: the allowed radius plus 15 m plus the GPS accuracy (at most 100 m).
+  /// Returns null when inside. When outside it returns a short text for the admin, unless the phone is clearly far
+  /// away (more than 100 m beyond the allowed distance even after the accuracy), which is refused with a message.
+  String? _checkPlace(Position p) {
     final kind = (_cfg?['geofence'] ?? 'none').toString();
-    if (kind == 'none') return;
-    final rawCampuses = _cfg?['campuses'];
-    final campuses = rawCampuses is List ? rawCampuses.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
-    if (kind == 'multi') {
-      for (final c in campuses) {
-        final d = _metres((c['lat'] as num).toDouble(), (c['lng'] as num).toDouble(), p.latitude, p.longitude);
-        if (d <= (c['radius'] as num).toDouble() + 15) return;
+    if (kind == 'none') return null;
+    final fences = _fences();
+    if (fences.isEmpty) return null;
+    final acc = p.accuracy.clamp(0, 100).toDouble();
+    double nearest = double.infinity;
+    double allowed = 0;
+    for (final f in fences) {
+      final d = _metres(f[0], f[1], p.latitude, p.longitude);
+      if (d <= f[2] + 15 + acc) return null;
+      if (d < nearest) {
+        nearest = d;
+        allowed = f[2];
       }
-      throw 'You are not located within any registered campus premises. Please move closer.';
     }
-    final c = campuses.isEmpty ? null : campuses.first;
-    if (c == null) return;
-    final radius = (c['radius'] as num).toDouble();
-    final d = _metres((c['lat'] as num).toDouble(), (c['lng'] as num).toDouble(), p.latitude, p.longitude);
-    if (d > radius + 15) {
-      throw 'You are not within school premises. Distance: ${d.round()}m (allowed: ${radius.round()} m).';
+    if (nearest - acc > allowed + 15 + 100) {
+      throw 'You are about ${nearest.round()} m from the school (allowed: ${allowed.round()} m). Move closer and try again.';
     }
+    return 'Outside by GPS: ${nearest.round()} m from school, allowed ${allowed.round()} m, GPS accuracy ${p.accuracy.round()} m';
   }
 
   /// The holiday name for a date, or null. PHP sends an empty list ([]) instead of an empty object when there are no
@@ -186,10 +246,12 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     try {
       final kind = (cfg['geofence'] ?? 'none').toString();
       final body = <String, dynamic>{'action': action};
+      String? phoneNote;
       if (kind != 'none') {
         final p = await _position();
         if (p.isMocked) throw 'A fake location was detected. Turn off mock locations and try again.';
-        _checkPlace(p);
+        phoneNote = _checkPlace(p);
+        body['phone_check'] = phoneNote ?? 'inside';
         body['latitude'] = p.latitude;
         body['longitude'] = p.longitude;
         body['accuracy'] = p.accuracy;
@@ -217,6 +279,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       _result = (action == 'sign_in'
               ? 'You have signed in at $label.'
               : 'You have signed out at $label. Have a great day!') +
+          (phoneNote != null ? ' Your GPS placed you slightly outside the school, so the record is marked for the admin to review.' : '') +
           (_clockTrusted ? '' : ' Your phone clock could not be verified, so this record is marked for the admin to review.');
       // upload in the background; with no connection the record simply waits
       ref.read(syncProvider.notifier).flush().then((_) {
@@ -356,7 +419,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
               icon: _busy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : Icon(state == 'signed_in' ? Icons.logout : Icons.login),
-              label: Text(state == 'signed_in' ? 'Sign out' : 'Sign in'),
+              label: Text(_busy && _status != null ? _status! : (state == 'signed_in' ? 'Sign out' : 'Sign in')),
             ),
           ),
       ]);
