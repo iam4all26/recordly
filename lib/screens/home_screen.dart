@@ -17,6 +17,7 @@ import 'notifications_screen.dart';
 import '../core/theme_mode.dart';
 import 'settings_hub_screen.dart';
 import 'staff_rules_screen.dart';
+import 'platform_message.dart';
 import 'sync_banner.dart';
 import 'setup_screen.dart';
 import 'staff_attendance_screen.dart';
@@ -405,6 +406,7 @@ class _HomeTab extends ConsumerWidget {
               const SyncBanner(),
               if (isStaff) const _SetupBanner(),
               if (isStaff && !profile.isAdmin) const _RulesNotice(),
+              if (isStaff && profile.isAdmin) const PlatformNotice(),
               if (isStaff && profile.can('admin.overview')) const _AdminStats(),
               if (isStaff && !profile.isAdmin && profile.can('attendance.mark'))
                 const _TeacherStats(),
