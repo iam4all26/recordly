@@ -347,21 +347,17 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
                       ),
       ),
       const SizedBox(height: 10),
-      Row(children: [
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: _saving || (_design == _savedDesign && _configured) ? null : _save,
-            icon: const Icon(Icons.check),
-            label: Text(_design == _savedDesign ? '$name is in use' : 'Use $name design'),
-          ),
-        ),
-        const SizedBox(width: 8),
-        OutlinedButton.icon(
-          onPressed: _sampling ? null : _sample,
-          icon: _sampling ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
-          label: const Text('Save PDF'),
-        ),
-      ]),
+      FilledButton.icon(
+        onPressed: _saving || (_design == _savedDesign && _configured) ? null : _save,
+        icon: const Icon(Icons.check),
+        label: Text(_design == _savedDesign ? '$name is in use' : 'Use $name design'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: _sampling ? null : _sample,
+        icon: _sampling ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
+        label: const Text('Save PDF'),
+      ),
     ]);
   }
 

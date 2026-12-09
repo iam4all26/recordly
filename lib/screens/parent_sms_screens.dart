@@ -390,7 +390,7 @@ class _BuySmsScreenState extends ConsumerState<BuySmsScreen> with WidgetsBinding
                       padding: const EdgeInsets.only(top: 6),
                       child: Row(children: [
                         Expanded(child: Text(r, style: t.bodySmall, overflow: TextOverflow.ellipsis)),
-                        OutlinedButton(onPressed: _busy ? null : () => _verify(r), child: const Text('Check payment')),
+                        OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(120, 40)), onPressed: _busy ? null : () => _verify(r), child: const Text('Check payment')),
                       ]),
                     ),
                 ]),
