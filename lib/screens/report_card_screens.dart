@@ -71,7 +71,11 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
   int? _sid, _tid;
   String? _resumption;
   bool _pos = true, _att = true, _psy = true, _aff = true, _pp = false;
-  bool _configured = true, _loading = true, _saving = false;
+  bool _fee = true, _head = true;
+  String _feesPos = 'bottom';
+  String _design = 'classic';
+  List<Map<String, dynamic>> _designs = [];
+  bool _configured = true, _loading = true, _saving = false, _sampling = false;
   String? _error;
 
   AppController get _ctrl => ref.read(appProvider.notifier);
@@ -115,6 +119,11 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
       _psy = s['show_psychomotor'] == true;
       _aff = s['show_affective'] == true;
       _pp = s['show_passport'] == true;
+      _fee = s['show_fees'] != false;
+      _head = s['show_head_comment'] != false;
+      _feesPos = s['fees_position'] == 'top' ? 'top' : 'bottom';
+      _designs = _maps(d['designs']);
+      _design = '${d['design'] ?? 'classic'}';
       for (final c in _fees.values) {
         c.dispose();
       }
@@ -138,6 +147,28 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
     }
   }
 
+  /// A sample report sheet in the chosen design with the current choices, saved as a PDF to open.
+  Future<void> _sample() async {
+    setState(() => _sampling = true);
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'report-cards/design/preview', query: {
+        'design': _design, 'fees': _fee ? 1 : 0, 'head': _head ? 1 : 0, 'pos': _feesPos, 'att': _att ? 1 : 0,
+      }) as Map);
+      final saved = await saveDownload(
+        dialogTitle: 'Save sample report sheet',
+        fileName: '${d['filename']}',
+        allowedExtensions: const ['pdf'],
+        bytes: base64Decode('${d['pdf']}'),
+      );
+      if (saved == null && mounted) _say(context, 'Not saved.');
+    } on ApiException catch (e) {
+      if (mounted) _say(context, e.message);
+    } catch (_) {
+      if (mounted) _say(context, 'Could not make the sample. Check your connection.');
+    }
+    if (mounted) setState(() => _sampling = false);
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
@@ -151,6 +182,10 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
         'show_psychomotor': _psy,
         'show_affective': _aff,
         'show_passport': _pp,
+        'show_fees': _fee,
+        'show_head_comment': _head,
+        'fees_position': _feesPos,
+        'design': _design,
         'section_fees': {for (final e in _fees.entries) '${e.key}': double.tryParse(e.value.text.trim().replaceAll(',', '')) ?? 0},
       });
       _configured = true;
@@ -204,7 +239,53 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show practical skills'), value: _psy, onChanged: (v) => setState(() => _psy = v)),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show character traits'), value: _aff, onChanged: (v) => setState(() => _aff = v)),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show passport photo'), value: _pp, onChanged: (v) => setState(() => _pp = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text("Show head teacher's / principal's remark"), value: _head, onChanged: (v) => setState(() => _head = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show next term fees'), value: _fee, onChanged: (v) => setState(() => _fee = v)),
+            const SizedBox(height: 6),
+            PickField<String>(
+              value: _feesPos,
+              decoration: const InputDecoration(labelText: 'Fees and resumption line', helperText: 'Signatures are always the last thing on the page'),
+              items: const [
+                DropdownMenuItem(value: 'bottom', child: Text('At the bottom, above the signatures')),
+                DropdownMenuItem(value: 'top', child: Text('At the top, under the student details')),
+              ],
+              onChanged: (v) => setState(() => _feesPos = v ?? 'bottom'),
+            ),
+            const SizedBox(height: 16),
+            Text('Report sheet design', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
+            LayoutBuilder(builder: (context, c) {
+              final w = (c.maxWidth - 10) / 2;
+              return Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final d in _designs)
+                  SizedBox(
+                    width: w,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => setState(() => _design = '${d['key']}'),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _design == '${d['key']}' ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor, width: _design == '${d['key']}' ? 2 : 1),
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${d['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text('${d['desc']}', style: t.bodySmall, maxLines: 4, overflow: TextOverflow.ellipsis),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ]);
+            }),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _sampling ? null : _sample,
+              icon: _sampling ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('View sample of this design'),
+            ),
+            const SizedBox(height: 16),
             Text('Next term fees by section', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             if (_sections.isEmpty) const Text('No sections have been set up yet.'),
@@ -392,7 +473,7 @@ class _ReportCardsScreenState extends ConsumerState<ReportCardsScreen> {
                   Text('${(_info!['class'] as Map)['name']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
                   Text('${_students.length} students · ${_info!['subject_count']} subjects'),
-                  Text('Next term fee: ${_naira(_info!['next_term_fee'] as num)}'),
+                  if (_info!['show_fees'] != false) Text('Next term fee: ${_naira(_info!['next_term_fee'] as num)}'),
                   Text('Resumption: ${_info!['resumption_date'] ?? 'Not set'}'),
                 ]),
               ),
@@ -585,10 +666,12 @@ class _ReportCardPreviewScreenState extends ConsumerState<ReportCardPreviewScree
                 Text("Teacher's remark", style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                 Text('${d['teacher_remark']}'),
                 const SizedBox(height: 8),
-                Text('${d['head_title']} remark', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                const Text('Satisfactory result. Please keep the flag flying.'),
-                const SizedBox(height: 8),
-                Text('Next term fees: ${_naira(d['next_term_fee'] as num)}'),
+                if (d['show_head_comment'] != false) ...[
+                  Text('${d['head_title']} remark', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const Text('Satisfactory result. Please keep the flag flying.'),
+                  const SizedBox(height: 8),
+                ],
+                if (d['show_fees'] != false) Text('Next term fees: ${_naira(d['next_term_fee'] as num)}'),
                 Text('Resumption: ${d['resumption_date'] ?? 'To be announced'}'),
               ]),
             ),
