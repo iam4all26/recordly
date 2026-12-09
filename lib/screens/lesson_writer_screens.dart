@@ -44,6 +44,7 @@ class LessonPlannerScreen extends ConsumerStatefulWidget {
 
 class _LessonPlannerScreenState extends ConsumerState<LessonPlannerScreen> {
   List<Map<String, dynamic>> _items = [];
+  String _termName = '';
   bool _loading = true;
   int? _starting;
   String? _error;
@@ -65,6 +66,7 @@ class _LessonPlannerScreenState extends ConsumerState<LessonPlannerScreen> {
     try {
       final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'lessons/scheme',
           query: {'class_id': widget.classId, 'subject_id': widget.subjectId}) as Map);
+      _termName = '${d['term_name'] ?? ''}';
       _items = ((d['items'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } on ApiException catch (e) {
       _error = e.message;
@@ -96,7 +98,7 @@ class _LessonPlannerScreenState extends ConsumerState<LessonPlannerScreen> {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Lesson planner')),
+        appBar: AppBar(title: Text(_termName.isEmpty ? 'Lesson planner' : 'Lesson planner: $_termName')),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null

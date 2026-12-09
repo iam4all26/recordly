@@ -71,6 +71,9 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
   int? _subjectId;
   int? _termId;
   bool _canPickTerm = false;
+  bool _canSetTerm = false;
+  int? _currentTermId; // the term teachers work in (set by the admin)
+  bool _settingTerm = false;
   bool _canWrite = false;
   bool _loading = true;
   bool _loadingWeeksList = false;
@@ -95,7 +98,9 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
       _classes = _maps(d['classes']);
       _terms = _maps(d['terms']);
       _termId = (d['current_term_id'] as num?)?.toInt();
+      _currentTermId = _termId;
       _canPickTerm = d['can_pick_term'] == true;
+      _canSetTerm = d['can_set_term'] == true;
       _canWrite = d['can_write'] == true;
       if (_classes.isNotEmpty) _classId = _classes.first['id'] as int;
       if (mounted) setState(() => _loading = false);
@@ -106,6 +111,77 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
         _error = e.message;
       });
     }
+  }
+
+  String _termName(int? id) {
+    for (final t in _terms) {
+      if ((t['id'] as num?)?.toInt() == id) return '${t['name']}';
+    }
+    return 'Not set';
+  }
+
+  Future<void> _changeTerm() async {
+    final pick = await showModalBottomSheet<int>(
+      context: context,
+      builder: (c) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Term for teachers', style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          const Text('Teachers write and read lesson notes in this term.'),
+          const SizedBox(height: 10),
+          for (final t in _terms)
+            ListTile(
+              title: Text('${t['name']}'),
+              trailing: (t['id'] as num).toInt() == _currentTermId ? const Icon(Icons.check_circle) : null,
+              onTap: () => Navigator.pop(c, (t['id'] as num).toInt()),
+            ),
+        ]),
+      )),
+    );
+    if (pick == null || pick == _currentTermId) return;
+    setState(() => _settingTerm = true);
+    try {
+      await _ctrl.authed('POST', 'lessons/term/set', body: {'term_id': pick});
+      _currentTermId = pick;
+      _termId = pick;
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text('Teachers now work in ${_termName(pick)}.')));
+      }
+      if (_subjectId != null) _loadWeeks();
+    } on ApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save. Check your connection.')));
+    }
+    if (mounted) setState(() => _settingTerm = false);
+  }
+
+  Widget _termBanner(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [
+        Icon(Icons.event_note, color: cs.onPrimaryContainer),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Current term for teachers', style: TextStyle(fontSize: 12, color: cs.onPrimaryContainer)),
+            Text(_termName(_currentTermId), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cs.onPrimaryContainer)),
+          ]),
+        ),
+        if (_canSetTerm)
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+            onPressed: _settingTerm ? null : _changeTerm,
+            child: _settingTerm ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Change'),
+          ),
+      ]),
+    );
   }
 
   Future<void> _loadSubjects() async {
@@ -239,6 +315,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    _termBanner(context),
                     PickField<int>(
                       value: _classId,
                       decoration: const InputDecoration(labelText: 'Class'),
