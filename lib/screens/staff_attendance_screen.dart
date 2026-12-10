@@ -77,6 +77,9 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
           ? AndroidSettings(accuracy: LocationAccuracy.high, distanceFilter: 0, intervalDuration: const Duration(seconds: 2))
           : const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 0);
       _live_sub = Geolocator.getPositionStream(locationSettings: settings).listen((p) {
+        // a coarse tower/Wi-Fi reading (large accuracy) must not replace a better recent one
+        final old = _live;
+        if (old != null && p.accuracy > old.accuracy && DateTime.now().difference(old.timestamp).inSeconds.abs() < 30) return;
         if (mounted) setState(() {
           _live = p;
           _liveProblem = null;
@@ -346,7 +349,8 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
         allowed = f[2];
       }
     }
-    if (nearest - acc > allowed + 15 + 100) {
+    // a reading with accuracy worse than 100 m is too rough to refuse anyone on; it is saved for review instead
+    if (p.accuracy <= 100 && nearest - acc > allowed + 15 + 100) {
       throw 'You are about ${nearest.round()} m from the school (allowed: ${allowed.round()} m). Move closer and try again.';
     }
     return 'Outside by GPS: ${nearest.round()} m from school, allowed ${allowed.round()} m, GPS accuracy ${p.accuracy.round()} m';
