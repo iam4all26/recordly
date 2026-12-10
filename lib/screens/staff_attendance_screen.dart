@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -117,10 +118,15 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
 
   String? _status; // live message while the phone is finding its position
 
-  /// Finds the best position within about 25 seconds. A single GPS reading is often coarse or stale, especially
-  /// indoors or right after the phone wakes up, so several readings are collected and the most accurate one is kept.
-  /// It stops early as soon as a reading is accurate enough or clearly inside the school.
-  Future<Position> _position() async {
+  bool _posStale = false; // true when the position used is an old saved one, not a fresh reading
+
+  /// Finds the phone position quickly. It never waits more than about 10 seconds and it does not throw when no
+  /// reading arrives: it returns null and the sign in is saved for the admin to review instead of failing.
+  /// 1. any saved position is used as a first candidate straight away;
+  /// 2. a quick low-power (network / Wi-Fi) fix and a normal GPS stream run together;
+  /// 3. it stops as soon as a reading puts the phone inside the school by the same rule the server uses, so a
+  ///    phone indoors with a 40 m accuracy signs in in a second or two instead of waiting for a perfect GPS fix.
+  Future<Position?> _position() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw 'Turn on your phone location (GPS) and try again.';
     }
@@ -129,41 +135,68 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
       throw 'Location permission is needed to sign in. Allow it in your phone settings.';
     }
+    _posStale = false;
     Position? best;
+    Position? saved;
     try {
-      final last = await Geolocator.getLastKnownPosition();
-      if (last != null && DateTime.now().difference(last.timestamp).inSeconds.abs() < 90) best = last;
+      saved = await Geolocator.getLastKnownPosition();
     } catch (_) {}
     final done = Completer<void>();
-    late final StreamSubscription<Position> sub;
-    sub = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.best, distanceFilter: 0),
-    ).listen((p) {
+    String? fake;
+    void consider(Position p) {
       if (p.isMocked) {
-        if (!done.isCompleted) done.completeError('A fake location was detected. Turn off mock locations and try again.');
+        fake = 'A fake location was detected. Turn off mock locations and try again.';
+        if (!done.isCompleted) done.complete();
         return;
       }
-      if (best == null || p.accuracy < best!.accuracy || best!.timestamp.isBefore(DateTime.now().subtract(const Duration(seconds: 90)))) best = p;
+      if (best == null || p.accuracy < best!.accuracy) best = p;
       if (mounted) setState(() => _status = 'Finding your location... accuracy ${best!.accuracy.round()} m');
-      if (best!.accuracy <= 25 || _clearlyInside(best!)) {
+      if (_acceptable(best!)) {
         if (!done.isCompleted) done.complete();
       }
-    }, onError: (_) {});
-    try {
-      await done.future.timeout(const Duration(seconds: 25));
-    } on TimeoutException {
-      // use the best reading collected so far
-    } finally {
-      await sub.cancel();
-      if (mounted) setState(() => _status = null);
     }
-    if (best == null) {
+
+    // a fresh saved position (under 2 minutes) can already be enough
+    if (saved != null && DateTime.now().difference(saved.timestamp).inSeconds.abs() < 120) consider(saved);
+
+    StreamSubscription<Position>? sub;
+    if (!done.isCompleted) {
+      final LocationSettings settings = defaultTargetPlatform == TargetPlatform.android
+          ? AndroidSettings(accuracy: LocationAccuracy.high, distanceFilter: 0, intervalDuration: const Duration(seconds: 1))
+          : const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 0);
+      sub = Geolocator.getPositionStream(locationSettings: settings).listen(consider, onError: (_) {});
+      // a quick low-power fix in parallel (network / Wi-Fi), usually back within a second or two
+      Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 6)))
+          .then(consider)
+          .catchError((_) {});
       try {
-        best = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 10)));
-      } catch (_) {}
+        await done.future.timeout(const Duration(seconds: 10));
+      } on TimeoutException {
+        // use the best reading collected so far
+      }
+      await sub.cancel();
     }
-    if (best == null) throw 'Could not get your location. Go near a window or an open area, wait a few seconds and try again.';
-    return best!;
+    if (mounted) setState(() => _status = null);
+    if (fake != null) throw fake!;
+    if (best == null && saved != null) {
+      // nothing fresh arrived: an older saved position is better than failing
+      best = saved;
+      _posStale = true;
+    }
+    return best;
+  }
+
+  /// A reading that is good enough to stop waiting: accurate to 25 m, or (with an accuracy of 80 m or better)
+  /// inside the school by the server rule, which already allows for the accuracy.
+  bool _acceptable(Position p) {
+    if (p.accuracy <= 25) return true;
+    if (_clearlyInside(p)) return true;
+    if (p.accuracy > 80) return false;
+    final acc = p.accuracy.clamp(0, 100).toDouble();
+    for (final f in _fences()) {
+      if (_metres(f[0], f[1], p.latitude, p.longitude) <= f[2] + 15 + acc) return true;
+    }
+    return false;
   }
 
   /// The campuses saved on the phone as [lat, lng, radius] lists.
@@ -249,13 +282,28 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       String? phoneNote;
       if (kind != 'none') {
         final p = await _position();
-        if (p.isMocked) throw 'A fake location was detected. Turn off mock locations and try again.';
-        phoneNote = _checkPlace(p);
-        body['phone_check'] = phoneNote ?? 'inside';
-        body['latitude'] = p.latitude;
-        body['longitude'] = p.longitude;
-        body['accuracy'] = p.accuracy;
-        body['mocked'] = false;
+        if (p == null) {
+          // no reading at all: save the sign in anyway and let the admin review it
+          phoneNote = 'No GPS position could be read on the phone';
+          body['phone_check'] = 'no_gps';
+          body['mocked'] = false;
+        } else {
+          if (p.isMocked) throw 'A fake location was detected. Turn off mock locations and try again.';
+          if (_posStale) {
+            phoneNote = 'Only an older saved position was available';
+            try {
+              final n = _checkPlace(p);
+              if (n != null) phoneNote = '$phoneNote. $n';
+            } catch (_) {}
+          } else {
+            phoneNote = _checkPlace(p);
+          }
+          body['phone_check'] = phoneNote ?? 'inside';
+          body['latitude'] = p.latitude;
+          body['longitude'] = p.longitude;
+          body['accuracy'] = p.accuracy;
+          body['mocked'] = false;
+        }
       }
       if (!_clockTrusted) await ensureTrustedClock(); // one quick attempt so a fresh install can still be verified
       final epoch = _nowEpochMs ~/ 1000;
@@ -279,7 +327,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       _result = (action == 'sign_in'
               ? 'You have signed in at $label.'
               : 'You have signed out at $label. Have a great day!') +
-          (phoneNote != null ? ' Your GPS placed you slightly outside the school, so the record is marked for the admin to review.' : '') +
+          (phoneNote != null ? ' Your phone could not confirm your exact position, so the record is marked for the admin to review.' : '') +
           (_clockTrusted ? '' : ' Your phone clock could not be verified, so this record is marked for the admin to review.');
       // upload in the background; with no connection the record simply waits
       ref.read(syncProvider.notifier).flush().then((_) {
