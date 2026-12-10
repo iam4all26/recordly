@@ -44,6 +44,105 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     _day = _readMap(p.getString('sa_day_v1|$_scope')) ?? {};
     _refresh();
     _checkClock();
+    _startLive();
+  }
+
+  @override
+  void dispose() {
+    _live_sub?.cancel();
+    super.dispose();
+  }
+
+  Position? _live; // latest reading while the screen is open (also makes sign in faster)
+  StreamSubscription<Position>? _live_sub;
+  String? _liveProblem;
+
+  /// Reads the phone position while this screen is open, so the staff member can see where the phone thinks it is
+  /// and the sign in button already has a warm GPS fix. It stops when the screen closes.
+  Future<void> _startLive() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) setState(() => _liveProblem = 'Phone location (GPS) is off.');
+        return;
+      }
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        if (mounted) setState(() => _liveProblem = 'Location permission is not allowed.');
+        return;
+      }
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null && _live == null && mounted) setState(() => _live = last);
+      final LocationSettings settings = defaultTargetPlatform == TargetPlatform.android
+          ? AndroidSettings(accuracy: LocationAccuracy.high, distanceFilter: 0, intervalDuration: const Duration(seconds: 2))
+          : const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 0);
+      _live_sub = Geolocator.getPositionStream(locationSettings: settings).listen((p) {
+        if (mounted) setState(() {
+          _live = p;
+          _liveProblem = null;
+        });
+      }, onError: (_) {});
+    } catch (_) {}
+  }
+
+  /// Shows the phone coordinates next to the school coordinates, the distance and whether the phone is inside.
+  Widget _placeCard() {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final fences = _fences();
+    final names = <String>[];
+    final raw = _cfg?['campuses'];
+    if (raw is List) {
+      for (final c in raw.whereType<Map>()) {
+        names.add((c['name'] ?? 'School').toString());
+      }
+    }
+    final p = _live;
+    String coord(double a, double b) => '${a.toStringAsFixed(6)}, ${b.toStringAsFixed(6)}';
+    String? verdict;
+    Color vc = cs.outline;
+    double? nearest;
+    if (p != null) {
+      final acc = p.accuracy.clamp(0, 100).toDouble();
+      var inside = false;
+      for (final f in fences) {
+        final d = _metres(f[0], f[1], p.latitude, p.longitude);
+        if (nearest == null || d < nearest) nearest = d;
+        if (d <= f[2] + 15 + acc) inside = true;
+      }
+      verdict = inside ? 'Inside the school area' : 'Outside the school area';
+      vc = inside ? Colors.green : cs.error;
+    }
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.my_location, size: 18),
+          const SizedBox(width: 8),
+          Text('Location check', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+        ]),
+        const SizedBox(height: 8),
+        Text('Your phone', style: t.labelMedium),
+        if (p != null) ...[
+          SelectableText(coord(p.latitude, p.longitude), style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Text('GPS accuracy about ${p.accuracy.round()} m', style: t.bodySmall),
+        ] else
+          Text(_liveProblem ?? 'Finding your location...', style: t.bodySmall),
+        const SizedBox(height: 8),
+        for (var i = 0; i < fences.length; i++) ...[
+          Text(names.length > i ? names[i] : 'School', style: t.labelMedium),
+          SelectableText(coord(fences[i][0], fences[i][1]), style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Text('Allowed distance ${fences[i][2].round()} m'
+              '${p != null ? ' | you are ${_metres(fences[i][0], fences[i][1], p.latitude, p.longitude).round()} m away' : ''}',
+              style: t.bodySmall),
+          const SizedBox(height: 6),
+        ],
+        if (verdict != null)
+          Text(verdict, style: t.bodyMedium?.copyWith(color: vc, fontWeight: FontWeight.w800)),
+      ]),
+    );
   }
 
   bool _checkingClock = false;
@@ -158,6 +257,8 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
 
     // a fresh saved position (under 2 minutes) can already be enough
     if (saved != null && DateTime.now().difference(saved.timestamp).inSeconds.abs() < 120) consider(saved);
+    final warm = _live;
+    if (warm != null && DateTime.now().difference(warm.timestamp).inSeconds.abs() < 20) consider(warm);
 
     StreamSubscription<Position>? sub;
     if (!done.isCompleted) {
@@ -454,6 +555,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
             ]),
           ),
         ),
+        if ((cfg['geofence'] ?? 'none') != 'none' && _fences().isNotEmpty) _placeCard(),
         const SizedBox(height: 16),
         if (state == 'holiday')
           Text('Today is a holiday (${holiday ?? ''}). Attendance not required.')
