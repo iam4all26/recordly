@@ -322,6 +322,7 @@ class PickField<T> extends StatelessWidget {
   final InputDecoration decoration;
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?>? onChanged;
+  final VoidCallback? onClear; // when set and a value is chosen, an x button clears it (for optional fields)
   final bool isExpanded; // kept for easy switching from DropdownButtonFormField; the field is always full width
 
   const PickField({
@@ -330,6 +331,7 @@ class PickField<T> extends StatelessWidget {
     this.decoration = const InputDecoration(),
     required this.items,
     this.onChanged,
+    this.onClear,
     this.isExpanded = true,
   });
 
@@ -366,8 +368,19 @@ class PickField<T> extends StatelessWidget {
         isEmpty: i < 0,
         decoration: decoration.copyWith(
           enabled: enabled,
-          suffixIcon: Icon(Icons.keyboard_arrow_down_rounded,
-              color: enabled ? cs.onSurfaceVariant : cs.onSurface.withValues(alpha: 0.38)),
+          suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (onClear != null && i >= 0 && enabled)
+              IconButton(
+                tooltip: 'Clear',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, size: 20, color: cs.onSurfaceVariant),
+                onPressed: onClear,
+              ),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Icon(Icons.keyboard_arrow_down_rounded, color: enabled ? cs.onSurfaceVariant : cs.onSurface.withValues(alpha: 0.38)),
+            ),
+          ]),
         ),
         child: Text(
           i < 0 ? '' : labelOf(items[i]),

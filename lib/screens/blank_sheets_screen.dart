@@ -106,7 +106,13 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
               const SizedBox(height: 14),
               PickField<int>(
                 value: _classId,
-                decoration: InputDecoration(labelText: 'Class (optional)', suffixIcon: _classId == null ? null : IconButton(icon: const Icon(Icons.clear), onPressed: () { _classId = null; _picked.clear(); _subjectId = null; _load(); })),
+                decoration: const InputDecoration(labelText: 'Class (optional)'),
+                onClear: () {
+                  _classId = null;
+                  _picked.clear();
+                  _subjectId = null;
+                  _load();
+                },
                 items: [for (final c in _classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
                 onChanged: (v) {
                   _classId = v;
@@ -146,6 +152,7 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
                 PickField<int>(
                   value: _subjectId,
                   decoration: const InputDecoration(labelText: 'Subject (optional)'),
+                  onClear: () => setState(() => _subjectId = null),
                   items: [for (final s in _subjects) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
                   onChanged: (v) => setState(() => _subjectId = v),
                 )
