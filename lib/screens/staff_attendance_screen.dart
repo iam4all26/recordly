@@ -174,9 +174,23 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
   int get _tz => (_cfg?['tz_offset'] as num?)?.toInt() ?? 3600;
   /// The tamper-checked clock when it is available; otherwise the phone clock corrected by the server time measured
   /// at the last download. Changing the phone's clock does not move the tamper-checked clock.
+  int? _freshOffsetAt; // phone time (ms) when the server time was last downloaded successfully
+
   int? get _trustedMs {
     try {
-      if (TrustedTime.isTrusted) return TrustedTime.now().millisecondsSinceEpoch;
+      if (TrustedTime.isTrusted) {
+        final t = TrustedTime.now().millisecondsSinceEpoch;
+        final dev = DateTime.now().millisecondsSinceEpoch;
+        // The tamper-checked clock can fall behind after the phone sleeps for hours. When it disagrees with the
+        // phone by more than 5 minutes, use the server time downloaded in the last 15 minutes instead; with no
+        // recent server time, fall back to the phone clock, which the server then marks for review.
+        if ((t - dev).abs() > 5 * 60 * 1000) {
+          final f = _freshOffsetAt;
+          if (f != null && dev - f < 15 * 60 * 1000) return dev + _offsetMs;
+          return null;
+        }
+        return t;
+      }
     } catch (_) {}
     return null;
   }
@@ -204,6 +218,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
     try {
       final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'staff-attendance/config') as Map);
       d['offset_ms'] = ((d['server_epoch'] as num).toInt() * 1000) - DateTime.now().millisecondsSinceEpoch;
+      _freshOffsetAt = DateTime.now().millisecondsSinceEpoch;
       _cfg = d;
       await ref.read(prefsProvider).setString('sa_cfg_v1|$_scope', jsonEncode(d));
       // the server's view of today replaces ours only when nothing is waiting to upload
