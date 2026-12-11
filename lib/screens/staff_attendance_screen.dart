@@ -113,8 +113,16 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
         if (nearest == null || d < nearest) nearest = d;
         if (d <= f[2] + 15 + acc) inside = true;
       }
-      verdict = inside ? 'Inside the school area' : 'Outside the school area';
-      vc = inside ? Colors.green : cs.error;
+      var withinRadius = false;
+      for (final f in fences) {
+        if (_metres(f[0], f[1], p.latitude, p.longitude) <= f[2]) withinRadius = true;
+      }
+      verdict = withinRadius
+          ? 'Inside the school area'
+          : inside
+              ? 'Probably inside (GPS accuracy is low)'
+              : 'Outside the school area';
+      vc = withinRadius ? Colors.green : inside ? Colors.orange : cs.error;
     }
     return Container(
       margin: const EdgeInsets.only(top: 16),
@@ -400,7 +408,8 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       final kind = (cfg['geofence'] ?? 'none').toString();
       final body = <String, dynamic>{'action': action};
       String? phoneNote;
-      if (kind != 'none') {
+      if (kind != 'none' && action == 'sign_in') {
+        // only signing in needs the phone position; signing out works from anywhere
         final p = await _position();
         if (p == null) {
           // no reading at all: save the sign in anyway and let the admin review it
@@ -558,7 +567,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
               ]),
               if (cfg['geofence'] == 'single' && radius is num) ...[
                 const SizedBox(height: 6),
-                Text('You must be within ${radius.round()} m of the school.'),
+                Text('You must be within ${radius.round()} m of the school to sign in. Signing out works from anywhere.'),
               ],
               if (cfg['geofence'] == 'multi') ...[
                 const SizedBox(height: 6),
@@ -574,7 +583,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
             ]),
           ),
         ),
-        if ((cfg['geofence'] ?? 'none') != 'none' && _fences().isNotEmpty) _placeCard(),
+        if ((cfg['geofence'] ?? 'none') != 'none' && _fences().isNotEmpty && state != 'signed_in' && state != 'completed') _placeCard(),
         const SizedBox(height: 16),
         if (state == 'holiday')
           Text('Today is a holiday (${holiday ?? ''}). Attendance not required.')
@@ -584,6 +593,7 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
           SizedBox(
             height: 56,
             child: FilledButton.icon(
+              style: state == 'signed_in' ? FilledButton.styleFrom(backgroundColor: const Color(0xFFC62828), foregroundColor: Colors.white) : null,
               onPressed: _busy ? null : () => _sign(state == 'signed_in' ? 'sign_out' : 'sign_in'),
               icon: _busy
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
