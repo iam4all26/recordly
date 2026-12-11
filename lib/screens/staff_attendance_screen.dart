@@ -373,7 +373,8 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       }
     }
     // a reading with accuracy worse than 100 m is too rough to refuse anyone on; it is saved for review instead
-    if (p.accuracy <= 100 && nearest - acc > allowed + 15 + 100) {
+    final flagOnly = (_cfg?['enforce'] ?? 'block') == 'flag'; // the admin chose to mark outside sign ins for review, not refuse them
+    if (!flagOnly && p.accuracy <= 100 && nearest - acc > allowed + 15 + 100) {
       throw 'You are about ${nearest.round()} m from the school (allowed: ${allowed.round()} m). Move closer and try again.';
     }
     return 'Outside by GPS: ${nearest.round()} m from school, allowed ${allowed.round()} m, GPS accuracy ${p.accuracy.round()} m';
