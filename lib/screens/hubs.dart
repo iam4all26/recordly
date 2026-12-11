@@ -48,6 +48,7 @@ import 'reports_screens.dart';
 import 'transcripts_screen.dart';
 import 'students_extra_screens.dart';
 import 'students_records_screen.dart';
+import 'attendance_tools_screens.dart';
 import 'widgets.dart';
 
 /// One page inside a hub. [build] is null while the page is not in the app yet.
@@ -118,6 +119,8 @@ final List<Hub> adminHubs = [
     HubCard('Staff sign in', 'Sign in and out with your location', Icons.location_on, () => const StaffAttendanceScreen()),
     HubCard('Attendance records', 'Who signed in, was late or absent, by term', Icons.fact_check, () => const StaffAttendanceReportScreen()),
     HubCard('Manual attendance', 'Mark or correct staff attendance for any day', Icons.edit_calendar, () => const StaffManualAttendanceScreen()),
+    HubCard('Gate scanner', 'Scan staff ID cards to sign staff in or out', Icons.qr_code_scanner, () => const GateScannerScreen()),
+    HubCard('Attendance rule', 'Block or flag staff who sign in outside the school', Icons.rule, () => const AttendanceRuleScreen()),
     HubCard('Rules and regulations', 'Staff rules and who has acknowledged them', Icons.gavel, () => const StaffRulesScreen()),
     HubCard('Duty roster', 'Teacher duty assignments', Icons.assignment_ind, () => const DutyRosterScreen()),
     HubCard('Salaries', 'Salary levels and each staff member\'s salary', Icons.wallet, () => const SalaryScreen()),
