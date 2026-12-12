@@ -8,7 +8,6 @@ import 'admit_student_screen.dart';
 import 'admissions_receipts_screens.dart';
 import 'store_ledger_screens.dart';
 import 'archive_gender_screens.dart';
-import 'school_settings_screens.dart';
 import 'comms_screens.dart';
 import 'parent_sms_screens.dart';
 import 'receipt_settings_screen.dart';
@@ -188,9 +187,6 @@ final List<Hub> adminHubs = [
   Hub('Messages and SMS', 'Talk to parents and staff', Icons.chat, [
     HubCard('Notifications', 'Alerts sent to you', Icons.notifications, () => const NotificationsScreen()),
     HubCard('SMS settings', 'Sender name, balance, test message', Icons.sms, () => const SettingsSmsScreen()),
-    HubCard('Email system', 'Check that school emails are being delivered', Icons.mail_outline, () => const EmailSettingsScreen()),
-    HubCard('Voice assistant', 'Spoken welcome briefing on the website', Icons.record_voice_over, () => const VoiceSettingsScreen()),
-    HubCard('Public website', 'Headings, about text, contacts and social links', Icons.public, () => const PublicWebsiteScreen()),
     HubCard('Announcements', 'Broadcast to parents and students', Icons.campaign, () => const AnnouncementsScreen()),
     HubCard('Send bulk SMS', 'Text many parents at once', Icons.send, () => const BulkSmsScreen()),
     HubCard('SMS history', 'Messages already sent', Icons.history, () => const SmsHistoryScreen()),
