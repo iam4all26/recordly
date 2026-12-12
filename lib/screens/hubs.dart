@@ -7,6 +7,8 @@ import 'admin_overview_screen.dart';
 import 'admit_student_screen.dart';
 import 'admissions_receipts_screens.dart';
 import 'store_ledger_screens.dart';
+import 'archive_gender_screens.dart';
+import 'school_settings_screens.dart';
 import 'comms_screens.dart';
 import 'parent_sms_screens.dart';
 import 'receipt_settings_screen.dart';
@@ -114,6 +116,7 @@ final List<Hub> adminHubs = [
     HubCard('Student logins', 'Rename, move class or reset passwords', Icons.key, () => const StudentLoginsScreen()),
     HubCard('Prefects', 'Appoint and manage prefects', Icons.star, () => const PrefectsScreen()),
     HubCard('Student ID cards', 'Print student ID cards', Icons.badge, () => const StudentIdCardsScreen()),
+    HubCard('Smart gender sync', 'Fill in student gender from first names', Icons.auto_fix_high, () => const GenderSyncScreen()),
   ]),
   Hub('Staff and payroll', 'Staff accounts, salaries, loans and leave', Icons.badge, [
     HubCard('Staff accounts', 'Add staff, roles, photos, ID cards, lock or disable', Icons.manage_accounts, () => const ManageStaffScreen()),
@@ -179,11 +182,15 @@ final List<Hub> adminHubs = [
     HubCard('Blank sheets', 'Blank report sheet, broadsheet and score sheet PDFs', Icons.print, () => const BlankSheetsScreen()),
     HubCard('Result PINs', 'Generate and manage result checking PINs', Icons.pin, () => const PinsScreen()),
     HubCard('Transcripts', 'Print a student transcript', Icons.article, () => const TranscriptsScreen()),
+    HubCard('Archived reports', 'Report cards saved earlier, as PDF', Icons.archive, () => const ArchivedReportsScreen()),
     const HubCard('CBT exams', 'Create and schedule computer-based exams', Icons.computer),
   ]),
   Hub('Messages and SMS', 'Talk to parents and staff', Icons.chat, [
     HubCard('Notifications', 'Alerts sent to you', Icons.notifications, () => const NotificationsScreen()),
     HubCard('SMS settings', 'Sender name, balance, test message', Icons.sms, () => const SettingsSmsScreen()),
+    HubCard('Email system', 'Check that school emails are being delivered', Icons.mail_outline, () => const EmailSettingsScreen()),
+    HubCard('Voice assistant', 'Spoken welcome briefing on the website', Icons.record_voice_over, () => const VoiceSettingsScreen()),
+    HubCard('Public website', 'Headings, about text, contacts and social links', Icons.public, () => const PublicWebsiteScreen()),
     HubCard('Announcements', 'Broadcast to parents and students', Icons.campaign, () => const AnnouncementsScreen()),
     HubCard('Send bulk SMS', 'Text many parents at once', Icons.send, () => const BulkSmsScreen()),
     HubCard('SMS history', 'Messages already sent', Icons.history, () => const SmsHistoryScreen()),
