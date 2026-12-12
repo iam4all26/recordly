@@ -5,6 +5,8 @@ import 'admin_leaves_screen.dart';
 import 'blank_sheets_screen.dart';
 import 'admin_overview_screen.dart';
 import 'admit_student_screen.dart';
+import 'admissions_receipts_screens.dart';
+import 'store_ledger_screens.dart';
 import 'comms_screens.dart';
 import 'parent_sms_screens.dart';
 import 'receipt_settings_screen.dart';
@@ -143,8 +145,10 @@ final List<Hub> adminHubs = [
     HubCard('Assign fees', 'Add extra charges to chosen students', Icons.request_page, () => const AssignFeesScreen()),
     HubCard('Daily collection', "Today's payments in one list", Icons.today, () => const DailyCollectionScreen()),
     HubCard('Debtors', 'Students who still owe fees', Icons.person_search, () => const DebtorsHubScreen()),
+    HubCard('Track admissions', 'Levies paid by new students, per term', Icons.how_to_reg, () => const TrackAdmissionsScreen()),
+    HubCard('Manual receipts', 'Print numbered receipt books to fill by hand', Icons.receipt, () => const ManualReceiptsScreen()),
     HubCard('Fee reminder SMS', 'Text parents who owe fees, with a message you can edit', Icons.sms, () => const FeeReminderSmsScreen()),
-    const HubCard('Student ledger', 'Full money history of one student', Icons.menu_book),
+    HubCard('Student ledger', 'Store credit, hostel, transport and library debts', Icons.menu_book, () => const StudentLedgerScreen()),
     HubCard('Bank payments', 'Check bank transfer receipts from parents', Icons.account_balance, () => const BankPaymentsScreen()),
     HubCard('Result PIN fees', 'Fees for result checking PINs', Icons.confirmation_number, () => const PinFeesScreen()),
     HubCard('Audit log', 'Who changed what in finance', Icons.fact_check_outlined, () => const AuditLogScreen()),
@@ -186,11 +190,11 @@ final List<Hub> adminHubs = [
     HubCard('Buy SMS units', 'Top up your SMS balance', Icons.shopping_cart, () => const BuySmsScreen()),
     HubCard('Parent messages', 'Read messages from parents', Icons.mail, () => const ParentMessagesScreen()),
   ]),
-  const Hub('Facilities', 'Hostel, transport, library, store and gate', Icons.domain, [
+  Hub('Facilities', 'Hostel, transport, library, store and gate', Icons.domain, [
     HubCard('Hostel', 'Rooms and allocation', Icons.hotel),
     HubCard('Transport', 'Routes and subscriptions', Icons.directions_bus),
     HubCard('Library', 'Books and loans', Icons.local_library),
-    HubCard('Store', 'Items, stock and sales', Icons.inventory_2),
+    HubCard('Store', 'Items, stock and sales', Icons.inventory_2, () => const StoreScreen()),
     HubCard('Security gate', 'Gate entry and exit log', Icons.security),
   ]),
 ];
