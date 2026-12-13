@@ -30,9 +30,10 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
     onPrimaryContainer: Color.lerp(primary, light ? Colors.black : Colors.white, light ? 0.45 : 0.6),
     surfaceTint: Colors.transparent,
   );
-  final page = light ? const Color(0xFFF4F6FC) : scheme.surface;
-  final cardColor = light ? Colors.white : scheme.surfaceContainerHighest.withValues(alpha: 0.5);
-  final border = scheme.outlineVariant.withValues(alpha: light ? 0.6 : 0.4);
+  // Light: a faint cool page. Dark: deep midnight with a breath of the school's colour.
+  final page = light ? const Color(0xFFF4F6FC) : Color.lerp(const Color(0xFF0A0A14), primary, 0.10)!;
+  final cardColor = light ? Colors.white : Color.lerp(const Color(0xFF14131F), primary, 0.14)!.withValues(alpha: 0.92);
+  final border = light ? scheme.outlineVariant.withValues(alpha: 0.6) : primary.withValues(alpha: 0.28);
 
   OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),

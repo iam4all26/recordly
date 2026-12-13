@@ -197,6 +197,49 @@ const List<Color> kAccents = [
 
 Color accentAt(int i) => kAccents[i % kAccents.length];
 
+/// A solid, glossy colour tile with a white icon: the look of the module lists and the home grid.
+class ColorTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double size;
+  const ColorTile(this.icon, {super.key, required this.color, this.size = 48});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(color, Colors.white, 0.24)!, color, Color.lerp(color, Colors.black, 0.16)!],
+          stops: const [0.0, 0.5, 1.0],
+        ),
+        borderRadius: BorderRadius.circular(size * 0.32),
+        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.32), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: Icon(icon, color: Colors.white, size: size * 0.5),
+    );
+  }
+}
+
+/// The small rounded arrow at the end of a module row.
+class ChevronPill extends StatelessWidget {
+  const ChevronPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme.primary;
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(11)),
+      child: Icon(Icons.chevron_right, size: 20, color: c),
+    );
+  }
+}
+
 /// A round-cornered icon with a tinted background.
 class AccentIcon extends StatelessWidget {
   final IconData icon;
@@ -252,7 +295,7 @@ class StatTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(children: [
-            AccentIcon(icon, color: color, size: 38),
+            ColorTile(icon, color: color, size: 38),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

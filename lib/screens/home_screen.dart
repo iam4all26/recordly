@@ -269,9 +269,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           _MoreTab(tiles: tiles),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: _FloatingNav(
+        destinations: destinations,
         selectedIndex: _tab == 0 ? 0 : moreIndex,
-        onDestinationSelected: (i) {
+        onQuick: tiles.any((x) => _screenFor(x, isStaff) != null) ? () => _showQuickSheet(context, tiles, isStaff) : null,
+        onSelected: (i) {
           if (i == 0) {
             setState(() => _tab = 0);
           } else if (i == moreIndex) {
@@ -280,10 +282,148 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _openTile(context, shortcuts[i - 1], isStaff);
           }
         },
-        destinations: destinations,
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Floating navigation bar
+// ---------------------------------------------------------------------------
+
+/// Rounded bar that floats above the page: the active item is a filled pill in the school's colour
+/// and the round button in the middle opens every page that already works.
+class _FloatingNav extends StatelessWidget {
+  final List<NavigationDestination> destinations;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final VoidCallback? onQuick;
+  const _FloatingNav({required this.destinations, required this.selectedIndex, required this.onSelected, this.onQuick});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final card = Theme.of(context).cardTheme.color ?? cs.surface;
+    final split = destinations.length ~/ 2 + (destinations.length.isOdd ? 0 : 0); // plus button goes in the middle
+    Widget item(int i) {
+      final d = destinations[i];
+      final on = i == selectedIndex;
+      final fg = on ? cs.onPrimary : cs.onSurfaceVariant;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSelected(i),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              gradient: on ? brandGradient(cs) : null,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: on ? [BoxShadow(color: cs.primary.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 5))] : null,
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              IconTheme(
+                data: IconThemeData(color: fg, size: 23),
+                child: (on && d.selectedIcon != null) ? d.selectedIcon! : d.icon,
+              ),
+              const SizedBox(height: 3),
+              Text(d.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 10.5, fontWeight: on ? FontWeight.w800 : FontWeight.w600)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    final kids = <Widget>[];
+    for (var i = 0; i < destinations.length; i++) {
+      if (i == split && onQuick != null) {
+        kids.add(Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: GestureDetector(
+            onTap: onQuick,
+            child: Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: brandGradient(cs),
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFFFC83D), width: 2.5),
+                boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.45), blurRadius: 16, offset: const Offset(0, 6))],
+              ),
+              child: Icon(Icons.add, color: cs.onPrimary, size: 30),
+            ),
+          ),
+        ));
+      }
+      kids.add(item(i));
+    }
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: cs.primary.withValues(alpha: 0.14)),
+            boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.22), blurRadius: 26, offset: const Offset(0, 10))],
+          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: kids),
+        ),
+      ),
+    );
+  }
+}
+
+/// Everything that already works, as big colour tiles, opened from the round button in the bar.
+void _showQuickSheet(BuildContext context, List<_Tile> tiles, bool isStaff) {
+  final ready = tiles.where((x) => _screenFor(x, isStaff) != null).toList();
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Quick actions', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 4,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.82,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (var i = 0; i < ready.length; i++)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _openTile(context, ready[i], isStaff);
+                    },
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      ColorTile(ready[i].icon, color: accentAt(i), size: 48),
+                      const SizedBox(height: 6),
+                      _FixedLabel(
+                        _shortLabels[ready[i].cap] ?? ready[i].label,
+                        style: Theme.of(ctx).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.15),
+                      ),
+                    ]),
+                  ),
+              ],
+            ),
+          ]),
+        ),
+      ),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -390,10 +530,20 @@ class _HomeTab extends ConsumerWidget {
                           DateTime.now().hour < 12 ? 'Good morning,' : (DateTime.now().hour < 17 ? 'Good afternoon,' : 'Good evening,'),
                           style: const TextStyle(color: Colors.white70, fontSize: 12),
                         ),
-                        Text(profile.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: t.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                        Row(children: [
+                          Flexible(
+                            child: Text(profile.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20)),
+                            child: Text(profile.roleLabel, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                          ),
+                        ]),
                         if (period.isNotEmpty)
                           Text(period, style: const TextStyle(color: Colors.white70, fontSize: 11)),
                       ]),
@@ -477,7 +627,7 @@ class _QuickAction extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(children: [
-          AccentIcon(tile.icon, color: color, size: 58),
+          ColorTile(tile.icon, color: color, size: 58),
           const SizedBox(height: 6),
           _FixedLabel(
             _shortLabels[tile.cap] ?? tile.label,
@@ -509,7 +659,7 @@ class _TileCard extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AccentIcon(tile.icon, color: color, size: 38),
+                ColorTile(tile.icon, color: color, size: 40),
                 const SizedBox(height: 6),
                 _FixedLabel(
                   tile.label,
@@ -544,7 +694,7 @@ class _AdminStats extends ConsumerWidget {
         return Padding(
           padding: const EdgeInsets.only(top: 4, bottom: 10),
           child: SizedBox(
-          height: 62,
+          height: 66,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: items.length,

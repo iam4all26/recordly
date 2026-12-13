@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
 import 'admin_leaves_screen.dart';
@@ -242,11 +243,21 @@ class _AdminHubsState extends State<AdminHubs> {
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(
+      Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14), blurRadius: 16, offset: const Offset(0, 6))],
+        ),
+        child: TextField(
         controller: _search,
         onChanged: (v) => setState(() => _q = v.trim()),
         decoration: InputDecoration(
-          hintText: 'Search a page, e.g. promote, payroll, staff',
+          filled: true,
+          fillColor: Theme.of(context).cardTheme.color,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
+          hintText: 'Search students, fees, reports, etc...',
           prefixIcon: const Icon(Icons.search),
           suffixIcon: _q.isEmpty
               ? null
@@ -258,8 +269,8 @@ class _AdminHubsState extends State<AdminHubs> {
                   },
                 ),
         ),
-      ),
-      const SizedBox(height: 10),
+      )),
+      const SizedBox(height: 16),
       if (q.isNotEmpty) ...[
         if (matches.isEmpty)
           const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Nothing matches that. Try another word.')))
@@ -269,7 +280,7 @@ class _AdminHubsState extends State<AdminHubs> {
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
                 child: ListTile(
-                  leading: AccentIcon(m.value.icon, color: accentAt(adminHubs.indexOf(m.key)), size: 40),
+                  leading: ColorTile(m.value.icon, color: accentAt(adminHubs.indexOf(m.key) + 1), size: 42),
                   title: Text(m.value.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('${m.key.title}${m.value.ready ? '' : '  |  Coming soon'}'),
                   trailing: const Icon(Icons.chevron_right),
@@ -278,35 +289,37 @@ class _AdminHubsState extends State<AdminHubs> {
               ),
             ),
       ] else ...[
-        GridView.count(
-          crossAxisCount: 3,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.1,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
+        _tileRows([
+          (
+            2,
             _GridTile(
               icon: Icons.dashboard,
               title: 'School overview',
-              color: accentAt(0),
+              color: Theme.of(context).colorScheme.primary,
+              featured: true,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminOverviewScreen())),
             ),
-            for (var i = 0; i < adminHubs.length; i++)
+          ),
+          for (var i = 0; i < adminHubs.length; i++)
+            (
+              1,
               _GridTile(
                 icon: adminHubs[i].icon,
                 title: adminHubs[i].title,
                 color: accentAt(i + 1),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HubScreen(hub: adminHubs[i], color: accentAt(i + 1)))),
               ),
+            ),
+          (
+            1,
             _GridTile(
               icon: Icons.settings_applications,
               title: 'School settings',
-              color: accentAt(0),
+              color: accentAt(1),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsHubScreen())),
             ),
-          ],
-        ),
+          ),
+        ]),
       ],
     ]);
   }
@@ -317,24 +330,58 @@ class _GridTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final Color color;
+  final bool featured;
   final VoidCallback onTap;
-  const _GridTile({required this.icon, required this.title, required this.color, required this.onTap});
+  const _GridTile({required this.icon, required this.title, required this.color, required this.onTap, this.featured = false});
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    if (featured) {
+      // The highlighted tile: the school's own gradient, white text.
+      return Container(
+        decoration: BoxDecoration(
+          gradient: brandGradient(cs),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 8))],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Icon(icon, color: Colors.white, size: 34),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: Text(title, maxLines: 2, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800, height: 1.15))),
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), shape: BoxShape.circle),
+                    child: const Icon(Icons.chevron_right, color: Colors.white, size: 20),
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
-            AccentIcon(icon, color: color, size: 44),
+            ColorTile(icon, color: color, size: 42),
             const SizedBox(height: 8),
-            Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.15)),
+            Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.15, fontSize: 11.5)),
           ]),
         ),
       ),
@@ -342,7 +389,39 @@ class _GridTile extends StatelessWidget {
   }
 }
 
-/// The pages of one hub: ready ones first, then the ones still to come.
+/// Lays tiles out on a four-column grid; each entry says how many columns it takes (1 or 2).
+Widget _tileRows(List<(int, Widget)> items) {
+  return LayoutBuilder(builder: (context, box) {
+    const gap = 10.0;
+    final col = (box.maxWidth - gap * 3) / 4;
+    final rows = <Widget>[];
+    var row = <(int, Widget)>[];
+    var used = 0;
+    void flush() {
+      if (row.isEmpty) return;
+      final kids = <Widget>[];
+      for (final e in row) {
+        if (kids.isNotEmpty) kids.add(const SizedBox(width: gap));
+        kids.add(SizedBox(width: col * e.$1 + gap * (e.$1 - 1), child: e.$2));
+      }
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: gap),
+        child: SizedBox(height: 104, child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: kids)),
+      ));
+      row = [];
+      used = 0;
+    }
+    for (final e in items) {
+      if (used + e.$1 > 4) flush();
+      row.add(e);
+      used += e.$1;
+    }
+    flush();
+    return Column(children: rows);
+  });
+}
+
+/// The pages of one hub: a gradient header, a few figures, then one big row per page.
 class HubScreen extends StatelessWidget {
   final Hub hub;
   final Color color;
@@ -354,63 +433,136 @@ class HubScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final ready = hub.cards.where((c) => c.ready).toList();
     final soon = hub.cards.where((c) => !c.ready).toList();
-    Widget card(HubCard c) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Opacity(
-          opacity: c.ready ? 1 : 0.6,
+
+    Widget stat(IconData icon, Color c, String value, String label) => Expanded(
           child: Card(
-            child: ListTile(
-              leading: AccentIcon(c.icon, color: color, size: 42),
-              title: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(c.subtitle),
-              trailing: c.ready
-                  ? const Icon(Icons.chevron_right)
-                  : Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: cs.outline.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
-                      child: Text('Soon', style: t.labelSmall?.copyWith(fontWeight: FontWeight.w700)),
-                    ),
-              onTap: () => openHubCard(context, c),
-            ),
-          ),
-        ));
-    return Scaffold(
-      appBar: AppBar(title: Text(hub.title)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          FadeSlideIn(
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: brandGradient(cs),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 10))],
-              ),
-              child: Row(children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(18)),
-                  child: Icon(hub.icon, color: Colors.white, size: 28),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(hub.subtitle, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
-                    const SizedBox(height: 4),
-                    Text('${ready.length} pages', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                  ]),
-                ),
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ColorTile(icon, color: c, size: 32),
+                const SizedBox(height: 6),
+                Text(value, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall),
               ]),
             ),
           ),
-          for (var i = 0; i < ready.length; i++) FadeSlideIn(index: i, child: card(ready[i])),
-          if (soon.isNotEmpty) ...[
-            const SectionTitle('Coming soon'),
-            for (final c in soon) card(c),
-          ],
+        );
+
+    Widget card(HubCard c, int i) {
+      final tint = i == 0 ? cs.primary : accentAt(i);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Opacity(
+          opacity: c.ready ? 1 : 0.6,
+          child: Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => openHubCard(context, c),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+                child: Row(children: [
+                  ColorTile(c.icon, color: tint, size: 54),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(c.title, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                      const SizedBox(height: 2),
+                      Text(c.subtitle, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.3)),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
+                  c.ready
+                      ? const ChevronPill()
+                      : Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: cs.outline.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+                          child: Text('Soon', style: t.labelSmall?.copyWith(fontWeight: FontWeight.w700)),
+                        ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          // Header: deep gradient, back button, big title and a large faded picture of the hub.
+          AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: brandGradient(cs),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+                child: Stack(children: [
+                  Positioned(right: -30, top: -40, child: Container(width: 200, height: 200, decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.09), shape: BoxShape.circle))),
+                  Positioned(right: 18, bottom: 6, child: Icon(hub.icon, size: 120, color: Colors.white.withValues(alpha: 0.22))),
+                  Positioned(right: 62, top: 56, child: Icon(hub.icon, size: 52, color: Colors.white.withValues(alpha: 0.9))),
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 26),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Material(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => Navigator.of(context).maybePop(),
+                            child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(hub.title, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800, height: 1.1)),
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 110),
+                          child: Text(hub.subtitle, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.35)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              FadeSlideIn(
+                child: Row(children: [
+                  stat(Icons.apps, cs.primary, '${hub.cards.length}', 'Pages'),
+                  const SizedBox(width: 10),
+                  stat(Icons.check_circle, accentAt(1), '${ready.length}', 'Ready'),
+                  if (soon.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    stat(Icons.schedule, accentAt(2), '${soon.length}', 'Coming soon'),
+                  ],
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 18, bottom: 12),
+                child: Row(children: [
+                  Container(width: 5, height: 20, decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(3))),
+                  const SizedBox(width: 8),
+                  Text('Manage ${hub.title}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                ]),
+              ),
+              for (var i = 0; i < ready.length; i++) FadeSlideIn(index: i, child: card(ready[i], i)),
+              if (soon.isNotEmpty) ...[
+                const SectionTitle('Coming soon'),
+                for (var i = 0; i < soon.length; i++) card(soon[i], ready.length + i),
+              ],
+            ]),
+          ),
         ],
       ),
     );
