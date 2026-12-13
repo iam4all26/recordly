@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/pdf_export.dart';
 import '../core/state.dart';
+import 'lesson_html.dart';
 import 'lesson_writer_screens.dart';
 import 'widgets.dart';
 
@@ -721,7 +722,9 @@ class _LessonNoteScreenState extends ConsumerState<LessonNoteScreen> {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5)),
                 ),
-                child: LessonNoteBody(t['text'].toString()),
+                child: (t['html'] ?? '').toString().trim().isNotEmpty
+                    ? LessonHtml(t['html'].toString())
+                    : LessonNoteBody(t['text'].toString()),
               ),
             ],
           ),
