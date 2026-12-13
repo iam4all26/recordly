@@ -269,21 +269,13 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
         onChanged: (_) => setState(() => _dirty = true),
         decoration: InputDecoration(
-          labelText: '$label ($max)',
+          labelText: label,
+          suffixText: '/$max',
           floatingLabelBehavior: FloatingLabelBehavior.always,
           isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         ),
       ),
-    );
-  }
-
-  /// Session or term: a drop-down for an administrator, a plain read-only box for a teacher.
-  Widget _periodBox({required String label, required IconData icon, required String? text, Widget? picker}) {
-    if (picker != null) return picker;
-    final cs = Theme.of(context).colorScheme;
-    return InputDecorator(
-      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon), filled: true, fillColor: cs.primary.withValues(alpha: 0.06)),
-      child: Text(text ?? '-', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
     );
   }
 
@@ -306,6 +298,7 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
     final maxTotal = _maxCa1 + (_usesCa2 ? _maxCa2 : 0) + _maxExam;
     Widget shadow(Widget child) => Container(
           decoration: BoxDecoration(
@@ -318,263 +311,252 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
             decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: 18, color: cs.primary),
-              const SizedBox(width: 6),
-              Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13))),
-            ]),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 17, color: cs.primary),
+                const SizedBox(width: 5),
+                Text(text, maxLines: 1, style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+              ]),
+            ),
           ),
         );
+
+    final header = CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 28),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Enter scores', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Record students\' assessment scores', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+
+    Widget periodField(String label, int? value, List<Map<String, dynamic>> items, String? readOnlyText, ValueChanged<int> onPick) {
+      if (_canChoose && _periods.isNotEmpty) {
+        return shadow(PickField<int>(
+          value: value,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: label),
+          items: [for (final x in items) DropdownMenuItem(value: x['id'] as int, child: Text(x['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis))],
+          onChanged: _saving ? null : (v) => v == null ? null : onPick(v),
+        ));
+      }
+      return InputDecorator(
+        decoration: InputDecoration(labelText: label, filled: true, fillColor: cs.primary.withValues(alpha: 0.06)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(readOnlyText ?? '-', maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
+      );
+    }
+
+    final pickers = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Column(children: [
+        Row(children: [
+          Expanded(child: periodField('Session', _sessionId, _periods, _sessionName, (v) => _changePeriod(sessionId: v))),
+          const SizedBox(width: 10),
+          Expanded(child: periodField('Term', _termId, _termsOfSession, _termName, (v) => _changePeriod(termId: v))),
+        ]),
+        const SizedBox(height: 10),
+        shadow(PickField<int>(
+          value: _classId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Class', prefixIcon: Icon(Icons.groups_outlined)),
+          items: [for (final c in _classes) DropdownMenuItem(value: c['id'] as int, child: Text(c['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis))],
+          onChanged: _saving
+              ? null
+              : (v) async {
+                  if (v == null || v == _classId) return;
+                  if (!await _confirmDiscard()) return;
+                  setState(() => _classId = v);
+                  await _loadSubjects();
+                },
+        )),
+        const SizedBox(height: 10),
+        shadow(PickField<int>(
+          value: _subjectId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Subject', prefixIcon: Icon(Icons.menu_book_outlined)),
+          items: [for (final s in _subjects) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis))],
+          onChanged: (_saving || _subjects.isEmpty)
+              ? null
+              : (v) async {
+                  if (v == null || v == _subjectId) return;
+                  if (!await _confirmDiscard()) return;
+                  setState(() => _subjectId = v);
+                  await _loadSheet();
+                },
+        )),
+      ]),
+    );
+
+    Widget components() => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(Icons.assignment_outlined, color: cs.primary, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Assessment components',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: cs.primary, fontSize: 14)),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                    child: Text('Total: $maxTotal', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  chip(Icons.checklist, '${_usesCa2 ? '1st CA' : 'Test'} ($_maxCa1)'),
+                  if (_usesCa2) ...[const SizedBox(width: 6), chip(Icons.checklist, '2nd CA ($_maxCa2)')],
+                  const SizedBox(width: 6),
+                  chip(Icons.description_outlined, 'Exam ($_maxExam)'),
+                ]),
+              ]),
+            ),
+          ),
+        );
+
+    Widget studentCard(int i) {
+      final r = _rows[i];
+      final total = (_val(r.ca1) ?? 0) + (_usesCa2 ? (_val(r.ca2) ?? 0) : 0) + (_val(r.exam) ?? 0);
+      return Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              PersonAvatar(name: r.name, radius: 19),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('${i + 1}. ${r.name}',
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 14.5)),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                child: Text('$total / $maxTotal', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: cs.primary)),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Row(children: [
+              _field(r.ca1, _usesCa2 ? '1st CA' : 'Test', _maxCa1),
+              if (_usesCa2) ...[const SizedBox(width: 8), _field(r.ca2, '2nd CA', _maxCa2)],
+              const SizedBox(width: 8),
+              _field(r.exam, 'Exam', _maxExam),
+            ]),
+          ]),
+        ),
+      );
+    }
+
+    Widget body;
+    if (_loadingClasses) {
+      body = Column(children: [header, const Expanded(child: Center(child: CircularProgressIndicator()))]);
+    } else if (_classes.isEmpty) {
+      body = Column(children: [
+        header,
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: _error != null ? ErrorBox(_error!) : const Text('You are not assigned to any class. Please contact the school administrator.'),
+        ),
+      ]);
+    } else {
+      // Everything scrolls together, so the keyboard never hides the boxes being typed in.
+      body = Column(children: [
+        Expanded(
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.zero,
+            children: [
+              header,
+              pickers,
+              if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)),
+              if (_info != null) Padding(padding: const EdgeInsets.all(16), child: Text(_info!)),
+              if (_loading)
+                const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+              else if (_subjectId != null && _rows.isEmpty)
+                const Padding(padding: EdgeInsets.all(32), child: Center(child: Text('No students in this class.')))
+              else if (_rows.isNotEmpty) ...[
+                components(),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, keyboardOpen ? 24 : 16),
+                  child: Column(children: [
+                    for (var i = 0; i < _rows.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      studentCard(i),
+                    ],
+                  ]),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (_rows.isNotEmpty && !keyboardOpen)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardTheme.color,
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: cs.primary.withValues(alpha: 0.12)),
+                  boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.2), blurRadius: 22, offset: const Offset(0, 8))],
+                ),
+                child: FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Icon(Icons.check, size: 22),
+                          SizedBox(width: 8),
+                          Text('Save scores'),
+                        ]),
+                ),
+              ),
+            ),
+          ),
+      ]);
+    }
+
     return PopScope(
       canPop: !_dirty,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
       },
-      child: Scaffold(
-        body: Column(children: [
-          CurvedHeader(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
-            curve: 24,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(children: [
-                  Material(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => Navigator.of(context).maybePop(),
-                      child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Enter scores', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-                      Text('Record students\' assessment scores', style: TextStyle(color: Colors.white70, fontSize: 12.5)),
-                    ]),
-                  ),
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-                    child: const Icon(Icons.fact_check_outlined, color: Colors.white),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-          Expanded(
-            child: _loadingClasses
-                ? const Center(child: CircularProgressIndicator())
-                : _classes.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: _error != null
-                            ? ErrorBox(_error!)
-                            : const Text('You are not assigned to any class. Please contact the school administrator.'),
-                      )
-                    : Column(children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                          child: Column(children: [
-                            Row(children: [
-                              Expanded(
-                                child: _periodBox(
-                                  label: 'Session',
-                                  icon: Icons.event_note_outlined,
-                                  text: _sessionName,
-                                  picker: (_canChoose && _periods.isNotEmpty)
-                                      ? shadow(PickField<int>(
-                                          value: _sessionId,
-                                          isExpanded: true,
-                                          decoration: const InputDecoration(labelText: 'Session', prefixIcon: Icon(Icons.event_note_outlined)),
-                                          items: [
-                                            for (final x in _periods)
-                                              DropdownMenuItem(value: x['id'] as int, child: Text(x['name'].toString())),
-                                          ],
-                                          onChanged: _saving ? null : (v) => v == null ? null : _changePeriod(sessionId: v),
-                                        ))
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _periodBox(
-                                  label: 'Term',
-                                  icon: Icons.layers_outlined,
-                                  text: _termName,
-                                  picker: (_canChoose && _periods.isNotEmpty)
-                                      ? shadow(PickField<int>(
-                                          value: _termId,
-                                          isExpanded: true,
-                                          decoration: const InputDecoration(labelText: 'Term', prefixIcon: Icon(Icons.layers_outlined)),
-                                          items: [
-                                            for (final x in _termsOfSession)
-                                              DropdownMenuItem(value: x['id'] as int, child: Text(x['name'].toString())),
-                                          ],
-                                          onChanged: _saving ? null : (v) => v == null ? null : _changePeriod(termId: v),
-                                        ))
-                                      : null,
-                                ),
-                              ),
-                            ]),
-                            const SizedBox(height: 10),
-                            shadow(PickField<int>(
-                              value: _classId,
-                              decoration: const InputDecoration(labelText: 'Class', prefixIcon: Icon(Icons.groups_outlined)),
-                              items: [
-                                for (final c in _classes)
-                                  DropdownMenuItem(value: c['id'] as int, child: Text(c['name'].toString())),
-                              ],
-                              onChanged: _saving
-                                  ? null
-                                  : (v) async {
-                                      if (v == null || v == _classId) return;
-                                      if (!await _confirmDiscard()) return;
-                                      setState(() => _classId = v);
-                                      await _loadSubjects();
-                                    },
-                            )),
-                            const SizedBox(height: 10),
-                            shadow(PickField<int>(
-                              value: _subjectId,
-                              decoration: const InputDecoration(labelText: 'Subject', prefixIcon: Icon(Icons.menu_book_outlined)),
-                              items: [
-                                for (final s in _subjects)
-                                  DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString())),
-                              ],
-                              onChanged: (_saving || _subjects.isEmpty)
-                                  ? null
-                                  : (v) async {
-                                      if (v == null || v == _subjectId) return;
-                                      if (!await _confirmDiscard()) return;
-                                      setState(() => _subjectId = v);
-                                      await _loadSheet();
-                                    },
-                            )),
-                          ]),
-                        ),
-                        if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)),
-                        if (_info != null) Padding(padding: const EdgeInsets.all(16), child: Text(_info!)),
-                        if (_rows.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                            child: Card(
-                              margin: EdgeInsets.zero,
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Row(children: [
-                                    Icon(Icons.assignment_outlined, color: cs.primary),
-                                    const SizedBox(width: 8),
-                                    Expanded(child: Text('Assessment components', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: cs.primary))),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                                      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                                      child: Text('Total: $maxTotal', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
-                                    ),
-                                  ]),
-                                  const SizedBox(height: 10),
-                                  Row(children: [
-                                    chip(Icons.checklist, '${_usesCa2 ? '1st CA' : 'Test'} ($_maxCa1)'),
-                                    if (_usesCa2) ...[const SizedBox(width: 8), chip(Icons.checklist, '2nd CA ($_maxCa2)')],
-                                    const SizedBox(width: 8),
-                                    chip(Icons.description_outlined, 'Exam ($_maxExam)'),
-                                  ]),
-                                ]),
-                              ),
-                            ),
-                          ),
-                        Expanded(
-                          child: _loading
-                              ? const Center(child: CircularProgressIndicator())
-                              : _subjectId == null
-                                  ? const SizedBox.shrink()
-                                  : _rows.isEmpty
-                                      ? const Center(child: Text('No students in this class.'))
-                                      : ListView.separated(
-                                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                                          itemCount: _rows.length,
-                                          separatorBuilder: (_, __) => const SizedBox(height: 10),
-                                          itemBuilder: (_, i) {
-                                            final r = _rows[i];
-                                            final total = (_val(r.ca1) ?? 0) + (_usesCa2 ? (_val(r.ca2) ?? 0) : 0) + (_val(r.exam) ?? 0);
-                                            return Card(
-                                              margin: EdgeInsets.zero,
-                                              child: Padding(
-                                                padding: const EdgeInsets.all(12),
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    Row(children: [
-                                                      PersonAvatar(name: r.name, radius: 21),
-                                                      const SizedBox(width: 10),
-                                                      Expanded(
-                                                        child: Text('${i + 1}. ${r.name}',
-                                                            maxLines: 2,
-                                                            overflow: TextOverflow.ellipsis,
-                                                            style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 15.5)),
-                                                      ),
-                                                      const SizedBox(width: 8),
-                                                      Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                                        decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                                                        child: Text('Total: $total / $maxTotal',
-                                                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: cs.primary)),
-                                                      ),
-                                                    ]),
-                                                    const SizedBox(height: 12),
-                                                    Row(children: [
-                                                      _field(r.ca1, _usesCa2 ? '1st CA' : 'Test', _maxCa1),
-                                                      if (_usesCa2) ...[
-                                                        const SizedBox(width: 8),
-                                                        _field(r.ca2, '2nd CA', _maxCa2),
-                                                      ],
-                                                      const SizedBox(width: 8),
-                                                      _field(r.exam, 'Exam', _maxExam),
-                                                    ]),
-                                                  ],
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                        ),
-                        if (_rows.isNotEmpty)
-                          SafeArea(
-                            top: false,
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-                              child: Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).cardTheme.color,
-                                  borderRadius: BorderRadius.circular(26),
-                                  border: Border.all(color: cs.primary.withValues(alpha: 0.12)),
-                                  boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.2), blurRadius: 22, offset: const Offset(0, 8))],
-                                ),
-                                child: FilledButton(
-                                  onPressed: _saving ? null : _save,
-                                  child: _saving
-                                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                                      : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                          Icon(Icons.check, size: 22),
-                                          SizedBox(width: 8),
-                                          Text('Save scores'),
-                                        ]),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ]),
-          ),
-        ]),
-      ),
+      child: Scaffold(body: body),
     );
   }
 }

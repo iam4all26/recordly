@@ -114,7 +114,12 @@ class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingOb
       darkTheme: buildTheme(seed, Brightness.dark),
       themeMode: ref.watch(themeModeProvider),
       builder: (context, child) {
-        final body = child ?? const SizedBox.shrink();
+        // Very large phone font settings made labels and drop-downs overflow; keep text readable but capped.
+        final mq = MediaQuery.of(context);
+        final body = MediaQuery(
+          data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.15)),
+          child: child ?? const SizedBox.shrink(),
+        );
         if (stale == null || app.phase != Phase.ready) return VersionGate(child: body);
         final cs = Theme.of(context).colorScheme;
         return VersionGate(child: Column(children: [
