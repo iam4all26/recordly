@@ -7,6 +7,7 @@ import 'admin_overview_screen.dart';
 import 'admit_student_screen.dart';
 import 'admissions_receipts_screens.dart';
 import 'store_ledger_screens.dart';
+import 'documents_screens.dart';
 import 'archive_gender_screens.dart';
 import 'school_settings_screens.dart';
 import 'comms_screens.dart';
@@ -113,6 +114,7 @@ final List<Hub> adminHubs = [
     HubCard('Student logins', 'Rename, move class or reset passwords', Icons.key, () => const StudentLoginsScreen()),
     HubCard('Prefects', 'Appoint and manage prefects', Icons.star, () => const PrefectsScreen()),
     HubCard('Student ID cards', 'Print student ID cards', Icons.badge, () => const StudentIdCardsScreen()),
+    HubCard('Document factory', 'Letter and form templates, printed as PDF', Icons.description_outlined, () => const DocumentsScreen()),
     HubCard('Smart gender sync', 'Fill in student gender from first names', Icons.auto_fix_high, () => const GenderSyncScreen()),
   ]),
   Hub('Staff and payroll', 'Staff accounts, salaries, loans and leave', Icons.badge, [
