@@ -769,33 +769,47 @@ class _AddSheetState extends ConsumerState<_AddSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Add students', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
+          Row(children: [
+            ColorTile(Icons.person_add_alt_1, color: cs.primary, size: 52),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Add Students', style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                Text('Add multiple students at once', style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 16),
           if (_error != null) ErrorBox(_error!),
           PickField<int>(
             value: _classId,
-            decoration: const InputDecoration(labelText: 'Class *'),
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Class *', prefixIcon: Icon(Icons.layers_outlined)),
             items: widget.classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
             onChanged: (v) => _classId = v,
           ),
           const SizedBox(height: 12),
           PickField<String>(
             value: _intake,
-            decoration: const InputDecoration(labelText: 'Intake'),
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Intake', prefixIcon: Icon(Icons.history)),
             items: const [
-              DropdownMenuItem(value: 'existing', child: Text('Existing / returning (no levies)')),
-              DropdownMenuItem(value: 'new', child: Text('New admission (charge levies)')),
+              DropdownMenuItem(value: 'existing', child: Text('Existing / returning (no levies)', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: 'new', child: Text('New admission (charge levies)', overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) => _intake = v ?? 'existing',
           ),
           const SizedBox(height: 12),
           PickField<String>(
             value: _type,
-            decoration: const InputDecoration(labelText: 'Default student type'),
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Default student type', prefixIcon: Icon(Icons.school_outlined)),
             items: const [DropdownMenuItem(value: 'regular', child: Text('Regular')), DropdownMenuItem(value: 'scholarship', child: Text('Scholarship'))],
             onChanged: (v) => _type = v ?? 'regular',
           ),
@@ -807,18 +821,26 @@ class _AddSheetState extends ConsumerState<_AddSheet> {
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(
               labelText: 'Students, one per line *',
-              helperText: 'Name, address, phone, date of birth (2015-03-28), type. Only the name is required.',
-              helperMaxLines: 3,
+              hintText: 'Enter or paste students here...',
               alignLabelWithHint: true,
+              prefixIcon: Padding(padding: EdgeInsets.only(bottom: 70), child: Icon(Icons.description_outlined)),
             ),
           ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.info_outline, color: cs.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Name, address, phone, date of birth (2015-03-28), type. Only the name is required.', style: tt.bodyMedium?.copyWith(height: 1.35))),
+            ]),
+          ),
           const SizedBox(height: 16),
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              onPressed: _busy ? null : _save,
-              child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Add students'),
-            ),
+          FilledButton.icon(
+            onPressed: _busy ? null : _save,
+            icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.person_add_alt_1),
+            label: const Text('Add Students'),
           ),
         ]),
       ),
