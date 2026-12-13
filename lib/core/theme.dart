@@ -30,7 +30,7 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
     onPrimaryContainer: Color.lerp(primary, light ? Colors.black : Colors.white, light ? 0.45 : 0.6),
     surfaceTint: Colors.transparent,
   );
-  final page = light ? const Color(0xFFF3F5FB) : scheme.surface;
+  final page = light ? const Color(0xFFF4F6FC) : scheme.surface;
   final cardColor = light ? Colors.white : scheme.surfaceContainerHighest.withValues(alpha: 0.5);
   final border = scheme.outlineVariant.withValues(alpha: light ? 0.6 : 0.4);
 
@@ -61,6 +61,7 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       filled: true,
       fillColor: light ? Colors.white : scheme.surfaceContainerHighest.withValues(alpha: 0.4),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      prefixIconColor: scheme.onSurfaceVariant,
       border: field(border),
       enabledBorder: field(border),
       focusedBorder: field(scheme.primary, 1.8),
@@ -71,7 +72,9 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        elevation: 0,
+        shadowColor: primary.withValues(alpha: 0.4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -87,21 +90,62 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       ),
     ),
     cardTheme: CardThemeData(
-      elevation: 0,
+      // Soft, colour-tinted shadow instead of a hard outline: cards float gently above the page.
+      elevation: light ? 2 : 0,
+      shadowColor: primary.withValues(alpha: 0.16),
       color: cardColor,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: border),
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: light ? border.withValues(alpha: 0.35) : border),
       ),
       margin: const EdgeInsets.symmetric(vertical: 5),
     ),
-    chipTheme: const ChipThemeData(showCheckmark: false),
+    listTileTheme: ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      iconColor: scheme.primary,
+    ),
+    expansionTileTheme: const ExpansionTileThemeData(
+      shape: Border(),
+      collapsedShape: Border(),
+    ),
+    chipTheme: ChipThemeData(
+      showCheckmark: false,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      side: BorderSide(color: border),
+      labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+    ),
+    tabBarTheme: TabBarThemeData(
+      indicatorSize: TabBarIndicatorSize.tab,
+      dividerColor: Colors.transparent,
+      labelColor: scheme.primary,
+      unselectedLabelColor: scheme.onSurfaceVariant,
+      labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+      unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+      indicator: UnderlineTabIndicator(
+        borderRadius: BorderRadius.circular(3),
+        borderSide: BorderSide(color: scheme.primary, width: 3),
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: scheme.primary,
+      linearTrackColor: scheme.primary.withValues(alpha: 0.12),
+      linearMinHeight: 6,
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
     navigationBarTheme: NavigationBarThemeData(
       height: 68,
-      elevation: 3,
+      elevation: 8,
+      shadowColor: primary.withValues(alpha: 0.25),
       backgroundColor: light ? Colors.white : scheme.surface,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: Colors.transparent,
+      indicatorColor: scheme.primary.withValues(alpha: 0.13),
+      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final on = states.contains(WidgetState.selected);
         return IconThemeData(

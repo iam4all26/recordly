@@ -325,14 +325,15 @@ class _GridTile extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return Card(
       margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
-            AccentIcon(icon, color: color, size: 38),
-            const SizedBox(height: 6),
+            AccentIcon(icon, color: color, size: 44),
+            const SizedBox(height: 8),
             Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.15)),
           ]),
         ),
@@ -378,11 +379,34 @@ class HubScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-            child: Text(hub.subtitle, style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+          FadeSlideIn(
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: brandGradient(cs),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 10))],
+              ),
+              child: Row(children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(18)),
+                  child: Icon(hub.icon, color: Colors.white, size: 28),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(hub.subtitle, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600, height: 1.3)),
+                    const SizedBox(height: 4),
+                    Text('${ready.length} pages', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  ]),
+                ),
+              ]),
+            ),
           ),
-          for (final c in ready) card(c),
+          for (var i = 0; i < ready.length; i++) FadeSlideIn(index: i, child: card(ready[i])),
           if (soon.isNotEmpty) ...[
             const SectionTitle('Coming soon'),
             for (final c in soon) card(c),

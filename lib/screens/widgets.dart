@@ -46,9 +46,14 @@ class ErrorBox extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: cs.errorContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.error.withValues(alpha: 0.25)),
       ),
-      child: Text(message, style: TextStyle(color: cs.onErrorContainer)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.error_outline, size: 20, color: cs.onErrorContainer),
+        const SizedBox(width: 10),
+        Expanded(child: Text(message, style: TextStyle(color: cs.onErrorContainer, fontWeight: FontWeight.w500))),
+      ]),
     );
   }
 }
@@ -59,9 +64,14 @@ class ErrorBox extends StatelessWidget {
 
 /// Dark-to-bright brand gradient built from the current colour scheme.
 LinearGradient brandGradient(ColorScheme cs) => LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color.lerp(cs.primary, Colors.black, 0.22)!, cs.primary],
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Color.lerp(cs.primary, Colors.black, 0.30)!,
+        cs.primary,
+        Color.lerp(cs.primary, Colors.white, 0.14)!,
+      ],
+      stops: const [0.0, 0.62, 1.0],
     );
 
 /// The Recordly mark: the app icon on a white rounded tile.
@@ -113,9 +123,47 @@ class CurvedHeader extends StatelessWidget {
           width: double.infinity,
           padding: padding,
           decoration: BoxDecoration(gradient: brandGradient(cs)),
-          child: child,
+          // Soft translucent circles give the header depth without any image.
+          child: Stack(children: [
+            Positioned(right: -48, top: -56, child: _GlowCircle(190, Colors.white.withValues(alpha: 0.10))),
+            Positioned(left: -64, bottom: -90, child: _GlowCircle(210, Colors.white.withValues(alpha: 0.07))),
+            Positioned(right: 70, bottom: -26, child: _GlowCircle(70, Colors.white.withValues(alpha: 0.08))),
+            child,
+          ]),
         ),
       ),
+    );
+  }
+}
+
+class _GlowCircle extends StatelessWidget {
+  final double size;
+  final Color color;
+  const _GlowCircle(this.size, this.color);
+
+  @override
+  Widget build(BuildContext context) =>
+      IgnorePointer(child: Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle)));
+}
+
+/// Fades a block in while sliding it up a little. [index] staggers a list so items arrive one after another.
+class FadeSlideIn extends StatelessWidget {
+  final Widget child;
+  final int index;
+  const FadeSlideIn({super.key, required this.child, this.index = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    final ms = 320 + (index > 8 ? 8 : index) * 55;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: ms),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, c) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, (1 - v) * 14), child: c),
+      ),
+      child: child,
     );
   }
 }
@@ -165,8 +213,13 @@ class AccentIcon extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(size * 0.32),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [c.withValues(alpha: 0.22), c.withValues(alpha: 0.08)],
+        ),
+        border: Border.all(color: c.withValues(alpha: 0.12)),
+        borderRadius: BorderRadius.circular(size * 0.34),
       ),
       child: Icon(icon, color: c, size: size * 0.52),
     );

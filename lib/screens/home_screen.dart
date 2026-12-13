@@ -386,7 +386,10 @@ class _HomeTab extends ConsumerWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('Welcome back,', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text(
+                          DateTime.now().hour < 12 ? 'Good morning,' : (DateTime.now().hour < 17 ? 'Good afternoon,' : 'Good evening,'),
+                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
                         Text(profile.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -402,7 +405,7 @@ class _HomeTab extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            child: FadeSlideIn(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const SyncBanner(),
               if (isStaff) const _SetupBanner(),
               if (isStaff && !profile.isAdmin) const _RulesNotice(),
@@ -452,7 +455,7 @@ class _HomeTab extends ConsumerWidget {
                   ],
                 ),
               ],
-            ]),
+            ])),
           ),
         ],
       ),
@@ -469,12 +472,12 @@ class _QuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       onTap: () => _openTile(context, tile, isStaff),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(children: [
-          AccentIcon(tile.icon, color: color, size: 56),
+          AccentIcon(tile.icon, color: color, size: 58),
           const SizedBox(height: 6),
           _FixedLabel(
             _shortLabels[tile.cap] ?? tile.label,
