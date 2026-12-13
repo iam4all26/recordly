@@ -266,7 +266,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final hasMore = destinations.length > 1 + shortcuts.length;
     final moreIndex = hasMore ? destinations.length - 1 : -1;
 
-    return Scaffold(
+    // Back from the More screen returns to Home; only Home itself lets the app close.
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _tab = 0);
+      },
+      child: Scaffold(
       body: IndexedStack(
         index: _tab,
         children: [
@@ -288,7 +294,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           }
         },
       ),
-    );
+    ));
   }
 }
 
@@ -475,21 +481,6 @@ class _HomeTab extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(16, 0, 8, (isStaff && profile.can('admin.overview')) ? 58 : 30),
             curve: 26,
             child: Stack(children: [
-              // Soft cap picture and a gold ring, as in the design mockup.
-              Positioned(
-                right: -70,
-                bottom: -120,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 260,
-                    height: 260,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFFFC83D).withValues(alpha: 0.85), width: 7),
-                    ),
-                  ),
-                ),
-              ),
               Positioned(
                 right: 14,
                 top: 92,

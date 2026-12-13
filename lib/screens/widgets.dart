@@ -121,14 +121,14 @@ class CurvedHeader extends StatelessWidget {
         clipper: _CurveClipper(curve),
         child: Container(
           width: double.infinity,
-          padding: padding,
           decoration: BoxDecoration(gradient: brandGradient(cs)),
-          // Soft translucent circles give the header depth without any image.
-          child: Stack(children: [
+          // The circles are placed against the real edges of the header (the padding only moves the content),
+          // so they come out of the screen edges instead of floating.
+          child: Stack(fit: StackFit.passthrough, children: [
             Positioned(right: -48, top: -56, child: _GlowCircle(190, Colors.white.withValues(alpha: 0.10))),
             Positioned(left: -64, bottom: -90, child: _GlowCircle(210, Colors.white.withValues(alpha: 0.07))),
             Positioned(right: 70, bottom: -26, child: _GlowCircle(70, Colors.white.withValues(alpha: 0.08))),
-            child,
+            Padding(padding: padding, child: child),
           ]),
         ),
       ),
