@@ -47,6 +47,39 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
     _init();
   }
 
+  DateTime? _parseDob(String v) {
+    final t = v.trim();
+    if (t.isEmpty) return null;
+    final iso = RegExp(r'^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})').firstMatch(t);
+    if (iso != null) {
+      return DateTime.tryParse('${iso[1]}-${iso[2]!.padLeft(2, '0')}-${iso[3]!.padLeft(2, '0')}');
+    }
+    final dmy = RegExp(r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})').firstMatch(t);
+    if (dmy != null) {
+      return DateTime.tryParse('${dmy[3]}-${dmy[2]!.padLeft(2, '0')}-${dmy[1]!.padLeft(2, '0')}');
+    }
+    return null;
+  }
+
+  Future<void> _pickDob() async {
+    final now = DateTime.now();
+    var initial = _parseDob(_dob.text) ?? DateTime(now.year - 8, now.month, now.day);
+    if (initial.isAfter(now)) initial = now;
+    if (initial.year < 1990) initial = DateTime(1990, 1, 1);
+    final d = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1990),
+      lastDate: now,
+      initialDatePickerMode: DatePickerMode.year,
+      helpText: 'Date of birth',
+    );
+    if (d == null) return;
+    setState(() {
+      _dob.text = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    });
+  }
+
   @override
   void dispose() {
     for (final c in [_name, _address, _dob, _parent, _phone, _amount]) {
@@ -196,7 +229,19 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
         _section(context, 'Student details', Icons.person, accentAt(0), [
           TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Student full name *')),
           const SizedBox(height: 12),
-          TextField(controller: _dob, keyboardType: TextInputType.datetime, decoration: const InputDecoration(labelText: 'Date of birth (YYYY-MM-DD)')),
+          TextField(
+            controller: _dob,
+            readOnly: true,
+            onTap: _pickDob,
+            decoration: InputDecoration(
+              labelText: 'Date of birth',
+              hintText: 'Tap to choose',
+              prefixIcon: const Icon(Icons.cake_outlined),
+              suffixIcon: _dob.text.isEmpty
+                  ? const Icon(Icons.calendar_month_outlined)
+                  : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _dob.clear())),
+            ),
+          ),
           const SizedBox(height: 12),
           TextField(controller: _address, decoration: const InputDecoration(labelText: 'Address')),
         ]),
