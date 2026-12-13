@@ -120,15 +120,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       for (var i = 0; i < 6; i++)
         Container(
-          width: 44,
+          width: 42,
           height: 52,
-          margin: const EdgeInsets.symmetric(horizontal: 4),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
           decoration: BoxDecoration(
             color: _fieldFill(context),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-                color: i == _pin.length ? cs.primary : cs.outlineVariant,
+                color: i == _pin.length ? cs.primary : cs.outlineVariant.withValues(alpha: 0.6),
                 width: i == _pin.length ? 2 : 1),
+            boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 3))],
           ),
           alignment: Alignment.center,
           child: i < _pin.length
@@ -147,11 +148,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           padding: const EdgeInsets.all(5),
           child: Material(
             color: _fieldFill(context),
+            elevation: 3,
+            shadowColor: cs.primary.withValues(alpha: 0.22),
             shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: cs.outlineVariant)),
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.4))),
             child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(18),
               onTap: _busy ? null : onTap,
               child: SizedBox(height: 54, child: Center(child: child)),
             ),
@@ -203,10 +206,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: SchoolLogo(url: school?.logoUrl, size: 84),
                   ),
                   const SizedBox(height: 14),
-                  Text(school?.name ?? 'Recordly',
+                  Text((school?.name ?? 'Recordly').toUpperCase(),
                       textAlign: TextAlign.center,
                       style: t.headlineSmall
-                          ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                          ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.15)),
                   if ((school?.motto ?? '').isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(school!.motto!,
@@ -228,28 +231,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           textAlign: TextAlign.center,
                           style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 20),
-                      TextField(
-                        controller: _id,
-                        enabled: !_busy,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        textInputAction: TextInputAction.go,
-                        onSubmitted: (_) => _next(),
-                        keyboardType: TextInputType.emailAddress,
-                        inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
-                        decoration: const InputDecoration(
-                          labelText: 'Username, email or phone',
-                          helperText: 'Students: use your registration number.',
-                          prefixIcon: Icon(Icons.person_outline),
-                        ),
+                      FormPanel(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          TextField(
+                            controller: _id,
+                            enabled: !_busy,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            textInputAction: TextInputAction.go,
+                            onSubmitted: (_) => _next(),
+                            keyboardType: TextInputType.emailAddress,
+                            inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
+                            decoration: const InputDecoration(
+                              labelText: 'Username, email or phone',
+                              prefixIcon: Icon(Icons.person_outline),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          const InfoChip('Students: use your registration number.'),
+                          if (message != null) ...[
+                            const SizedBox(height: 12),
+                            ErrorBox(message),
+                          ],
+                          const SizedBox(height: 16),
+                          FilledButton(onPressed: _busy ? null : _next, child: const ArrowLabel('Continue')),
+                        ]),
                       ),
-                      if (message != null) ...[
-                        const SizedBox(height: 12),
-                        ErrorBox(message),
-                      ],
-                      const SizedBox(height: 18),
-                      FilledButton(onPressed: _busy ? null : _next, child: const Text('Continue')),
                     ] else ...[
+                      FormPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Row(children: [
                         Expanded(
                           child: Text('Welcome ${_id.text.trim()}',
@@ -283,10 +292,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: 14),
                       FilledButton(
                         onPressed: (_busy || _pin.length != 6) ? null : _login,
-                        child: const Text('Sign in'),
+                        child: const ArrowLabel('Sign in'),
                       ),
+                      ])),
                     ],
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
                     TextButton(
                       onPressed: _busy
                           ? null
@@ -297,11 +307,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     'To reset your password, please contact your school administrator.'))),
                       child: const Text('Forgot password?'),
                     ),
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => ref.read(appProvider.notifier).changeSchool(),
-                      child: const Text('Not your school? Change school'),
+                    const SizedBox(height: 6),
+                    const LabelDivider('Not your school?'),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : () => ref.read(appProvider.notifier).changeSchool(),
+                      icon: const Icon(Icons.swap_horiz),
+                      label: const Text('Change school'),
                     ),
                   ],
                 ),

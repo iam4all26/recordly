@@ -127,12 +127,8 @@ class _SchoolCodeScreenState extends ConsumerState<SchoolCodeScreen> {
       key: const ValueKey('entry'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'The school code is the first part of the school web address.',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 20),
+        const InfoChip('The school code is the first part of the school web address.'),
+        const SizedBox(height: 16),
         TextField(
           controller: _ctrl,
           enabled: !_busy,
@@ -159,7 +155,11 @@ class _SchoolCodeScreenState extends ConsumerState<SchoolCodeScreen> {
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(strokeWidth: 2.5))
-              : const Text('Find school'),
+              : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(Icons.search, size: 22),
+                  SizedBox(width: 8),
+                  Text('Find school'),
+                ]),
         ),
       ],
     );

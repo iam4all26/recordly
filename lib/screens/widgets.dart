@@ -624,3 +624,87 @@ class _PickSheetState<T> extends State<_PickSheet<T>> {
     );
   }
 }
+
+
+/// A soft tinted note with an info icon, used for hints under form fields.
+class InfoChip extends StatelessWidget {
+  final String text;
+  const InfoChip(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
+      child: Row(children: [
+        Icon(Icons.info_outline, size: 20, color: cs.primary),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.3))),
+      ]),
+    );
+  }
+}
+
+/// A line, a short label in the middle, a line.
+class LabelDivider extends StatelessWidget {
+  final String text;
+  const LabelDivider(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Row(children: [
+      Expanded(child: Divider(color: cs.outlineVariant)),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+      ),
+      Expanded(child: Divider(color: cs.outlineVariant)),
+    ]);
+  }
+}
+
+/// The white rounded panel that holds a form, with a soft school-coloured shadow.
+class FormPanel extends StatelessWidget {
+  final Widget child;
+  const FormPanel({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardTheme.color,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: cs.primary.withValues(alpha: 0.10)),
+        boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.14), blurRadius: 24, offset: const Offset(0, 10))],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Label in the middle and a small round arrow at the end, for the main button of a form.
+class ArrowLabel extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  const ArrowLabel(this.text, {super.key, this.icon = Icons.arrow_forward});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(alignment: Alignment.center, children: [
+      Text(text),
+      Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), shape: BoxShape.circle),
+          child: Icon(icon, size: 18, color: Colors.white),
+        ),
+      ),
+    ]);
+  }
+}
