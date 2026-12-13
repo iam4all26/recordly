@@ -922,161 +922,225 @@ class _MoreTab extends ConsumerWidget {
       await action();
     }
 
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
-          Text('More', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 14),
-          Card(
+    Widget head(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+          child: Row(children: [
+            ColorTile(icon, color: cs.primary, size: 30),
+            const SizedBox(width: 10),
+            Text(text, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(width: 10),
+            Expanded(child: Container(height: 1.5, decoration: BoxDecoration(gradient: LinearGradient(colors: [cs.primary.withValues(alpha: 0.35), cs.primary.withValues(alpha: 0)])))),
+          ]),
+        );
+
+    Widget row(IconData icon, Color color, String title, VoidCallback onTap, {String? subtitle}) => InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(children: [
+              ColorTile(icon, color: color, size: 42),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700, fontSize: 15)),
+                  if (subtitle != null) Text(subtitle, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              const ChevronPill(),
+            ]),
+          ),
+        );
+
+    Widget divider() => Divider(height: 1, indent: 70, endIndent: 14, color: cs.outlineVariant.withValues(alpha: 0.5));
+
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 50),
+          curve: 26,
+          child: SafeArea(
+            bottom: false,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.only(top: 14),
               child: Row(children: [
-                PersonAvatar(photoUrl: p.photoUrl, name: p.name, radius: 34),
-                const SizedBox(width: 16),
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(18)),
+                  child: const Icon(Icons.grid_view_rounded, color: Colors.white, size: 28),
+                ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p.name, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(20)),
-                      child: Text(p.roleLabel, style: TextStyle(color: cs.onPrimaryContainer, fontWeight: FontWeight.w700, fontSize: 12)),
-                    ),
-                    const SizedBox(height: 6),
-                    if (p.regNumber != null && p.regNumber!.isNotEmpty) _info(context, Icons.badge_outlined, p.regNumber!),
-                    if (p.email != null && p.email!.isNotEmpty) _info(context, Icons.mail_outline, p.email!),
-                    if (p.phone != null && p.phone!.isNotEmpty) _info(context, Icons.phone_outlined, p.phone!),
+                    const Text('More', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800, height: 1.1)),
+                    const SizedBox(height: 2),
+                    const Text('Manage your account, school and app settings', style: TextStyle(color: Colors.white70, fontSize: 13)),
                   ]),
                 ),
               ]),
             ),
           ),
-          if (school != null) ...[
-            const SectionTitle('School'),
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                leading: SchoolLogo(url: school.logoUrl, size: 44),
-                title: Text(school.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('School code: ${school.code}'),
-              ),
-            ),
-          ],
-          const SectionTitle('Display'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Theme', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text('Applies on this phone only.', style: t.bodySmall),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<ThemeMode>(
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4, vertical: 10)),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    segments: const [
-                      ButtonSegment(value: ThemeMode.system, label: _OneLine('System')),
-                      ButtonSegment(value: ThemeMode.light, label: _OneLine('Light')),
-                      ButtonSegment(value: ThemeMode.dark, label: _OneLine('Dark')),
-                    ],
-                    selected: {ref.watch(themeModeProvider)},
-                    onSelectionChanged: (v) => ref.read(themeModeProvider.notifier).set(v.first),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: FadeSlideIn(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // The profile card floats over the lower edge of the header.
+              Transform.translate(
+                offset: const Offset(0, -26),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: cs.primary, width: 2.5)),
+                        child: PersonAvatar(photoUrl: p.photoUrl, name: p.name, radius: 34),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(p.name, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 18)),
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(gradient: brandGradient(cs), borderRadius: BorderRadius.circular(20)),
+                            child: Text(p.roleLabel, style: TextStyle(color: cs.onPrimary, fontWeight: FontWeight.w700, fontSize: 12)),
+                          ),
+                          const SizedBox(height: 6),
+                          if (p.regNumber != null && p.regNumber!.isNotEmpty) _info(context, Icons.badge_outlined, p.regNumber!),
+                          if (p.email != null && p.email!.isNotEmpty) _info(context, Icons.mail_outline, p.email!),
+                          if (p.phone != null && p.phone!.isNotEmpty) _info(context, Icons.phone_outlined, p.phone!),
+                        ]),
+                      ),
+                    ]),
                   ),
                 ),
-              ]),
-            ),
-          ),
-          const SectionTitle('Account'),
-          Card(
-            child: Column(children: [
-              if (isStaff) ...[
-                ListTile(
-                  leading: AccentIcon(Icons.notifications, color: accentAt(2), size: 38),
-                  title: const Text('Notifications'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+              ),
+              if (school != null)
+                Transform.translate(
+                  offset: const Offset(0, -12),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      gradient: brandGradient(cs),
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 8))],
+                    ),
+                    child: Row(children: [
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                        child: SchoolLogo(url: school.logoUrl, size: 52),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(school.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, height: 1.2)),
+                          const SizedBox(height: 3),
+                          Text('School code: ${school.code}', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+                        ]),
+                      ),
+                    ]),
+                  ),
                 ),
-                const Divider(),
+              head(Icons.desktop_windows_rounded, 'Display'),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      ColorTile(Icons.palette, color: accentAt(3), size: 42),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Theme', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700, fontSize: 15)),
+                          Text('Applies on this phone only.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        ]),
+                      ),
+                    ]),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<ThemeMode>(
+                        showSelectedIcon: false,
+                        style: const ButtonStyle(
+                          padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4, vertical: 10)),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        segments: const [
+                          ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto, size: 18), label: _OneLine('System')),
+                          ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined, size: 18), label: _OneLine('Light')),
+                          ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined, size: 18), label: _OneLine('Dark')),
+                        ],
+                        selected: {ref.watch(themeModeProvider)},
+                        onSelectionChanged: (v) => ref.read(themeModeProvider.notifier).set(v.first),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+              head(Icons.person, 'Account'),
+              Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(children: [
+                  if (isStaff) ...[
+                    row(Icons.notifications, accentAt(2), 'Notifications',
+                        () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
+                    divider(),
+                  ],
+                  row(Icons.download_done, accentAt(1), 'Recent downloads',
+                      () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DownloadsScreen())),
+                      subtitle: 'Reports, ID cards and files you saved'),
+                  divider(),
+                  row(Icons.lock_outline, accentAt(2), 'Change password',
+                      () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen()))),
+                  divider(),
+                  row(Icons.swap_horiz, accentAt(3), 'Change school', () async {
+                    if (await _confirm(context, 'Change school?', 'You will be signed out and asked for a new school code.', 'Change')) {
+                      if (context.mounted) await run(() => ctrl.changeSchool());
+                    }
+                  }),
+                  divider(),
+                  row(Icons.logout, const Color(0xFFE5484D), 'Sign out', () async {
+                    if (await _confirm(context, 'Sign out?', 'You will need to sign in again on this phone.', 'Sign out')) {
+                      if (context.mounted) await run(() => ctrl.logout());
+                    }
+                  }),
+                  divider(),
+                  row(Icons.devices, const Color(0xFFD64545), 'Sign out on all devices', () async {
+                    if (await _confirm(context, 'Sign out everywhere?', 'Every phone signed in to your account will be signed out.', 'Sign out all')) {
+                      if (context.mounted) await run(() => ctrl.logout(all: true));
+                    }
+                  }),
+                ]),
+              ),
+              if (tiles.isNotEmpty && !(isStaff && p.isAdmin)) ...[
+                head(Icons.apps, 'Features'),
+                Card(
+                  margin: EdgeInsets.zero,
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(children: [
+                    for (var i = 0; i < tiles.length; i++) ...[
+                      if (i > 0) divider(),
+                      row(tiles[i].icon, accentAt(i), tiles[i].label, () => _openTile(context, tiles[i], isStaff),
+                          subtitle: _screenFor(tiles[i], isStaff) == null ? 'Coming soon' : null),
+                    ],
+                  ]),
+                ),
               ],
-              ListTile(
-                leading: AccentIcon(Icons.download_done, color: accentAt(1), size: 38),
-                title: const Text('Recent downloads'),
-                subtitle: const Text('Reports, ID cards and files you saved'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DownloadsScreen())),
-              ),
-              const Divider(),
-              ListTile(
-                leading: AccentIcon(Icons.lock_outline, color: accentAt(3), size: 38),
-                title: const Text('Change password'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
-              ),
-              const Divider(),
-              ListTile(
-                leading: AccentIcon(Icons.swap_horiz, color: accentAt(0), size: 38),
-                title: const Text('Change school'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  if (await _confirm(context, 'Change school?', 'You will be signed out and asked for a new school code.', 'Change')) {
-                    if (context.mounted) await run(() => ctrl.changeSchool());
-                  }
-                },
-              ),
-              const Divider(),
-              ListTile(
-                leading: AccentIcon(Icons.logout, color: accentAt(2), size: 38),
-                title: const Text('Sign out'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  if (await _confirm(context, 'Sign out?', 'You will need to sign in again on this phone.', 'Sign out')) {
-                    if (context.mounted) await run(() => ctrl.logout());
-                  }
-                },
-              ),
-              const Divider(),
-              ListTile(
-                leading: const AccentIcon(Icons.devices, color: Color(0xFFD64545), size: 38),
-                title: const Text('Sign out on all devices'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  if (await _confirm(context, 'Sign out everywhere?', 'Every phone signed in to your account will be signed out.', 'Sign out all')) {
-                    if (context.mounted) await run(() => ctrl.logout(all: true));
-                  }
-                },
-              ),
             ]),
           ),
-          if (tiles.isNotEmpty && !(isStaff && p.isAdmin)) ...[
-            const SectionTitle('Features'),
-            Card(
-              child: Column(children: [
-                for (var i = 0; i < tiles.length; i++) ...[
-                  if (i > 0) const Divider(),
-                  ListTile(
-                    leading: AccentIcon(tiles[i].icon, color: accentAt(i), size: 38),
-                    title: Text(tiles[i].label),
-                    subtitle: _screenFor(tiles[i], isStaff) == null ? const Text('Coming soon') : null,
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _openTile(context, tiles[i], isStaff),
-                  ),
-                ],
-              ]),
-            ),
-          ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
-
 
 /// One line of text that shrinks to fit instead of breaking in the middle of a word.
 class _OneLine extends StatelessWidget {
