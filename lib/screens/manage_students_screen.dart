@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/downloads.dart';
 import '../core/state.dart';
+import 'promote_students_screen.dart';
 import 'split_class_screen.dart';
 import 'students_bulk_screen.dart';
 import 'student_profile_screen.dart';
@@ -176,149 +177,396 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
     }
   }
 
+  // ---------- redesign ----------
+  String _filter = 'all'; // all | male | female | scholarship
+  String _sort = 'name'; // name | name_desc | reg
+
+  bool _isMale(Map<String, dynamic> s) => '${s['gender'] ?? ''}'.toLowerCase().startsWith('m');
+  bool _isFemale(Map<String, dynamic> s) => '${s['gender'] ?? ''}'.toLowerCase().startsWith('f');
+  bool _isScholar(Map<String, dynamic> s) => s['student_type'] == 'scholarship';
+
+  List<Map<String, dynamic>> get _visible {
+    final l = _students.where((s) {
+      switch (_filter) {
+        case 'male':
+          return _isMale(s);
+        case 'female':
+          return _isFemale(s);
+        case 'scholarship':
+          return _isScholar(s);
+      }
+      return true;
+    }).toList();
+    int byName(Map<String, dynamic> a, Map<String, dynamic> b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase());
+    if (_sort == 'name_desc') {
+      l.sort((a, b) => byName(b, a));
+    } else if (_sort == 'reg') {
+      l.sort((a, b) => '${a['reg_number']}'.compareTo('${b['reg_number']}'));
+    } else {
+      l.sort(byName);
+    }
+    return l;
+  }
+
+  String _initials(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
+
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Manage Students', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('View, add, import and organize students', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            if (!_booting)
+              PopupMenuButton<String>(
+                tooltip: 'More',
+                onSelected: (v) async {
+                  if (v == 'export') {
+                    _export();
+                  } else {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudentsRecordsScreen()));
+                    if (mounted) _load();
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'export', child: Text('Export CSV')),
+                  PopupMenuItem(value: 'records', child: Text('Graduate and exit')),
+                ],
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.groups_2_outlined, color: Colors.white),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _stat(BuildContext context, IconData icon, Color color, int n, String label) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Icon(icon, color: color, size: 24),
+          const SizedBox(height: 4),
+          Text('$n', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
+    );
+  }
+
+  Widget _selector(BuildContext context, IconData icon, Widget field) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Row(children: [
+        ColorTile(icon, color: cs.primary, size: 34),
+        const SizedBox(width: 8),
+        Expanded(child: field),
+      ]),
+    );
+  }
+
+  static const _plain = InputBorder.none;
+
+  Widget _actionTile(BuildContext context, IconData icon, String l1, String l2, VoidCallback? onTap) {
+    final cs = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Opacity(
+        opacity: onTap == null ? 0.45 : 1,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+            child: Column(children: [
+              Icon(icon, color: cs.primary, size: 28),
+              const SizedBox(height: 6),
+              Text('$l1\n$l2', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, height: 1.2)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _studentRow(BuildContext context, Map<String, dynamic> s) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final reg = '${s['reg_number'] ?? ''}';
+    final male = _isMale(s), female = _isFemale(s);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => _open(s),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 2, 10),
+          child: Row(children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Text(_initials('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                const SizedBox(height: 3),
+                Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if (reg.isNotEmpty)
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.badge_outlined, size: 15, color: cs.onSurfaceVariant),
+                      const SizedBox(width: 4),
+                      Text(reg, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    ]),
+                  if (_query.isNotEmpty) Text('${s['class_name']}', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  if (male || female)
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(male ? Icons.male : Icons.female, size: 16, color: male ? Colors.blue.shade600 : Colors.pink.shade400),
+                      const SizedBox(width: 2),
+                      Text(male ? 'Male' : 'Female', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    ]),
+                ]),
+              ]),
+            ),
+            if (_isScholar(s))
+              Container(
+                margin: const EdgeInsets.only(right: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.school_outlined, size: 14, color: Colors.green.shade700),
+                  const SizedBox(width: 3),
+                  Text('Scholarship', style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.w700, fontSize: 11)),
+                ]),
+              ),
+            PopupMenuButton<String>(
+              onSelected: (v) => v == 'edit' ? _edit(s) : _open(s),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'view', child: Text('View profile')),
+                PopupMenuItem(value: 'edit', child: Text('Edit details')),
+              ],
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final viewingOld = _sessionId != null && _sessionId != _currentSessionId;
+    final visible = _visible;
+    final canSplit = _query.isEmpty && _sessionId == _currentSessionId && _classes.isNotEmpty && _students.isNotEmpty;
+    const sortLabels = {'name': 'Name (A - Z)', 'name_desc': 'Name (Z - A)', 'reg': 'Reg. number'};
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Students'),
-        actions: [
-          if (!_booting)
-            IconButton(
-              tooltip: 'Export CSV',
-              onPressed: _export,
-              icon: const Icon(Icons.download_outlined),
-            ),
-          if (!_booting && _query.isEmpty && _sessionId == _currentSessionId && _classes.isNotEmpty && _students.isNotEmpty)
-            IconButton(
-              tooltip: 'Split class',
-              onPressed: _split,
-              icon: const Icon(Icons.call_split),
-            ),
-          if (!_booting)
-            IconButton(
-              tooltip: 'Bulk upload',
-              onPressed: _bulk,
-              icon: const Icon(Icons.upload_file),
-            ),
-          if (!_booting)
-            IconButton(
-              tooltip: 'Graduate and exit',
-              onPressed: () async {
-                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudentsRecordsScreen()));
-                if (mounted) _load();
-              },
-              icon: const Icon(Icons.school_outlined),
-            ),
-        ],
-      ),
-      floatingActionButton: _booting
-          ? null
-          : FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.person_add), label: const Text('Add students')),
       body: _booting
-          ? const Center(child: CircularProgressIndicator())
+          ? Column(children: [_header(context), const Expanded(child: Center(child: CircularProgressIndicator()))])
           : Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: TextField(
-                  controller: _search,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: 'Search name, phone, address or reg. number',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              _search.clear();
-                              _query = '';
-                              _load();
-                            }),
-                  ),
-                  onSubmitted: (v) {
-                    _query = v.trim();
-                    _load();
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                child: Row(children: [
-                  Expanded(
-                    child: PickField<int>(
-                      isExpanded: true,
-                      value: _sessionId,
-                      decoration: const InputDecoration(labelText: 'Session'),
-                      items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
-                      onChanged: (v) {
-                        _sessionId = v;
-                        _load();
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: PickField<int>(
-                      isExpanded: true,
-                      value: _query.isEmpty ? _classId : null,
-                      decoration: InputDecoration(labelText: 'Class', enabled: _query.isEmpty),
-                      items: _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
-                      onChanged: _query.isEmpty
-                          ? (v) {
-                              _classId = v;
-                              _load();
-                            }
-                          : null,
-                    ),
-                  ),
-                ]),
-              ),
-              if (viewingOld)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Text('You are looking at an earlier session. New students are always added to the current one.',
-                      style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                ),
-              if (_error != null) Padding(padding: const EdgeInsets.all(12), child: ErrorBox(_error!)),
+              _header(context),
               Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : RefreshIndicator(
-                        onRefresh: _load,
-                        child: _students.isEmpty
-                            ? ListView(children: const [Padding(padding: EdgeInsets.all(32), child: Center(child: Text('No students found.')))])
-                            : ListView.builder(
-                                padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
-                                itemCount: _students.length + 1,
-                                itemBuilder: (c, i) {
-                                  if (i == 0) {
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 6, left: 4),
-                                      child: Text('${_students.length} student(s)${_limited ? ' (showing the first 400)' : ''}',
-                                          style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                                    );
-                                  }
-                                  final s = _students[i - 1];
-                                  final scholarship = s['student_type'] == 'scholarship';
-                                  return Card(
-                                    child: ListTile(
-                                      title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                                      subtitle: Text([
-                                        if ((s['reg_number'] ?? '').toString().isNotEmpty) '${s['reg_number']}',
-                                        if (_query.isNotEmpty) '${s['class_name']}',
-                                        if ((s['gender'] ?? '').toString().isNotEmpty) '${s['gender']}',
-                                        if (scholarship) 'Scholarship',
-                                      ].join('  |  ')),
-                                      trailing: const Icon(Icons.chevron_right),
-                                      onTap: () => _open(s),
-                                    ),
-                                  );
-                                },
-                              ),
-                      ),
+                child: RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+                    children: [
+                      Row(children: [
+                        _stat(context, Icons.groups_2_outlined, cs.primary, _students.length, 'Students'),
+                        const SizedBox(width: 8),
+                        _stat(context, Icons.male, Colors.blue.shade600, _students.where(_isMale).length, 'Male'),
+                        const SizedBox(width: 8),
+                        _stat(context, Icons.female, Colors.pink.shade400, _students.where(_isFemale).length, 'Female'),
+                        const SizedBox(width: 8),
+                        _stat(context, Icons.school_outlined, Colors.amber.shade800, _students.where(_isScholar).length, 'Scholarship'),
+                      ]),
+                      const SizedBox(height: 14),
+                      Row(children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _search,
+                            textInputAction: TextInputAction.search,
+                            decoration: InputDecoration(
+                              hintText: 'Search name, phone, address ...',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: _query.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () {
+                                        _search.clear();
+                                        _query = '';
+                                        _load();
+                                      }),
+                            ),
+                            onSubmitted: (v) {
+                              _query = v.trim();
+                              _load();
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        PopupMenuButton<String>(
+                          tooltip: 'Filter',
+                          onSelected: (v) => setState(() => _filter = v),
+                          itemBuilder: (_) => [
+                            for (final e in const {'all': 'All students', 'male': 'Male only', 'female': 'Female only', 'scholarship': 'Scholarship only'}.entries)
+                              CheckedPopupMenuItem(value: e.key, checked: _filter == e.key, child: Text(e.value)),
+                          ],
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: _filter == 'all' ? cs.surface : cs.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                            ),
+                            child: Icon(Icons.filter_alt_outlined, color: cs.primary),
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(
+                          child: _selector(
+                            context,
+                            Icons.calendar_month_outlined,
+                            PickField<int>(
+                              isExpanded: true,
+                              value: _sessionId,
+                              decoration: const InputDecoration(labelText: 'Session', border: _plain, enabledBorder: _plain, focusedBorder: _plain, filled: false),
+                              items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
+                              onChanged: (v) {
+                                _sessionId = v;
+                                _load();
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _selector(
+                            context,
+                            Icons.layers_outlined,
+                            PickField<int>(
+                              isExpanded: true,
+                              value: _query.isEmpty ? _classId : null,
+                              decoration: InputDecoration(labelText: 'Class', enabled: _query.isEmpty, border: _plain, enabledBorder: _plain, focusedBorder: _plain, disabledBorder: _plain, filled: false),
+                              items: _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
+                              onChanged: _query.isEmpty
+                                  ? (v) {
+                                      _classId = v;
+                                      _load();
+                                    }
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ]),
+                      if (viewingOld)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                          child: Text('You are looking at an earlier session. New students are always added to the current one.',
+                              style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        ),
+                      if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: ErrorBox(_error!)),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(
+                          child: Text('${visible.length} student(s)${_limited ? ' (showing the first 400)' : ''}', style: t.bodyMedium),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Sort',
+                          onSelected: (v) => setState(() => _sort = v),
+                          itemBuilder: (_) => [for (final e in sortLabels.entries) PopupMenuItem(value: e.key, child: Text(e.value))],
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: cs.surface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                            ),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.swap_vert, size: 18, color: cs.primary),
+                              const SizedBox(width: 6),
+                              Text(sortLabels[_sort]!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                              const Icon(Icons.keyboard_arrow_down, size: 18),
+                            ]),
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(height: 10),
+                      if (_loading)
+                        const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+                      else if (visible.isEmpty)
+                        const Padding(padding: EdgeInsets.all(32), child: Center(child: Text('No students found.')))
+                      else
+                        for (final s in visible) _studentRow(context, s),
+                    ],
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                color: cs.surface,
+                child: SafeArea(
+                  top: false,
+                  child: Row(children: [
+                    _actionTile(context, Icons.person_add_alt_1, 'Add', 'Student', _add),
+                    const SizedBox(width: 8),
+                    _actionTile(context, Icons.cloud_upload_outlined, 'Bulk', 'Upload', _bulk),
+                    const SizedBox(width: 8),
+                    _actionTile(context, Icons.call_split, 'Split', 'Class', canSplit ? _split : null),
+                    const SizedBox(width: 8),
+                    _actionTile(context, Icons.swap_horiz, 'Move', 'Students', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PromoteStudentsScreen())).then((_) {
+                          if (mounted) _load();
+                        })),
+                  ]),
+                ),
               ),
             ]),
     );
