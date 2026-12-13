@@ -256,12 +256,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       for (final s in shortcuts)
         NavigationDestination(
             icon: Icon(s.icon), label: _shortLabels[s.cap] ?? s.label),
-      // The round button sits in the middle, so the bar needs an even number of items.
-      // More is reached from the profile picture; it only joins the bar when it is needed to balance it.
-      if (destinations.length.isOdd)
-        const NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'More'),
     ];
+    // The round button sits in the middle, so the bar needs an even number of items.
+    // More is reached from the profile picture; it only joins the bar when it is needed to balance it.
+    if (destinations.length.isOdd) {
+      destinations.add(const NavigationDestination(
+          icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'More'));
+    }
     final hasMore = destinations.length > 1 + shortcuts.length;
     final moreIndex = hasMore ? destinations.length - 1 : -1;
 
