@@ -143,21 +143,53 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
         .where((s) => _query.isEmpty || s['name'].toString().toLowerCase().contains(_query.toLowerCase()))
         .toList();
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Collect fees'),
-        actions: [
-          IconButton(
-            tooltip: 'Debtors',
-            icon: const Icon(Icons.warning_amber),
-            onPressed: (_sessionId == null || _termId == null)
-                ? null
-                : () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => DebtorsScreen(
-                        sessionId: _sessionId!, termId: _termId!, classes: _classes, classId: _classId))),
+      body: Column(children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Collect fees', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                    Text('Record and track students\' payments', style: TextStyle(color: Colors.white70, fontSize: 12.5)),
+                  ]),
+                ),
+                Tooltip(
+                  message: 'Debtors',
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: (_sessionId == null || _termId == null)
+                          ? null
+                          : () => Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => DebtorsScreen(
+                                  sessionId: _sessionId!, termId: _termId!, classes: _classes, classId: _classId))),
+                      child: const SizedBox(width: 44, height: 44, child: Icon(Icons.warning_amber_rounded, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
           ),
-        ],
-      ),
-      body: _loading
+        ),
+        Expanded(
+          child: _loading
           ? const Center(child: CircularProgressIndicator())
           : Column(children: [
               Padding(
@@ -168,7 +200,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                       child: PickField<int>(
                         value: _sessionId,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Session'),
+                        decoration: const InputDecoration(labelText: 'Session', prefixIcon: Icon(Icons.event_note_outlined)),
                         items: [
                           for (final s in _sessions)
                             DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString())),
@@ -189,7 +221,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                       child: PickField<int>(
                         value: _termId,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Term'),
+                        decoration: const InputDecoration(labelText: 'Term', prefixIcon: Icon(Icons.layers_outlined)),
                         items: [
                           for (final t in _termsOfSession)
                             DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString())),
@@ -205,7 +237,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                   const SizedBox(height: 12),
                   PickField<int>(
                     value: _classId,
-                    decoration: const InputDecoration(labelText: 'Class'),
+                    decoration: const InputDecoration(labelText: 'Class', prefixIcon: Icon(Icons.groups_outlined)),
                     items: [
                       for (final c in _classes)
                         DropdownMenuItem(value: c['id'] as int, child: Text(c['name'].toString())),
@@ -222,42 +254,52 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
               if (_summary.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          Expanded(child: _stat('Expected', naira(_summary['expected'] as num))),
-                          Expanded(child: _stat('Collected', naira(_summary['paid'] as num))),
-                          Expanded(child: _stat('Balance', naira(_summary['balance'] as num))),
-                        ]),
-                        const SizedBox(height: 10),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            minHeight: 8,
-                            value: ((_summary['expected'] as num) > 0)
-                                ? ((_summary['paid'] as num) / (_summary['expected'] as num)).clamp(0.0, 1.0).toDouble()
-                                : 0.0,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                            '${_summary['paid_count']} paid, ${_summary['unpaid_count']} not fully paid'
-                            '${(_summary['scholarship_count'] ?? 0) > 0 ? ', ${_summary['scholarship_count']} scholarship' : ''}',
-                            style: Theme.of(context).textTheme.bodySmall),
-                      ]),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: brandGradient(Theme.of(context).colorScheme),
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 8))],
                     ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(child: _stat('Expected', naira(_summary['expected'] as num), Icons.payments_outlined)),
+                        Expanded(child: _stat('Collected', naira(_summary['paid'] as num), Icons.south_west)),
+                        Expanded(child: _stat('Balance', naira(_summary['balance'] as num), Icons.balance)),
+                      ]),
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          minHeight: 9,
+                          color: const Color(0xFFFFC83D),
+                          backgroundColor: Colors.white.withValues(alpha: 0.25),
+                          value: ((_summary['expected'] as num) > 0)
+                              ? ((_summary['paid'] as num) / (_summary['expected'] as num)).clamp(0.0, 1.0).toDouble()
+                              : 0.0,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                          '${_summary['paid_count']} paid, ${_summary['unpaid_count']} not fully paid'
+                          '${(_summary['scholarship_count'] ?? 0) > 0 ? ', ${_summary['scholarship_count']} scholarship' : ''}',
+                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                    ]),
                   ),
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: TextField(
                   onChanged: (v) => setState(() => _query = v.trim()),
-                  decoration: const InputDecoration(
-                    hintText: 'Search student',
-                    prefixIcon: Icon(Icons.search),
+                  decoration: InputDecoration(
+                    hintText: 'Search student...',
+                    prefixIcon: const Icon(Icons.search),
                     isDense: true,
+                    filled: true,
+                    fillColor: Theme.of(context).cardTheme.color,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
                   ),
                 ),
               ),
@@ -276,21 +318,24 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                                 final s = shown[i];
                                 final c = statusColor(context, s['status'].toString());
                                 return Card(
+                                  margin: EdgeInsets.zero,
+                                  clipBehavior: Clip.antiAlias,
                                   child: InkWell(
-                                    borderRadius: BorderRadius.circular(16),
                                     onTap: () => _openStudent(s),
                                     child: Padding(
                                       padding: const EdgeInsets.all(12),
                                       child: Row(children: [
-                                        PersonAvatar(name: s['name'].toString(), radius: 20),
+                                        PersonAvatar(name: s['name'].toString(), radius: 23),
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                             Text(s['name'].toString(),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: Theme.of(context)
                                                     .textTheme
                                                     .titleSmall
-                                                    ?.copyWith(fontWeight: FontWeight.w700)),
+                                                    ?.copyWith(fontWeight: FontWeight.w800, fontSize: 15.5)),
                                             const SizedBox(height: 4),
                                             Text(
                                               s['status'] == 'scholarship'
@@ -300,15 +345,21 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                                             ),
                                           ]),
                                         ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: c.withValues(alpha: 0.14),
-                                            borderRadius: BorderRadius.circular(20),
+                                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                          Text(naira(s['expected'] as num), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+                                          const SizedBox(height: 4),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: c.withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(20),
+                                            ),
+                                            child: Text(statusLabel(s),
+                                                style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w800)),
                                           ),
-                                          child: Text(statusLabel(s),
-                                              style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w600)),
-                                        ),
+                                        ]),
+                                        const SizedBox(width: 6),
+                                        const ChevronPill(),
                                       ]),
                                     ),
                                   ),
@@ -317,13 +368,19 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                             ),
                           ),
               ),
-            ]),
+            ])),
+      ]),
     );
   }
 
-  Widget _stat(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
-        Text(value, style: Theme.of(context).textTheme.titleSmall),
+  Widget _stat(String label, String value, IconData icon) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(icon, size: 15, color: Colors.white70),
+          const SizedBox(width: 4),
+          Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        ]),
+        const SizedBox(height: 2),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 17))),
       ]);
 }
 
@@ -435,9 +492,19 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
           ]),
           const SizedBox(height: 12),
           for (final e in items.entries)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(children: [Expanded(child: Text(e.key)), Text(naira(e.value as num))]),
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(children: [
+                Icon(Icons.school_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 10),
+                Expanded(child: Text(e.key, style: const TextStyle(fontWeight: FontWeight.w700))),
+                Text(naira(e.value as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+              ]),
             ),
           const Divider(height: 20),
           Row(children: [const Expanded(child: Text('Expected')), Text(naira(s['expected'] as num))]),
@@ -463,7 +530,15 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
           if (scholar)
             const Text('This student is on a scholarship. No payment is needed.')
           else if (balance <= 0)
-            const Text('Fully paid. Nothing more to collect.')
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+              child: Row(children: [
+                Icon(Icons.check_circle, color: Colors.green.shade600),
+                const SizedBox(width: 10),
+                const Expanded(child: Text('Fully paid. Nothing more to collect.', style: TextStyle(fontWeight: FontWeight.w700))),
+              ]),
+            )
           else ...[
             TextField(
               controller: _amount,
@@ -491,7 +566,11 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
               onPressed: _busy ? null : _pay,
               child: _busy
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                  : const Text('Record payment'),
+                  : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(Icons.check_circle_outline, size: 22),
+                      SizedBox(width: 8),
+                      Text('Record payment'),
+                    ]),
             ),
           ],
           const SizedBox(height: 8),
@@ -504,12 +583,15 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
             const Padding(padding: EdgeInsets.all(8), child: Text('No history for this term yet.'))
           else
             for (final l in _logs!)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text('${naira(l['old_amount'] as num)} to ${naira(l['new_amount'] as num)}'),
-                subtitle: Text('${l['by']} (${l['role']}), ${l['at']}'
-                    '${(l['reason'] ?? '').toString().isNotEmpty ? '\n${l['reason']}' : ''}'),
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  dense: true,
+                  title: Text('${naira(l['old_amount'] as num)} to ${naira(l['new_amount'] as num)}',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text('${l['by']} (${l['role']}), ${l['at']}'
+                      '${(l['reason'] ?? '').toString().isNotEmpty ? '\n${l['reason']}' : ''}'),
+                ),
               ),
         ]),
       ),
