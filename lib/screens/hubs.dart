@@ -84,9 +84,6 @@ final Hub reportsHub = Hub('Reports', 'Financial summary, fees, staff attendance
   HubCard('Expenses', 'What the school spent this term', Icons.account_balance_wallet, () => const ExpensesScreen()),
   HubCard('Staff attendance', 'Who was present, late or absent', Icons.how_to_reg, () => const StaffAttendanceReportScreen()),
   HubCard('Payroll details', 'Review each staff pay slip', Icons.description, () => const PayrollScreen(runMode: false)),
-  HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart, () => const BroadsheetScreen()),
-  HubCard('Top students', 'Best performers by class', Icons.emoji_events, () => const TopStudentsScreen()),
-  HubCard('Blank sheets', 'Blank report sheet, broadsheet and score sheet PDFs', Icons.print, () => const BlankSheetsScreen()),
 ]);
 
 /// What the Reports button opens: the reports hub for the admin, the fee report for everyone else who may see fees.
@@ -187,10 +184,6 @@ final List<Hub> adminHubs = [
   ]),
   Hub('Messages and SMS', 'Talk to parents and staff', Icons.chat, [
     HubCard('Notifications', 'Alerts sent to you', Icons.notifications, () => const NotificationsScreen()),
-    HubCard('SMS settings', 'Sender name, balance, test message', Icons.sms, () => const SettingsSmsScreen()),
-    HubCard('Email system', 'Check that school emails are being delivered', Icons.mail_outline, () => const EmailSettingsScreen()),
-    HubCard('Voice assistant', 'Spoken welcome briefing on the website', Icons.record_voice_over, () => const VoiceSettingsScreen()),
-    HubCard('Public website', 'Headings, about text, contacts and social links', Icons.public, () => const PublicWebsiteScreen()),
     HubCard('Announcements', 'Broadcast to parents and students', Icons.campaign, () => const AnnouncementsScreen()),
     HubCard('Send bulk SMS', 'Text many parents at once', Icons.send, () => const BulkSmsScreen()),
     HubCard('SMS history', 'Messages already sent', Icons.history, () => const SmsHistoryScreen()),

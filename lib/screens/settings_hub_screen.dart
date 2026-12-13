@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
+import 'school_settings_screens.dart';
 import 'settings_general_screen.dart';
 import 'settings_sessions_screen.dart';
 import 'settings_structure_screen.dart';
@@ -30,17 +31,14 @@ class SettingsHubScreen extends ConsumerWidget {
     final items = <_Item>[
       const _Item('General settings', 'School profile, logo, assessment, session, attendance, schedule',
           Icons.tune, GeneralSettingsScreen()),
-      const _Item('Session and term', 'Create sessions and terms, choose the active one',
-          Icons.calendar_month, SettingsSessionsScreen()),
-      const _Item('Classes and subjects', 'Sections, classes, subjects', Icons.class_,
-          SettingsStructureScreen()),
       const _Item('SMS settings', 'Sender name, balance, test message', Icons.sms,
           SettingsSmsScreen()),
-      const _Item('School calendar and holidays', 'Term dates on a calendar, school holidays', Icons.event,
-          SettingsCalendarScreen()),
       const _Item('Attendance locations', 'Places where staff can sign in (multi-location)', Icons.pin_drop,
           SettingsLocationsScreen()),
       const _Item('Payments', 'Online payment methods and bank details', Icons.account_balance, SettingsPaymentsScreen()),
+      const _Item('Email system', 'Check that school emails are being delivered', Icons.mail_outline, EmailSettingsScreen()),
+      const _Item('Voice assistant', 'Spoken welcome briefing on the website', Icons.record_voice_over, VoiceSettingsScreen()),
+      const _Item('Public website', 'Headings, about text, contacts and social links', Icons.public, PublicWebsiteScreen()),
       const _Item('Appearance', 'School colour', Icons.palette, SettingsAppearanceScreen()),
     ];
     return Scaffold(
