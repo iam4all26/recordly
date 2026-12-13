@@ -31,6 +31,7 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
   bool _loading = true, _busy = false, _feesLoading = false;
   String? _error;
   int _step = 0;
+  String _gender = ''; // 'Male' or 'Female'
 
   AppController get _ctrl => ref.read(appProvider.notifier);
 
@@ -167,6 +168,7 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
         'name': _name.text.trim(),
         'address': _address.text.trim(),
         'dob': _dob.text.trim(),
+        if (_gender.isNotEmpty) 'gender': _gender,
         'parent_name': _parent.text.trim(),
         'contact': _phone.text.trim(),
         'class_id': _classId,
@@ -326,6 +328,28 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
     return t.toDouble();
   }
 
+  Widget _genderChip(BuildContext context, String g) {
+    final cs = Theme.of(context).colorScheme;
+    final on = _gender == g;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => setState(() => _gender = on ? '' : g),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        decoration: BoxDecoration(
+          color: on ? cs.primary.withValues(alpha: 0.10) : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: on ? cs.primary : cs.outlineVariant, width: on ? 1.5 : 1),
+        ),
+        child: Row(children: [
+          Icon(on ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: on ? cs.primary : cs.onSurfaceVariant),
+          const SizedBox(width: 10),
+          Text(g, style: TextStyle(fontWeight: FontWeight.w700, color: on ? cs.primary : null)),
+        ]),
+      ),
+    );
+  }
+
   // ---------- steps ----------
   List<Widget> _stepDetails(BuildContext context) => [
         _section(context, 'Student Details', Icons.person_outline, accentAt(0), [
@@ -348,6 +372,14 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
                   : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _dob.clear())),
             ),
           ),
+          const SizedBox(height: 14),
+          Text('Gender', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _genderChip(context, 'Male')),
+            const SizedBox(width: 10),
+            Expanded(child: _genderChip(context, 'Female')),
+          ]),
           const SizedBox(height: 12),
           TextField(
             controller: _address,
@@ -486,6 +518,7 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
       _section(context, 'Student Details', Icons.person_outline, accentAt(0), [
         _kv(context, 'Name', _name.text.trim()),
         _kv(context, 'Date of birth', _dob.text.trim()),
+        _kv(context, 'Gender', _gender),
         _kv(context, 'Address', _address.text.trim()),
       ], onEdit: () => setState(() => _step = 0)),
       _section(context, 'Parent / Guardian', Icons.family_restroom, accentAt(3), [

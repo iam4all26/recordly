@@ -24,6 +24,14 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   num _total = 0;
   bool _loading = true;
   String? _error;
+  final _search = TextEditingController();
+  String _sort = 'newest';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   AppController get _ctrl => ref.read(appProvider.notifier);
 
@@ -92,88 +100,243 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     }
   }
 
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 16, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Expenses', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                Text('Track and manage school expenses', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.bar_chart_rounded, color: Colors.white),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _stat(BuildContext context, IconData icon, Color color, String value, String label) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Icon(icon, color: color, size: 24),
+          const SizedBox(height: 6),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: color))),
+          const SizedBox(height: 2),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> get _shown {
+    final q = _search.text.trim().toLowerCase();
+    final l = _rows.where((r) => q.isEmpty || r['description'].toString().toLowerCase().contains(q)).toList();
+    int cmpDate(Map<String, dynamic> a, Map<String, dynamic> b) => '${a['date']}'.compareTo('${b['date']}');
+    switch (_sort) {
+      case 'oldest':
+        l.sort(cmpDate);
+        break;
+      case 'high':
+        l.sort((a, b) => (b['amount'] as num).compareTo(a['amount'] as num));
+        break;
+      case 'low':
+        l.sort((a, b) => (a['amount'] as num).compareTo(b['amount'] as num));
+        break;
+      default:
+        l.sort((a, b) => cmpDate(b, a));
+    }
+    return l;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final nowMonth = ymd(DateTime.now()).substring(0, 7);
+    num month = 0;
+    for (final r in _rows) {
+      if ('${r['date']}'.startsWith(nowMonth)) month += r['amount'] as num;
+    }
+    final shown = _shown;
     return Scaffold(
-      appBar: AppBar(title: const Text('Expenses')),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _loading ? null : () => _edit(),
         icon: const Icon(Icons.add),
-        label: const Text('Add expense'),
+        label: const Text('Add Expense'),
       ),
       body: Column(children: [
-        if (_isAdmin)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(children: [
-              Expanded(
-                child: PickField<int>(
-                  value: _sessionId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Session'),
-                  items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() {
-                      _sessionId = v;
-                      final ts = _termsOfSession;
-                      _termId = ts.isNotEmpty ? ts.first['id'] as int : null;
-                    });
-                    _load();
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: PickField<int>(
-                  value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Term'),
-                  items: [for (final t in _termsOfSession) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _termId = v);
-                    _load();
-                  },
-                ),
-              ),
-            ]),
-          ),
-        if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)),
-        if (!_loading && _error == null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Card(
-              child: ListTile(
-                leading: AccentIcon(Icons.account_balance_wallet, color: accentAt(2), size: 40),
-                title: Text(_isAdmin ? 'Total for the term' : 'Current term: $_termName'),
-                trailing: Text(naira(_total),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-              ),
-            ),
-          ),
+        _header(context),
         Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _rows.isEmpty
-                  ? const Center(child: Text('No expenses recorded for this term.'))
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
-                      itemCount: _rows.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final r = _rows[i];
-                        return Card(
-                          child: ListTile(
-                            leading: AccentIcon(Icons.receipt_long, color: accentAt(5), size: 40),
-                            title: Text(r['description'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                            subtitle: Text(r['date'].toString()),
-                            trailing: Text(naira(r['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w700)),
-                            onTap: () => _edit(r),
-                          ),
-                        );
-                      },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+            children: [
+              if (_isAdmin)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: PickField<int>(
+                        value: _sessionId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Session'),
+                        items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() {
+                            _sessionId = v;
+                            final ts = _termsOfSession;
+                            _termId = ts.isNotEmpty ? ts.first['id'] as int : null;
+                          });
+                          _load();
+                        },
+                      ),
                     ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: PickField<int>(
+                        value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Term'),
+                        items: [for (final t in _termsOfSession) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() => _termId = v);
+                          _load();
+                        },
+                      ),
+                    ),
+                  ]),
+                ),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading)
+                const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: CircularProgressIndicator()))
+              else if (_error == null) ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                  ),
+                  child: Row(children: [
+                    ColorTile(Icons.account_balance_wallet_outlined, color: cs.primary, size: 46),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(_isAdmin ? 'Total for the term' : 'Current Term:\n$_termName', style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3)),
+                    ),
+                    Text(naira(_total), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: cs.primary)),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  _stat(context, Icons.receipt_long, Colors.green.shade700, naira(_total), 'Total Expenses'),
+                  const SizedBox(width: 10),
+                  _stat(context, Icons.event_available_outlined, cs.primary, '${_rows.length}', 'Payments'),
+                  const SizedBox(width: 10),
+                  _stat(context, Icons.savings_outlined, Colors.amber.shade800, naira(month), 'This Month'),
+                ]),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Search expenses...',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _search.text.isEmpty ? null : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_search.clear)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  PopupMenuButton<String>(
+                    tooltip: 'Sort',
+                    onSelected: (v) => setState(() => _sort = v),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'newest', child: Text('Newest first')),
+                      PopupMenuItem(value: 'oldest', child: Text('Oldest first')),
+                      PopupMenuItem(value: 'high', child: Text('Highest amount')),
+                      PopupMenuItem(value: 'low', child: Text('Lowest amount')),
+                    ],
+                    child: Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(color: cs.surface, shape: BoxShape.circle, border: Border.all(color: cs.outlineVariant)),
+                      child: Icon(Icons.filter_list, color: cs.primary),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                if (shown.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: Center(child: Text(_rows.isEmpty ? 'No expenses recorded for this term.' : 'No expense matches your search.')),
+                  )
+                else
+                  for (var i = 0; i < shown.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: cs.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => _edit(shown[i]),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+                            child: Row(children: [
+                              ColorTile(i.isEven ? Icons.shopping_basket_outlined : Icons.event_note_outlined, color: accentAt(i), size: 46),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(shown[i]['description'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                  const SizedBox(height: 2),
+                                  Text(shown[i]['date'].toString(), style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                                ]),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(naira(shown[i]['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+                              PopupMenuButton<String>(
+                                onSelected: (_) => _edit(shown[i]),
+                                itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Edit'))],
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
+            ],
+          ),
         ),
       ]),
     );
