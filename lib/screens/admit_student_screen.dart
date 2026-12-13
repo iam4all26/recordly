@@ -30,6 +30,7 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
   final Set<String> _picked = {};
   bool _loading = true, _busy = false, _feesLoading = false;
   String? _error;
+  int _step = 0;
 
   AppController get _ctrl => ref.read(appProvider.notifier);
 
@@ -197,37 +198,142 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Widget _section(BuildContext context, String title, IconData icon, Color color, List<Widget> children) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Card(
+  // ---------- layout pieces ----------
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 16, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
         child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              AccentIcon(icon, color: color, size: 36),
-              const SizedBox(width: 10),
-              Text(title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            ]),
-            const SizedBox(height: 14),
-            ...children,
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Admit Student', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                Text('Add a new student to the school', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.school_outlined, color: Colors.white),
+            ),
           ]),
         ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    Widget body;
-    if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
-    } else {
-      body = ListView(padding: const EdgeInsets.all(16), children: [
-        if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 12)],
-        _section(context, 'Student details', Icons.person, accentAt(0), [
-          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Student full name *')),
+  Widget _stepper(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    const labels = ['Details', 'Fees', 'Review'];
+    Widget dot(int i) {
+      final done = i < _step, active = i == _step;
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: done || active ? cs.primary : cs.primary.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: done
+              ? Icon(Icons.check, size: 16, color: cs.onPrimary)
+              : Text('${i + 1}', style: TextStyle(color: active ? cs.onPrimary : cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+        ),
+        const SizedBox(width: 6),
+        Text(labels[i], style: TextStyle(fontWeight: active ? FontWeight.w800 : FontWeight.w600, color: active ? cs.onSurface : cs.onSurfaceVariant)),
+      ]);
+    }
+
+    Widget line() => Expanded(child: Container(height: 1.5, margin: const EdgeInsets.symmetric(horizontal: 6), color: cs.outlineVariant));
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Row(children: [dot(0), line(), dot(1), line(), dot(2)]),
+    );
+  }
+
+  Widget _section(BuildContext context, String title, IconData icon, Color color, List<Widget> children, {String? subtitle, VoidCallback? onEdit}) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          ColorTile(icon, color: color, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              if (subtitle != null) Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ]),
+          ),
+          if (onEdit != null) IconButton(onPressed: onEdit, icon: Icon(Icons.edit_outlined, color: cs.primary)),
+        ]),
+        const SizedBox(height: 14),
+        ...children,
+      ]),
+    );
+  }
+
+  Widget _kv(BuildContext context, String k, String v, {Color? valueColor}) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 118, child: Text(k, style: TextStyle(color: cs.onSurfaceVariant))),
+        Expanded(child: Text(v.isEmpty ? '-' : v, style: TextStyle(fontWeight: FontWeight.w700, color: valueColor))),
+      ]),
+    );
+  }
+
+  String _nameOf(List<Map<String, dynamic>> l, int? id) {
+    for (final e in l) {
+      if ((e['id'] as num?)?.toInt() == id) return '${e['name']}';
+    }
+    return '';
+  }
+
+  double get _selectedTotal {
+    num t = 0;
+    for (final l in _feeLines) {
+      if (_picked.contains(l['name'])) t += l['amount'] as num;
+    }
+    return t.toDouble();
+  }
+
+  // ---------- steps ----------
+  List<Widget> _stepDetails(BuildContext context) => [
+        _section(context, 'Student Details', Icons.person_outline, accentAt(0), [
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Full name *', hintText: 'Enter student full name', prefixIcon: Icon(Icons.person_outline)),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _dob,
@@ -235,7 +341,7 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
             onTap: _pickDob,
             decoration: InputDecoration(
               labelText: 'Date of birth',
-              hintText: 'Tap to choose',
+              hintText: 'Select date of birth',
               prefixIcon: const Icon(Icons.cake_outlined),
               suffixIcon: _dob.text.isEmpty
                   ? const Icon(Icons.calendar_month_outlined)
@@ -243,89 +349,252 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          TextField(controller: _address, decoration: const InputDecoration(labelText: 'Address')),
+          TextField(
+            controller: _address,
+            decoration: const InputDecoration(labelText: 'Address', hintText: 'Enter home address', prefixIcon: Icon(Icons.location_on_outlined)),
+          ),
         ]),
-        _section(context, 'Parent or guardian', Icons.family_restroom, accentAt(3), [
-          TextField(controller: _parent, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Parent / guardian name')),
-          const SizedBox(height: 12),
-          TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Parent phone')),
-        ]),
-        _section(context, 'Class and session', Icons.class_, accentAt(4), [
-          PickField<int>(
-            value: _sessionId,
-            decoration: const InputDecoration(labelText: 'Session *'),
-            items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
-            onChanged: (v) {
-              setState(() {
-                _sessionId = v;
-                final ts = _termsOfSession;
-                _termId = ts.isEmpty ? null : (ts.first['id'] as num).toInt();
-              });
-              _loadFees();
-            },
+        _section(context, 'Parent or Guardian', Icons.family_restroom, accentAt(3), [
+          TextField(
+            controller: _parent,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Parent / guardian name', hintText: 'Enter parent / guardian name', prefixIcon: Icon(Icons.person_outline)),
           ),
           const SizedBox(height: 12),
-          PickField<int>(
-            value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
-            decoration: const InputDecoration(labelText: 'Term *'),
-            items: _termsOfSession.map((t) => DropdownMenuItem(value: (t['id'] as num).toInt(), child: Text('${t['name']}'))).toList(),
-            onChanged: (v) {
-              setState(() => _termId = v);
-              _loadFees();
-            },
-          ),
-          const SizedBox(height: 12),
-          PickField<int>(
-            value: _classId,
-            decoration: const InputDecoration(labelText: 'Class *'),
-            items: _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
-            onChanged: (v) {
-              setState(() => _classId = v);
-              _loadFees();
-            },
+          TextField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Phone number', hintText: 'Enter parent phone number', prefixIcon: Icon(Icons.phone_outlined)),
           ),
         ]),
-        _section(context, 'Fees and payment', Icons.payments, accentAt(2), [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Scholarship admission'),
-            value: _scholarship,
-            onChanged: (v) => setState(() => _scholarship = v),
+      ];
+
+  List<Widget> _stepFees(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return [
+      _section(context, 'Class & Session', Icons.school_outlined, accentAt(4), [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: PickField<int>(
+              value: _sessionId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Session *'),
+              items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}', overflow: TextOverflow.ellipsis))).toList(),
+              onChanged: (v) {
+                setState(() {
+                  _sessionId = v;
+                  final ts = _termsOfSession;
+                  _termId = ts.isEmpty ? null : (ts.first['id'] as num).toInt();
+                });
+                _loadFees();
+              },
+            ),
           ),
-          if (!_scholarship) ...[
-            if (_feesLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
-            if (!_feesLoading && _classId != null && _feeLines.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text('No fee is set for this class and term. Set it on the website first.'),
-              ),
-            for (final l in _feeLines)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('${l['name']}'),
-                secondary: Text(naira(l['amount'] as num)),
-                value: _picked.contains(l['name']),
-                onChanged: (v) => setState(() {
-                  if (v == true) {
-                    _picked.add(l['name'] as String);
-                  } else {
-                    _picked.remove(l['name']);
-                  }
-                  _syncAmount();
-                }),
-              ),
-            const SizedBox(height: 8),
-            TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount paid (₦) *')),
-          ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: PickField<int>(
+              value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Term *'),
+              items: _termsOfSession.map((t) => DropdownMenuItem(value: (t['id'] as num).toInt(), child: Text('${t['name']}', overflow: TextOverflow.ellipsis))).toList(),
+              onChanged: (v) {
+                setState(() => _termId = v);
+                _loadFees();
+              },
+            ),
+          ),
         ]),
-        const SizedBox(height: 6),
-        FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Admit student'),
+        const SizedBox(height: 12),
+        PickField<int>(
+          value: _classId,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Class *'),
+          items: _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
+          onChanged: (v) {
+            setState(() => _classId = v);
+            _loadFees();
+          },
         ),
-        const SizedBox(height: 16),
+      ]),
+      _section(context, 'Fees and Payment', Icons.account_balance_wallet_outlined, accentAt(2), [
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+          decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Scholarship admission', style: TextStyle(fontWeight: FontWeight.w800)),
+                Text('Waive or reduce some fees for this student.', style: TextStyle(fontSize: 12)),
+              ]),
+            ),
+            Switch(value: _scholarship, onChanged: (v) => setState(() => _scholarship = v)),
+          ]),
+        ),
+        if (!_scholarship) ...[
+          const SizedBox(height: 8),
+          if (_feesLoading) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+          if (!_feesLoading && _classId != null && _feeLines.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('No fee is set for this class and term. Set it on the website first.'),
+            ),
+          for (final l in _feeLines)
+            InkWell(
+              onTap: () => setState(() {
+                final n = l['name'] as String;
+                if (!_picked.remove(n)) _picked.add(n);
+                _syncAmount();
+              }),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5)))),
+                child: Row(children: [
+                  SizedBox(width: 92, child: Text(naira(l['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Expanded(child: Text('${l['name']}')),
+                  Checkbox(
+                    value: _picked.contains(l['name']),
+                    onChanged: (v) => setState(() {
+                      if (v == true) {
+                        _picked.add(l['name'] as String);
+                      } else {
+                        _picked.remove(l['name']);
+                      }
+                      _syncAmount();
+                    }),
+                  ),
+                ]),
+              ),
+            ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Amount paid (₦) *', prefixIcon: Icon(Icons.payments_outlined)),
+          ),
+        ],
+      ]),
+    ];
+  }
+
+  List<Widget> _stepReview(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    return [
+      _section(context, 'Review Information', Icons.fact_check_outlined, accentAt(1), [
+        Text('Confirm the student details before admission.', style: TextStyle(color: cs.onSurfaceVariant)),
+      ]),
+      _section(context, 'Student Details', Icons.person_outline, accentAt(0), [
+        _kv(context, 'Name', _name.text.trim()),
+        _kv(context, 'Date of birth', _dob.text.trim()),
+        _kv(context, 'Address', _address.text.trim()),
+      ], onEdit: () => setState(() => _step = 0)),
+      _section(context, 'Parent / Guardian', Icons.family_restroom, accentAt(3), [
+        _kv(context, 'Name', _parent.text.trim()),
+        _kv(context, 'Phone', _phone.text.trim()),
+      ], onEdit: () => setState(() => _step = 0)),
+      _section(context, 'Class & Session', Icons.school_outlined, accentAt(4), [
+        _kv(context, 'Session', _nameOf(_sessions, _sessionId)),
+        _kv(context, 'Term', _nameOf(_terms, _termId)),
+        _kv(context, 'Class', _nameOf(_classes, _classId)),
+      ], onEdit: () => setState(() => _step = 1)),
+      _section(context, 'Fees & Payment', Icons.account_balance_wallet_outlined, accentAt(2), [
+        if (_scholarship)
+          _kv(context, 'Type', 'Scholarship admission')
+        else ...[
+          _kv(context, 'Selected fees', '${_picked.length} items'),
+          _kv(context, 'Total fees', naira(_selectedTotal)),
+          _kv(context, 'Amount paid', naira(amt), valueColor: Colors.green.shade700),
+        ],
+      ], onEdit: () => setState(() => _step = 1)),
+    ];
+  }
+
+  // ---------- navigation ----------
+  void _next() {
+    if (_step == 0) {
+      if (_name.text.trim().isEmpty) {
+        setState(() => _error = 'Enter the student full name.');
+        return;
+      }
+    } else if (_step == 1) {
+      final amt = double.tryParse(_amount.text.trim()) ?? 0;
+      if (_classId == null || _termId == null || _sessionId == null) {
+        setState(() => _error = 'Choose the session, term and class.');
+        return;
+      }
+      if (!_scholarship && amt <= 0) {
+        setState(() => _error = 'Enter the amount paid.');
+        return;
+      }
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _error = null;
+      _step++;
+    });
+  }
+
+  void _back() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _error = null;
+      _step--;
+    });
+  }
+
+  Widget _bottomBar(BuildContext context) {
+    final last = _step == 2;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface),
+      child: SafeArea(
+        top: false,
+        child: Row(children: [
+          if (_step > 0) ...[
+            Expanded(
+              flex: 2,
+              child: OutlinedButton.icon(onPressed: _busy ? null : _back, icon: const Icon(Icons.arrow_back), label: const Text('Back')),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            flex: 3,
+            child: last
+                ? FilledButton.icon(
+                    onPressed: _busy ? null : _submit,
+                    icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
+                    label: const Text('Admit Student'),
+                  )
+                : FilledButton.icon(
+                    onPressed: _next,
+                    icon: const Icon(Icons.arrow_forward),
+                    label: Text(_step == 0 ? 'Next: Fees & Payment' : 'Next: Review'),
+                  ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.of(context).viewInsets.bottom > 0;
+    Widget body;
+    if (_loading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else {
+      body = ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+        if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 12)],
+        ..._step == 0 ? _stepDetails(context) : (_step == 1 ? _stepFees(context) : _stepReview(context)),
       ]);
     }
-    return Scaffold(appBar: AppBar(title: const Text('Admit student')), body: body);
+    return Scaffold(
+      body: Column(children: [
+        _header(context),
+        if (!_loading) _stepper(context),
+        Expanded(child: body),
+        if (!_loading && !keyboard) _bottomBar(context),
+      ]),
+    );
   }
 }
