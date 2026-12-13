@@ -256,16 +256,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       for (final s in shortcuts)
         NavigationDestination(
             icon: Icon(s.icon), label: _shortLabels[s.cap] ?? s.label),
-      const NavigationDestination(
-          icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'More'),
+      // The round button sits in the middle, so the bar needs an even number of items.
+      // More is reached from the profile picture; it only joins the bar when it is needed to balance it.
+      if (destinations.length.isOdd)
+        const NavigationDestination(
+            icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'More'),
     ];
-    final moreIndex = destinations.length - 1;
+    final hasMore = destinations.length > 1 + shortcuts.length;
+    final moreIndex = hasMore ? destinations.length - 1 : -1;
 
     return Scaffold(
       body: IndexedStack(
         index: _tab,
         children: [
-          _HomeTab(tiles: tiles, shortcuts: shortcuts),
+          _HomeTab(tiles: tiles, shortcuts: shortcuts, onOpenMore: () => setState(() => _tab = 1)),
           _MoreTab(tiles: tiles),
         ],
       ),
@@ -276,7 +280,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onSelected: (i) {
           if (i == 0) {
             setState(() => _tab = 0);
-          } else if (i == moreIndex) {
+          } else if (hasMore && i == moreIndex) {
             setState(() => _tab = 1);
           } else {
             _openTile(context, shortcuts[i - 1], isStaff);
@@ -304,7 +308,7 @@ class _FloatingNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final card = Theme.of(context).cardTheme.color ?? cs.surface;
-    final split = destinations.length ~/ 2 + (destinations.length.isOdd ? 0 : 0); // plus button goes in the middle
+    final split = destinations.length ~/ 2; // the round button goes in the middle
     Widget item(int i) {
       final d = destinations[i];
       final on = i == selectedIndex;
@@ -433,7 +437,8 @@ void _showQuickSheet(BuildContext context, List<_Tile> tiles, bool isStaff) {
 class _HomeTab extends ConsumerWidget {
   final List<_Tile> tiles;
   final List<_Tile> shortcuts;
-  const _HomeTab({required this.tiles, required this.shortcuts});
+  final VoidCallback onOpenMore;
+  const _HomeTab({required this.tiles, required this.shortcuts, required this.onOpenMore});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -466,101 +471,134 @@ class _HomeTab extends ConsumerWidget {
         padding: EdgeInsets.zero,
         children: [
           CurvedHeader(
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 30),
-            curve: 22,
-            child: SafeArea(
-              bottom: false,
-              child: Column(children: [
-                const SizedBox(height: 6),
-                Row(children: [
-                  Container(
-                    padding: const EdgeInsets.all(3),
+            padding: EdgeInsets.fromLTRB(16, 0, 8, (isStaff && profile.can('admin.overview')) ? 58 : 30),
+            curve: 26,
+            child: Stack(children: [
+              // Soft cap picture and a gold ring, as in the design mockup.
+              Positioned(
+                right: -70,
+                bottom: -120,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 260,
+                    height: 260,
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFFFC83D).withValues(alpha: 0.85), width: 7),
                     ),
-                    child: SchoolLogo(url: school?.logoUrl, size: 32),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(school?.name ?? 'Recordly',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                      Text(profile.roleLabel,
-                          style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                    ]),
-                  ),
-                  if (isStaff)
-                    IconButton(
-                      tooltip: 'Notifications',
-                      visualDensity: VisualDensity.compact,
-                      color: Colors.white,
-                      icon: const Icon(Icons.notifications_none),
-                      onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-                    ),
-                  IconButton(
-                    tooltip: 'Sign out',
-                    visualDensity: VisualDensity.compact,
-                    color: Colors.white,
-                    icon: const Icon(Icons.logout),
-                    onPressed: () async {
-                      if (await _confirmDialog(context, 'Sign out?', 'You will need to sign in again on this phone.', 'Sign out')) {
-                        await ref.read(appProvider.notifier).logout();
-                      }
-                    },
-                  ),
-                ]),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Row(children: [
+                ),
+              ),
+              Positioned(
+                right: 14,
+                top: 92,
+                child: IgnorePointer(child: Icon(Icons.school, size: 84, color: Colors.white.withValues(alpha: 0.30))),
+              ),
+              SafeArea(
+                bottom: false,
+                child: Column(children: [
+                  const SizedBox(height: 8),
+                  Row(children: [
                     Container(
-                      padding: const EdgeInsets.all(2),
+                      padding: const EdgeInsets.all(3),
                       decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                      child: PersonAvatar(photoUrl: profile.photoUrl, name: profile.name, radius: 21),
+                      child: SchoolLogo(url: school?.logoUrl, size: 44),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(
-                          DateTime.now().hour < 12 ? 'Good morning,' : (DateTime.now().hour < 17 ? 'Good afternoon,' : 'Good evening,'),
-                          style: const TextStyle(color: Colors.white70, fontSize: 12),
-                        ),
-                        Row(children: [
-                          Flexible(
-                            child: Text(profile.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: t.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20)),
-                            child: Text(profile.roleLabel, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                          ),
-                        ]),
-                        if (period.isNotEmpty)
-                          Text(period, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                        Text((school?.name ?? 'Recordly').toUpperCase(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.1)),
+                        if ((school?.motto ?? '').trim().isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(school!.motto!.trim(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                        ],
                       ]),
                     ),
+                    if (isStaff)
+                      IconButton(
+                        tooltip: 'Notifications',
+                        visualDensity: VisualDensity.compact,
+                        color: Colors.white,
+                        icon: const Icon(Icons.notifications_none, size: 26),
+                        onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                      ),
+                    IconButton(
+                      tooltip: 'Sign out',
+                      visualDensity: VisualDensity.compact,
+                      color: Colors.white,
+                      icon: const Icon(Icons.logout, size: 24),
+                      onPressed: () async {
+                        if (await _confirmDialog(context, 'Sign out?', 'You will need to sign in again on this phone.', 'Sign out')) {
+                          await ref.read(appProvider.notifier).logout();
+                        }
+                      },
+                    ),
                   ]),
-                ),
-              ]),
-            ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Row(children: [
+                      // Touching the picture opens the More screen.
+                      GestureDetector(
+                        onTap: onOpenMore,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                          child: PersonAvatar(photoUrl: profile.photoUrl, name: profile.name, radius: 30),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(
+                            DateTime.now().hour < 12 ? 'Good morning,' : (DateTime.now().hour < 17 ? 'Good afternoon,' : 'Good evening,'),
+                            style: const TextStyle(color: Colors.white70, fontSize: 13),
+                          ),
+                          Row(children: [
+                            Flexible(
+                              child: Text(profile.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                              decoration: BoxDecoration(color: const Color(0xFFFFC83D), borderRadius: BorderRadius.circular(20)),
+                              child: Text(profile.roleLabel, style: const TextStyle(color: Color(0xFF2B2100), fontSize: 11.5, fontWeight: FontWeight.w800)),
+                            ),
+                          ]),
+                          if (period.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Row(children: [
+                              const Icon(Icons.calendar_month, size: 14, color: Colors.white70),
+                              const SizedBox(width: 5),
+                              Flexible(child: Text(period, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12))),
+                            ]),
+                          ],
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ]),
+              ),
+            ]),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: FadeSlideIn(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (isStaff && profile.can('admin.overview')) const _AdminStats(),
               const SyncBanner(),
               if (isStaff) const _SetupBanner(),
               if (isStaff && !profile.isAdmin) const _RulesNotice(),
               if (isStaff && profile.isAdmin) const PlatformNotice(),
-              if (isStaff && profile.can('admin.overview')) const _AdminStats(),
               if (isStaff && !profile.isAdmin && profile.can('attendance.mark'))
                 const _TeacherStats(),
               if (quick.isNotEmpty && !(isStaff && profile.isAdmin)) ...[
@@ -691,10 +729,13 @@ class _AdminStats extends ConsumerWidget {
           (Icons.fact_check, 'Present today', '${_num(d['present_today']).toInt()}'),
           (Icons.payments, 'Collected today', naira(_num(d['income_today']))),
         ];
-        return Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 10),
+        // The cards float over the lower edge of the header, as in the design mockup.
+        return Transform.translate(
+          offset: const Offset(0, -30),
+          child: Padding(
+          padding: const EdgeInsets.only(bottom: 0),
           child: SizedBox(
-          height: 66,
+          height: 72,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
@@ -703,6 +744,7 @@ class _AdminStats extends ConsumerWidget {
               width: 150,
               child: StatTile(icon: items[i].$1, label: items[i].$2, value: items[i].$3, color: accentAt(i), onTap: open),
             ),
+          ),
           ),
           ),
         );
