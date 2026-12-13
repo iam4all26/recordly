@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'lesson_media_screen.dart';
+import 'lessons_screen.dart' show LessonMetaBox;
 import 'widgets.dart';
 
 Color _stColor(BuildContext c, String? s) {
@@ -247,9 +248,15 @@ class _LessonEditorScreenState extends ConsumerState<LessonEditorScreen> {
           : _error != null
               ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
               : ListView(padding: const EdgeInsets.all(16), children: [
+                  Text('Topic', style: t.bodySmall),
                   Text(_topic!['title'].toString(), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text('${_topic!['subject']}  |  ${_topic!['class']}  |  Week ${_topic!['week']}', style: t.bodySmall),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    LessonMetaBox(Icons.class_outlined, 'Class', '${_topic!['class'] ?? ''}'),
+                    LessonMetaBox(Icons.event_note, 'Term', '${_topic!['term'] ?? ''}'),
+                    LessonMetaBox(Icons.calendar_today, 'Week', '${_topic!['week'] ?? ''}'),
+                    LessonMetaBox(Icons.menu_book_outlined, 'Subject', '${_topic!['subject'] ?? ''}'),
+                  ]),
                   if (_note != null) ...[
                     const SizedBox(height: 8),
                     Row(children: [

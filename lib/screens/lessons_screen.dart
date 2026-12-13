@@ -53,6 +53,155 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
+/// Gradient page header used by the lesson note screens.
+class _LessonHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final List<Widget> actions;
+  const _LessonHeader({required this.title, required this.subtitle, this.actions = const []});
+
+  @override
+  Widget build(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 28),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            ...actions,
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small label + value box (Class, Term, Week ...).
+class LessonMetaBox extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  const LessonMetaBox(this.icon, this.label, this.value, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 18, color: cs.primary),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+            Text(value.isEmpty ? '-' : value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Shows the note text: "# Heading" lines become tinted section headers, "- " bullets and "1. " steps get markers.
+class LessonNoteBody extends StatelessWidget {
+  final String text;
+  const LessonNoteBody(this.text, {super.key});
+
+  List<InlineSpan> _spans(String line, TextStyle base) {
+    final out = <InlineSpan>[];
+    final parts = line.split('**');
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].isEmpty) continue;
+      out.add(TextSpan(text: parts[i], style: i.isOdd ? base.copyWith(fontWeight: FontWeight.w800) : base));
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final base = Theme.of(context).textTheme.bodyLarge!.copyWith(height: 1.5);
+    final children = <Widget>[];
+    var sec = 0;
+    for (final raw in text.split('\n')) {
+      final line = raw.trimRight();
+      if (line.trim().isEmpty) {
+        children.add(const SizedBox(height: 6));
+        continue;
+      }
+      if (line.startsWith('#')) {
+        final accent = accentAt(sec++);
+        children.add(Container(
+          margin: const EdgeInsets.only(top: 10, bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            Container(width: 4, height: 18, decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 10),
+            Expanded(child: Text(line.replaceFirst(RegExp(r'^#+\s*'), ''), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: accent))),
+          ]),
+        ));
+        continue;
+      }
+      final num = RegExp(r'^(\d+)\.\s+(.*)$').firstMatch(line);
+      if (num != null) {
+        children.add(Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
+              child: Text(num.group(1)!, style: TextStyle(color: cs.onPrimary, fontWeight: FontWeight.w800, fontSize: 12)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: SelectableText.rich(TextSpan(children: _spans(num.group(2)!, base)))),
+          ]),
+        ));
+        continue;
+      }
+      if (line.startsWith('- ')) {
+        children.add(Padding(
+          padding: const EdgeInsets.only(bottom: 6, left: 4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 9, right: 10),
+              child: Container(width: 7, height: 7, decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle)),
+            ),
+            Expanded(child: SelectableText.rich(TextSpan(children: _spans(line.substring(2), base)))),
+          ]),
+        ));
+        continue;
+      }
+      children.add(Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: SelectableText.rich(TextSpan(children: _spans(line, base))),
+      ));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+  }
+}
+
 class LessonsScreen extends ConsumerStatefulWidget {
   const LessonsScreen({super.key});
 
@@ -162,21 +311,25 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
   Widget _termBanner(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(14)),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+      ),
       child: Row(children: [
-        Icon(Icons.event_note, color: cs.onPrimaryContainer),
-        const SizedBox(width: 10),
+        ColorTile(Icons.event_note, color: cs.primary, size: 44),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Current term for teachers', style: TextStyle(fontSize: 12, color: cs.onPrimaryContainer)),
-            Text(_termName(_currentTermId), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cs.onPrimaryContainer)),
+            Text('Current term for teachers', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            Text(_termName(_currentTermId), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
           ]),
         ),
         if (_canSetTerm)
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 18)),
             onPressed: _settingTerm ? null : _changeTerm,
             child: _settingTerm ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Change'),
           ),
@@ -246,9 +399,26 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
       ..showSnackBar(SnackBar(content: Text(m)));
   }
 
+  String _nameOf(List<Map<String, dynamic>> l, int? id) {
+    for (final e in l) {
+      if ((e['id'] as num?)?.toInt() == id) return '${e['name']}';
+    }
+    return '';
+  }
+
   Future<void> _open(int weekId, Map<String, dynamic> topic) async {
+    var week = '';
+    for (final w in _weeks) {
+      if ((w['id'] as num?)?.toInt() == weekId) week = '${w['week_number']}';
+    }
+    final meta = {
+      'class': _nameOf(_classes, _classId),
+      'subject': _nameOf(_subjects, _subjectId),
+      'term': _nameOf(_terms, _termId),
+      'week': week,
+    };
     final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => LessonNoteScreen(topic: topic)),
+      MaterialPageRoute(builder: (_) => LessonNoteScreen(topic: topic, meta: meta)),
     );
     if (changed == true) await _loadTopics(weekId, force: true);
   }
@@ -263,58 +433,72 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
   Widget _topicTile(int weekId, Map<String, dynamic> t) {
     final status = t['status']?.toString();
     final hasText = (t['text'] ?? '').toString().isNotEmpty;
-        return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      leading: AccentIcon(Icons.article, color: _statusColor(context, status), size: 40),
-      title: Text(t['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          _StatusChip(status),
-          if (t['author'] != null) Text(t['author'].toString(), style: Theme.of(context).textTheme.bodySmall),
-        ]),
-      ),
-      trailing: t['can_edit'] == true
-          ? IconButton(tooltip: 'Write or edit', icon: const Icon(Icons.edit_outlined), onPressed: () => _write(weekId, t))
-          : (hasText ? const Icon(Icons.chevron_right) : null),
+    final color = _statusColor(context, status);
+    return InkWell(
       onTap: hasText
           ? () => _open(weekId, t)
           : t['can_edit'] == true
               ? () => _write(weekId, t)
               : () => _snack(t['note_id'] == null
-              ? 'No lesson note has been written for this topic yet.'
-              : 'This note is not available to you yet.'),
+                  ? 'No lesson note has been written for this topic yet.'
+                  : 'This note is not available to you yet.'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        child: Row(children: [
+          ColorTile(Icons.article, color: color, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                _StatusChip(status),
+                if (t['author'] != null) Text(t['author'].toString(), style: Theme.of(context).textTheme.bodySmall),
+              ]),
+            ]),
+          ),
+          if (t['can_edit'] == true)
+            IconButton(tooltip: 'Write or edit', icon: const Icon(Icons.edit_outlined), onPressed: () => _write(weekId, t))
+          else if (hasText)
+            const Padding(padding: EdgeInsets.only(right: 8), child: ChevronPill()),
+        ]),
+      ),
     );
+  }
+
+  Future<void> _openPlanner() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => LessonPlannerScreen(classId: _classId!, subjectId: _subjectId!)),
+    );
+    if (changed == true) await _loadWeeks();
   }
 
   @override
   Widget build(BuildContext context) {
+    final canCreate = _canWrite && _classId != null && _subjectId != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Lesson notes'), actions: [
-        if (_canWrite && _classId != null && _subjectId != null)
-          IconButton(
-            tooltip: 'Lesson planner',
-            icon: const Icon(Icons.edit_note),
-            onPressed: () async {
-              final changed = await Navigator.of(context).push<bool>(
-                MaterialPageRoute(builder: (_) => LessonPlannerScreen(classId: _classId!, subjectId: _subjectId!)),
-              );
-              if (changed == true) await _loadWeeks();
-            },
-          ),
-      ]),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _classes.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: _error != null
-                      ? ErrorBox(_error!)
-                      : const Text('You have no classes assigned yet. Please contact the school administrator.'),
-                )
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
+      floatingActionButton: canCreate
+          ? FloatingActionButton.extended(
+              onPressed: _openPlanner,
+              icon: const Icon(Icons.add),
+              label: const Text('Create Lesson Note'),
+            )
+          : null,
+      body: Column(children: [
+        const _LessonHeader(title: 'Lesson Notes', subtitle: 'Manage your weekly lesson notes'),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _classes.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: _error != null
+                          ? ErrorBox(_error!)
+                          : const Text('You have no classes assigned yet. Please contact the school administrator.'),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                      children: [
                     _termBanner(context),
                     PickField<int>(
                       value: _classId,
@@ -402,8 +586,10 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
                           ),
                         ),
                       ),
-                  ],
-                ),
+                      ],
+                    ),
+        ),
+      ]),
     );
   }
 }
@@ -411,7 +597,8 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
 /// Reads one lesson note. Admin and head teacher can approve or reject a note waiting for review.
 class LessonNoteScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> topic;
-  const LessonNoteScreen({super.key, required this.topic});
+  final Map<String, String> meta; // class, subject, term, week
+  const LessonNoteScreen({super.key, required this.topic, this.meta = const {}});
 
   @override
   ConsumerState<LessonNoteScreen> createState() => _LessonNoteScreenState();
@@ -483,38 +670,63 @@ class _LessonNoteScreenState extends ConsumerState<LessonNoteScreen> {
     final canReview = t['can_review'] == true;
     final status = t['status']?.toString();
     final feedback = (t['feedback'] ?? '').toString();
+    final m = widget.meta;
+    final hasPdf = widget.topic['note_id'] != null && (t['text'] ?? '').toString().isNotEmpty;
     return Scaffold(
-      appBar: AppBar(title: const Text('Lesson note'), actions: [
-        if (widget.topic['note_id'] != null && (t['text'] ?? '').toString().isNotEmpty)
-          PdfButton(path: 'lessons/note/pdf', query: () => {'note_id': widget.topic['note_id']}, dialogTitle: 'Save lesson note'),
-      ]),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(t['title'].toString(),
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            _StatusChip(status),
-            if (t['author'] != null) Text(t['author'].toString()),
-          ]),
-          if (feedback.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            ErrorBox('Feedback: $feedback'),
-          ],
-                    const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: double.infinity,
-                child: SelectableText(t['text'].toString(),
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5)),
+      body: Column(children: [
+        _LessonHeader(
+          title: t['title'].toString(),
+          subtitle: [
+            if ((m['subject'] ?? '').isNotEmpty) m['subject']!,
+            if ((m['class'] ?? '').isNotEmpty) m['class']!,
+            if ((m['week'] ?? '').isNotEmpty) 'Week ${m['week']}',
+          ].join('  |  '),
+          actions: [
+            if (hasPdf)
+              Theme(
+                data: Theme.of(context).copyWith(
+                  iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: Colors.white)),
+                ),
+                child: PdfButton(path: 'lessons/note/pdf', query: () => {'note_id': widget.topic['note_id']}, dialogTitle: 'Save lesson note'),
               ),
-            ),
+          ],
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            children: [
+              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                _StatusChip(status),
+                if (t['author'] != null) Text('by ${t['author']}', style: Theme.of(context).textTheme.bodyMedium),
+              ]),
+              if (m.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  if ((m['class'] ?? '').isNotEmpty) LessonMetaBox(Icons.class_outlined, 'Class', m['class']!),
+                  if ((m['term'] ?? '').isNotEmpty) LessonMetaBox(Icons.event_note, 'Term', m['term']!),
+                  if ((m['week'] ?? '').isNotEmpty) LessonMetaBox(Icons.calendar_today, 'Week', m['week']!),
+                  if ((m['subject'] ?? '').isNotEmpty) LessonMetaBox(Icons.menu_book_outlined, 'Subject', m['subject']!),
+                ]),
+              ],
+              if (feedback.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                ErrorBox('Feedback: $feedback'),
+              ],
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                ),
+                child: LessonNoteBody(t['text'].toString()),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ]),
       bottomNavigationBar: canReview
           ? SafeArea(
               child: Padding(
