@@ -23,6 +23,28 @@ class _Row {
   }
 }
 
+/// Refuses a keystroke that would take the mark above the maximum, so a wrong mark can never be typed.
+class _MaxValueFormatter extends TextInputFormatter {
+  final int max;
+  _MaxValueFormatter(this.max);
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    if (newValue.text.isEmpty) return newValue;
+    final n = int.tryParse(newValue.text);
+    if (n == null || n > max) {
+      HapticFeedback.heavyImpact();
+      return oldValue;
+    }
+    // "007" becomes "7"
+    final clean = n.toString();
+    if (clean != newValue.text) {
+      return TextEditingValue(text: clean, selection: TextSelection.collapsed(offset: clean.length));
+    }
+    return newValue;
+  }
+}
+
 class ScoresScreen extends ConsumerStatefulWidget {
   const ScoresScreen({super.key});
 
@@ -266,7 +288,7 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
         keyboardType: TextInputType.number,
         textInputAction: TextInputAction.next,
         textAlign: TextAlign.center,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly, _MaxValueFormatter(max)],
         onChanged: (_) => setState(() => _dirty = true),
         decoration: InputDecoration(
           labelText: label,
