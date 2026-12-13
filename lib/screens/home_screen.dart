@@ -29,6 +29,7 @@ import 'hubs.dart';
 import 'manage_staff_screen.dart';
 import 'manage_students_screen.dart';
 import 'promote_students_screen.dart';
+import 'term_reminder.dart';
 import 'widgets.dart';
 
 Future<bool> _confirmDialog(BuildContext context, String title, String body, String action) async {
@@ -587,6 +588,7 @@ class _HomeTab extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: FadeSlideIn(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (isStaff && profile.can('admin.overview')) const _AdminStats(),
+              if (isStaff && profile.isAdmin) const TermOverdueBanner(),
               const SyncBanner(),
               if (isStaff) const _SetupBanner(),
               if (isStaff && !profile.isAdmin) const _RulesNotice(),
