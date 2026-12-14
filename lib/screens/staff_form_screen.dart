@@ -256,10 +256,106 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
     if (ok) _act('staff/delete', {});
   }
 
-  Widget _section(String title) => Padding(
-        padding: const EdgeInsets.only(top: 22, bottom: 8),
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-      );
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_isNew ? 'Add Staff' : 'Edit Staff', style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text(_isNew ? 'Create a new staff account' : 'Update staff details, role and assignments', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: Icon(_isNew ? Icons.person_add_alt_1 : Icons.edit_outlined, color: Colors.white),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _panel(IconData icon, String title, List<Widget> children, {String? note}) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          ColorTile(icon, color: cs.primary, size: 34),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+        ]),
+        if (note != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(note, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant))),
+        const SizedBox(height: 12),
+        ...children,
+      ]),
+    );
+  }
+
+  Widget _gap() => const SizedBox(height: 10);
+
+  Widget _signatureBox(ColorScheme cs) {
+    final has = _sigUrl != null && _sigUrl!.isNotEmpty;
+    return Column(children: [
+      GestureDetector(
+        onTap: !has
+            ? null
+            : () => showDialog<void>(
+                  context: context,
+                  builder: (c) => Dialog(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text('Signature', style: Theme.of(c).textTheme.titleMedium),
+                        const SizedBox(height: 12),
+                        Container(
+                          color: Colors.white,
+                          padding: const EdgeInsets.all(8),
+                          child: Image.network(_sigUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Padding(padding: EdgeInsets.all(24), child: Text('The signature could not be shown.', style: TextStyle(color: Colors.black54)))),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
+                      ]),
+                    ),
+                  ),
+                ),
+        child: Container(
+          height: 76,
+          width: double.infinity,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: cs.outlineVariant)),
+          child: has
+              ? Image.network(_sigUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Text('Preview not available', style: TextStyle(fontSize: 12, color: Colors.black54))))
+              : const Center(child: Text('No signature yet', style: TextStyle(fontSize: 12, color: Colors.black54))),
+        ),
+      ),
+      TextButton.icon(
+        onPressed: _busy ? null : () => _pick('signature'),
+        icon: const Icon(Icons.draw_outlined, size: 18),
+        label: Text(_s['has_signature'] == true ? 'Change signature (PNG)' : 'Upload signature (PNG)', style: const TextStyle(fontSize: 12.5)),
+      ),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -283,250 +379,230 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_isNew ? 'Add staff' : 'Edit staff')),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            if (_busy) const LinearProgressIndicator(minHeight: 3),
-            if (!_isNew) ...[
-              const SizedBox(height: 8),
-              Center(
-                child: Stack(children: [
-                  PersonAvatar(photoUrl: _photoUrl, name: _name.text, radius: 48),
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Material(
-                      color: cs.primary,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: _busy ? null : () => _pick('passport'),
-                        child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.photo_camera, size: 18, color: cs.onPrimary)),
+        body: Column(children: [
+          _header(context),
+          if (_busy) const LinearProgressIndicator(minHeight: 3),
+          Expanded(
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 32),
+              children: [
+                if (!_isNew)
+                  _panel(Icons.photo_camera_outlined, 'Photo and signature', [
+                    Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                      Stack(children: [
+                        PersonAvatar(photoUrl: _photoUrl, name: _name.text, radius: 44),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Material(
+                            color: cs.primary,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: _busy ? null : () => _pick('passport'),
+                              child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.photo_camera, size: 18, color: cs.onPrimary)),
+                            ),
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(width: 14),
+                      Expanded(child: _signatureBox(cs)),
+                    ]),
+                  ])
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12, left: 4),
+                    child: Text('You can add a photo and signature after saving.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ),
+                _panel(Icons.description_outlined, 'Basic Details', [
+                  TextField(controller: _name, textCapitalization: TextCapitalization.words, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Full name *', prefixIcon: Icon(Icons.person_outline))),
+                  _gap(),
+                  PickCard<String>(
+                    label: 'Gender *',
+                    icon: Icons.wc_outlined,
+                    value: _gender.isEmpty ? null : _gender,
+                    items: const [DropdownMenuItem(value: 'Male', child: Text('Male')), DropdownMenuItem(value: 'Female', child: Text('Female'))],
+                    onChanged: (v) {
+                      setState(() => _gender = v ?? '');
+                      _touch();
+                    },
+                  ),
+                  _gap(),
+                  TextField(controller: _email, keyboardType: TextInputType.emailAddress, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Email *', prefixIcon: Icon(Icons.mail_outline))),
+                  _gap(),
+                  TextField(controller: _phone, keyboardType: TextInputType.phone, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Phone *', prefixIcon: Icon(Icons.phone_outlined))),
+                  _gap(),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: _busy ? null : _pickEmp,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Employment date',
+                        prefixIcon: const Icon(Icons.event_outlined),
+                        helperText: 'Attendance and payroll count from this date. Leave it empty to count every day.',
+                        helperMaxLines: 2,
+                        suffixIcon: _emp.isEmpty
+                            ? null
+                            : IconButton(icon: const Icon(Icons.clear), tooltip: 'Clear', onPressed: () { _emp = ''; _touch(); setState(() {}); }),
+                      ),
+                      child: Text(_empLabel()),
+                    ),
+                  ),
+                ]),
+                _panel(Icons.lock_outline, 'Sign in', [
+                  TextField(
+                    controller: _username,
+                    autocorrect: false,
+                    maxLength: 20,
+                    onChanged: (_) => _touch(),
+                    decoration: const InputDecoration(labelText: 'Username *', helperText: 'Letters, numbers and underscores', counterText: '', prefixIcon: Icon(Icons.alternate_email)),
+                  ),
+                  _gap(),
+                  TextField(
+                    controller: _password,
+                    keyboardType: TextInputType.number,
+                    obscureText: _hidePass,
+                    maxLength: 6,
+                    onChanged: (_) => _touch(),
+                    decoration: InputDecoration(
+                      labelText: _isNew ? 'Password (6 digits) *' : 'New password (6 digits)',
+                      helperText: _isNew ? null : 'Leave empty to keep the current password',
+                      counterText: '',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(_hidePass ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        onPressed: () => setState(() => _hidePass = !_hidePass),
                       ),
                     ),
                   ),
                 ]),
-              ),
-              const SizedBox(height: 8),
-              if (_sigUrl != null && _sigUrl!.isNotEmpty)
-                Center(
-                  child: GestureDetector(
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (c) => Dialog(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text('Signature', style: Theme.of(c).textTheme.titleMedium),
-                            const SizedBox(height: 12),
-                            Container(
-                              color: Colors.white,
-                              padding: const EdgeInsets.all(8),
-                              child: Image.network(_sigUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Padding(padding: EdgeInsets.all(24), child: Text('The signature could not be shown.', style: TextStyle(color: Colors.black54)))),
-                            ),
-                            const SizedBox(height: 8),
-                            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close')),
-                          ]),
-                        ),
+                _panel(Icons.workspace_premium_outlined, 'Roles', [
+                  Wrap(spacing: 8, runSpacing: 6, children: [
+                    for (final r in roles)
+                      FilterChip(
+                        avatar: r['allowed'] == true ? null : const Icon(Icons.lock, size: 14),
+                        label: Text('${r['name']}'.replaceAll('_', ' ')),
+                        selected: _roles.contains((r['id'] as num).toInt()),
+                        onSelected: r['allowed'] == true
+                            ? (v) {
+                                setState(() => v ? _roles.add((r['id'] as num).toInt()) : _roles.remove((r['id'] as num).toInt()));
+                                _touch();
+                              }
+                            : null,
                       ),
+                  ]),
+                  if (roles.any((r) => r['allowed'] != true))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('Locked roles need a higher school plan.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                     ),
-                    child: Container(
-                      width: 180,
-                      height: 76,
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: cs.outlineVariant)),
-                      child: Image.network(_sigUrl!, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Center(child: Text('Preview not available', style: TextStyle(fontSize: 12, color: Colors.black54)))),
+                ]),
+                _panel(Icons.layers_outlined, 'Assignments', [
+                  PickCard<int>(
+                    label: 'Class teacher of',
+                    icon: Icons.class_outlined,
+                    value: _classId,
+                    items: [
+                      const DropdownMenuItem(value: 0, child: Text('None')),
+                      for (final c in classes)
+                        DropdownMenuItem(
+                          value: (c['id'] as num).toInt(),
+                          child: Text('${c['name']}${(c['teacher_id'] != null && (c['teacher_id'] as num).toInt() != myId) ? ' (has a teacher)' : ''}'),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _classId = v ?? 0);
+                      _touch();
+                    },
+                  ),
+                  _gap(),
+                  PickCard<int>(
+                    label: 'Head of section',
+                    icon: Icons.account_tree_outlined,
+                    value: _sectionId,
+                    items: [
+                      const DropdownMenuItem(value: 0, child: Text('None')),
+                      for (final c in sections) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}')),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _sectionId = v ?? 0);
+                      _touch();
+                    },
+                  ),
+                ]),
+                _panel(Icons.account_balance_outlined, 'Salary Account', [
+                  PickCard<String>(
+                    label: 'Bank',
+                    icon: Icons.account_balance_outlined,
+                    value: _bank,
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('Not set')),
+                      for (final b in bankItems) DropdownMenuItem(value: b, child: Text(b)),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _bank = v ?? '');
+                      _touch();
+                    },
+                  ),
+                  _gap(),
+                  TextField(controller: _acctNo, keyboardType: TextInputType.number, maxLength: 20, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Account number', counterText: '', prefixIcon: Icon(Icons.pin_outlined))),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: (_busy || _resolving) ? null : _resolve,
+                      icon: _resolving
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.verified_outlined),
+                      label: const Text('Verify account name'),
                     ),
                   ),
+                  TextField(controller: _acctName, textCapitalization: TextCapitalization.words, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Account name', prefixIcon: Icon(Icons.badge_outlined))),
+                ]),
+                FilledButton.icon(
+                  onPressed: _busy ? null : _save,
+                  icon: Icon(_isNew ? Icons.person_add_alt_1 : Icons.check),
+                  label: Text(_isNew ? 'Create Staff' : 'Save Changes'),
                 ),
-              if (_sigUrl != null && _sigUrl!.isNotEmpty) const SizedBox(height: 2),
-              Center(
-                child: TextButton.icon(
-                  onPressed: _busy ? null : () => _pick('signature'),
-                  icon: const Icon(Icons.draw_outlined),
-                  label: Text(_s['has_signature'] == true ? 'Change signature (PNG)' : 'Upload signature (PNG)'),
-                ),
-              ),
-            ] else
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text('You can add a photo and signature after saving.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              ),
-            _section('Details'),
-            TextField(controller: _name, textCapitalization: TextCapitalization.words, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Full name')),
-            const SizedBox(height: 12),
-            PickField<String>(
-              value: _gender.isEmpty ? null : _gender,
-              decoration: const InputDecoration(labelText: 'Gender'),
-              items: const [DropdownMenuItem(value: 'Male', child: Text('Male')), DropdownMenuItem(value: 'Female', child: Text('Female'))],
-              onChanged: (v) {
-                setState(() => _gender = v ?? '');
-                _touch();
-              },
-            ),
-            const SizedBox(height: 12),
-            TextField(controller: _email, keyboardType: TextInputType.emailAddress, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Email')),
-            const SizedBox(height: 12),
-            TextField(controller: _phone, keyboardType: TextInputType.phone, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Phone')),
-            const SizedBox(height: 12),
-            InkWell(
-              onTap: _busy ? null : _pickEmp,
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: 'Employment date',
-                  helperText: 'Attendance and payroll count from this date. Leave it empty to count every day.',
-                  helperMaxLines: 2,
-                  suffixIcon: _emp.isEmpty
-                      ? const Icon(Icons.calendar_today_outlined)
-                      : IconButton(icon: const Icon(Icons.clear), tooltip: 'Clear', onPressed: () { _emp = ''; _touch(); setState(() {}); }),
-                ),
-                child: Text(_empLabel()),
-              ),
-            ),
-            _section('Sign in'),
-            TextField(
-              controller: _username,
-              autocorrect: false,
-              maxLength: 20,
-              onChanged: (_) => _touch(),
-              decoration: const InputDecoration(labelText: 'Username', helperText: 'Letters, numbers and underscores'),
-            ),
-            const SizedBox(height: 4),
-            TextField(
-              controller: _password,
-              keyboardType: TextInputType.number,
-              obscureText: _hidePass,
-              maxLength: 6,
-              onChanged: (_) => _touch(),
-              decoration: InputDecoration(
-                labelText: _isNew ? 'Password (6 digits)' : 'New password (6 digits)',
-                helperText: _isNew ? null : 'Leave empty to keep the current password',
-                suffixIcon: IconButton(
-                  icon: Icon(_hidePass ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                  onPressed: () => setState(() => _hidePass = !_hidePass),
-                ),
-              ),
-            ),
-            _section('Roles'),
-            Wrap(spacing: 8, runSpacing: 4, children: [
-              for (final r in roles)
-                FilterChip(
-                  avatar: r['allowed'] == true ? null : const Icon(Icons.lock, size: 14),
-                  label: Text('${r['name']}'.replaceAll('_', ' ')),
-                  selected: _roles.contains((r['id'] as num).toInt()),
-                  onSelected: r['allowed'] == true
-                      ? (v) {
-                          setState(() => v ? _roles.add((r['id'] as num).toInt()) : _roles.remove((r['id'] as num).toInt()));
-                          _touch();
-                        }
-                      : null,
-                ),
-            ]),
-            if (roles.any((r) => r['allowed'] != true))
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text('Locked roles need a higher school plan.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              ),
-            _section('Assignments'),
-            PickField<int>(
-              value: _classId,
-              decoration: const InputDecoration(labelText: 'Class teacher of'),
-              items: [
-                const DropdownMenuItem(value: 0, child: Text('None')),
-                for (final c in classes)
-                  DropdownMenuItem(
-                    value: (c['id'] as num).toInt(),
-                    child: Text('${c['name']}${(c['teacher_id'] != null && (c['teacher_id'] as num).toInt() != myId) ? ' (has a teacher)' : ''}'),
-                  ),
+                if (!_isNew && !isMe) ...[
+                  const SizedBox(height: 16),
+                  _panel(Icons.settings_outlined, 'Account', [
+                    if (_s['status'] == 'active') ...[
+                      OutlinedButton.icon(
+                        onPressed: (_busy || _printing) ? null : _idCard,
+                        icon: _printing
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.badge_outlined),
+                        label: const Text('Make ID card'),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _toggleLock,
+                      icon: Icon(_s['login_restricted'] == true ? Icons.lock_open : Icons.lock_outline),
+                      label: Text(_s['login_restricted'] == true ? 'Unlock login' : 'Lock login'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _toggleStatus,
+                      icon: Icon(_s['status'] == 'active' ? Icons.pause_circle_outline : Icons.play_circle_outline),
+                      label: Text(_s['status'] == 'active' ? 'Disable staff' : 'Enable staff'),
+                    ),
+                    if (_s['status'] != 'active') ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(foregroundColor: cs.error, side: BorderSide(color: cs.error.withValues(alpha: 0.6))),
+                        onPressed: _busy ? null : _delete,
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Delete permanently'),
+                      ),
+                    ],
+                  ]),
+                ],
               ],
-              onChanged: (v) {
-                setState(() => _classId = v ?? 0);
-                _touch();
-              },
             ),
-            const SizedBox(height: 12),
-            PickField<int>(
-              value: _sectionId,
-              decoration: const InputDecoration(labelText: 'Head of section'),
-              items: [
-                const DropdownMenuItem(value: 0, child: Text('None')),
-                for (final c in sections) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}')),
-              ],
-              onChanged: (v) {
-                setState(() => _sectionId = v ?? 0);
-                _touch();
-              },
-            ),
-            _section('Salary account'),
-            PickField<String>(
-              value: _bank.isEmpty ? '' : _bank,
-              decoration: const InputDecoration(labelText: 'Bank'),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Not set')),
-                for (final b in bankItems) DropdownMenuItem(value: b, child: Text(b)),
-              ],
-              onChanged: (v) {
-                setState(() => _bank = v ?? '');
-                _touch();
-              },
-            ),
-            const SizedBox(height: 12),
-            TextField(controller: _acctNo, keyboardType: TextInputType.number, maxLength: 20, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Account number')),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: (_busy || _resolving) ? null : _resolve,
-                icon: _resolving
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.verified_outlined),
-                label: const Text('Verify account name'),
-              ),
-            ),
-            TextField(controller: _acctName, textCapitalization: TextCapitalization.words, onChanged: (_) => _touch(), decoration: const InputDecoration(labelText: 'Account name')),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busy ? null : _save,
-              child: Text(_isNew ? 'Add staff' : 'Save changes'),
-            ),
-            if (!_isNew && !isMe) ...[
-              _section('Account'),
-              if (_s['status'] == 'active') ...[
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
-                  onPressed: (_busy || _printing) ? null : _idCard,
-                  icon: _printing
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.badge_outlined),
-                  label: const Text('Make ID card'),
-                ),
-                const SizedBox(height: 8),
-              ],
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
-                onPressed: _busy ? null : _toggleLock,
-                icon: Icon(_s['login_restricted'] == true ? Icons.lock_open : Icons.lock_outline),
-                label: Text(_s['login_restricted'] == true ? 'Unlock login' : 'Lock login'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
-                onPressed: _busy ? null : _toggleStatus,
-                icon: Icon(_s['status'] == 'active' ? Icons.pause_circle_outline : Icons.play_circle_outline),
-                label: Text(_s['status'] == 'active' ? 'Disable staff' : 'Enable staff'),
-              ),
-              if (_s['status'] != 'active') ...[
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44), foregroundColor: cs.error),
-                  onPressed: _busy ? null : _delete,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Delete permanently'),
-                ),
-              ],
-            ],
-          ],
-        ),
+          ),
+        ]),
       ),
     );
   }
