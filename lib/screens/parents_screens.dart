@@ -207,83 +207,43 @@ class _ParentsScreenState extends ConsumerState<ParentsScreen> {
     final name = '${p['name']}';
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 6),
       decoration: BoxDecoration(
         color: cs.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
       ),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        CircleAvatar(
-          radius: 24,
-          backgroundColor: cs.primary.withValues(alpha: 0.12),
-          child: Text(_initials(name), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 16)),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
-            ),
-            const SizedBox(height: 3),
-            Row(children: [
-              Icon(Icons.phone_outlined, size: 15, color: cs.onSurfaceVariant),
-              const SizedBox(width: 5),
-              Expanded(child: Text('${p['phone']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
-            ]),
-            if ('${p['email'] ?? ''}'.isNotEmpty)
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: cs.primary.withValues(alpha: 0.12),
+            child: Text(_initials(name), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 16)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Row(children: [
-                  Icon(Icons.mail_outline, size: 15, color: cs.onSurfaceVariant),
-                  const SizedBox(width: 5),
-                  Expanded(child: Text('${p['email']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
-                ]),
+                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
               ),
-            const SizedBox(height: 8),
-            if (kids.isEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.link_off, size: 15, color: Colors.orange.shade800),
-                  const SizedBox(width: 6),
-                  Text('No students linked yet', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.orange.shade800)),
-                ]),
-              )
-            else
-              for (final s in kids)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.07),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: cs.primary.withValues(alpha: 0.18)),
-                  ),
+              const SizedBox(height: 3),
+              Row(children: [
+                Icon(Icons.phone_outlined, size: 15, color: cs.onSurfaceVariant),
+                const SizedBox(width: 5),
+                Expanded(child: Text('${p['phone']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
+              ]),
+              if ('${p['email'] ?? ''}'.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
                   child: Row(children: [
-                    Icon(Icons.school_outlined, size: 16, color: cs.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${s['name']} (${s['class'] ?? '-'})${s['relationship'] != null && '${s['relationship']}'.isNotEmpty ? ' - ${s['relationship']}' : ''}${s['is_primary'] == true ? '  *' : ''}',
-                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () async {
-                        if (await _confirm(context, 'Remove link?', 'Unlink ${s['name']} from ${p['name']}?', 'Remove')) {
-                          _post('parents/unlink', {'parent_id': _i(p['id']), 'student_id': _i(s['student_id'])});
-                        }
-                      },
-                      child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.close, size: 16, color: cs.onSurfaceVariant)),
-                    ),
+                    Icon(Icons.mail_outline, size: 15, color: cs.onSurfaceVariant),
+                    const SizedBox(width: 5),
+                    Expanded(child: Text('${p['email']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
                   ]),
                 ),
-          ]),
-        ),
+            ]),
+          ),
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_vert),
           onSelected: (v) async {
@@ -299,6 +259,57 @@ class _ParentsScreenState extends ConsumerState<ParentsScreen> {
             const PopupMenuItem(value: 'link', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.link), title: Text('Link students'))),
             PopupMenuItem(value: 'delete', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.delete_outline, color: Colors.red.shade600), title: Text('Delete', style: TextStyle(color: Colors.red.shade600)))),
           ],
+        ),
+        ]),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (kids.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.link_off, size: 15, color: Colors.orange.shade800),
+                  const SizedBox(width: 6),
+                  Text('No students linked yet', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.orange.shade800)),
+                ]),
+              )
+            else
+              for (final s in kids)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: cs.primary.withValues(alpha: 0.18)),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.school_outlined, size: 16, color: cs.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${s['name']} (${s['class'] ?? '-'})${s['relationship'] != null && '${s['relationship']}'.isNotEmpty ? ' - ${s['relationship']}' : ''}${s['is_primary'] == true ? '  *' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () async {
+                        if (await _confirm(context, 'Remove link?', 'Unlink ${s['name']} from ${p['name']}?', 'Remove')) {
+                          _post('parents/unlink', {'parent_id': _i(p['id']), 'student_id': _i(s['student_id'])});
+                        }
+                      },
+                      child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.close, size: 16, color: cs.onSurfaceVariant)),
+                    ),
+                  ]),
+                ),
+          ]),
         ),
       ]),
     );
