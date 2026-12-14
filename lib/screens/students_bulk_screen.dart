@@ -217,17 +217,122 @@ class _StudentsBulkScreenState extends ConsumerState<StudentsBulkScreen> {
         if (await _confirmLeave() && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(['Bulk upload', 'Check students', 'Upload complete'][_step]),
-          leading: _step == 1
-              ? IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: _busy ? null : () => setState(() => _step = 0),
-                )
-              : null,
-        ),
-        body: [_chooseView, _reviewView, _doneView][_step](),
+        body: Column(children: [
+          _header(),
+          Expanded(child: [_chooseView, _reviewView, _doneView][_step]()),
+        ]),
         bottomNavigationBar: _step == 2 ? null : _bottomBar(),
+      ),
+    );
+  }
+
+  Widget _header() {
+    const titles = ['Bulk Upload', 'Check Students', 'Upload Complete'];
+    const subs = ['Add multiple students at once', 'Review the list before saving', 'The students have been added'];
+    const icons = [Icons.cloud_upload_outlined, Icons.fact_check_outlined, Icons.check_circle_outline];
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 16, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: _busy ? null : () => _step == 1 ? setState(() => _step = 0) : Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(titles[_step], style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                Text(subs[_step], style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: Icon(icons[_step], color: Colors.white),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectorBox(IconData icon, Widget field) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Row(children: [
+        ColorTile(icon, color: cs.primary, size: 38),
+        const SizedBox(width: 10),
+        Expanded(child: field),
+      ]),
+    );
+  }
+
+  Widget _panel({required IconData icon, required String title, required String subtitle, required List<Widget> children}) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ColorTile(icon, color: cs.primary, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        ...children,
+      ]),
+    );
+  }
+
+  void _guide() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Format guide'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'One student per line, values separated by commas. The first line of a CSV file may be a heading row.\n\n'
+            'Columns, in this order:\n'
+            '1. Name (required)\n'
+            '2. Address\n'
+            '3. Contact (parent phone)\n'
+            '4. DOB, written as YYYY-MM-DD, for example 2015-03-28\n'
+            '5. Type: regular or scholarship\n'
+            '6. Gender: Male or Female\n\n'
+            'Example:\nAmina Yusuf, 12 Kano Road, 08031234567, 2015-03-28, regular, Female\n\n'
+            'You can upload at most 500 students at a time. Nothing is saved until you check the list and confirm.',
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
       ),
     );
   }
@@ -237,11 +342,12 @@ class _StudentsBulkScreenState extends ConsumerState<StudentsBulkScreen> {
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton(
+          child: FilledButton.icon(
             onPressed: _busy ? null : _check,
-            child: _busy
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                : const Text('Check students'),
+            icon: _busy
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                : const Icon(Icons.check),
+            label: const Text('Check Students'),
           ),
         ),
       );
@@ -250,11 +356,12 @@ class _StudentsBulkScreenState extends ConsumerState<StudentsBulkScreen> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: FilledButton(
+        child: FilledButton.icon(
           onPressed: (_busy || n == 0) ? null : _save,
-          child: _busy
-              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-              : Text('Save $n student${n == 1 ? '' : 's'}'),
+          icon: _busy
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+              : const Icon(Icons.save_outlined),
+          label: Text('Save $n student${n == 1 ? '' : 's'}'),
         ),
       ),
     );
@@ -263,105 +370,125 @@ class _StudentsBulkScreenState extends ConsumerState<StudentsBulkScreen> {
   Widget _chooseView() {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
+    const plain = InputBorder.none;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        PickField<int>(
-          value: _classId,
-          decoration: const InputDecoration(labelText: 'Class'),
-          items: [
-            for (final c in widget.classes)
-              DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['name'].toString()))
-          ],
-          onChanged: (v) => setState(() => _classId = v),
-        ),
-        const SizedBox(height: 12),
-        PickField<String>(
-          value: _intake,
-          decoration: const InputDecoration(labelText: 'Intake'),
-          items: const [
-            DropdownMenuItem(value: 'existing', child: Text('Existing students (no levies charged)')),
-            DropdownMenuItem(value: 'new', child: Text('New admissions (charge this term\'s levies)')),
-          ],
-          onChanged: (v) => setState(() => _intake = v ?? _intake),
-        ),
-        const SizedBox(height: 12),
-        PickField<String>(
-          value: _type,
-          decoration: const InputDecoration(labelText: 'Default student type'),
-          items: const [
-            DropdownMenuItem(value: 'regular', child: Text('Regular')),
-            DropdownMenuItem(value: 'scholarship', child: Text('Scholarship')),
-          ],
-          onChanged: (v) => setState(() => _type = v ?? _type),
-        ),
-        const SizedBox(height: 18),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Choose a CSV file', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text('Columns: Name, Address, Contact, DOB (YYYY-MM-DD), Type, Gender. Only Name is required. At most 500 students.',
-                  style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              const SizedBox(height: 12),
-              Row(children: [
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(140, 44)),
-                  onPressed: _busy ? null : _pickFile,
-                  icon: const Icon(Icons.upload_file),
-                  label: const Text('Choose file'),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(_fileName ?? 'No file chosen',
-                      maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium),
-                ),
-                if (_fileName != null)
-                  IconButton(
-                    onPressed: () => setState(() {
-                      _fileName = null;
-                      _fileText = '';
-                    }),
-                    icon: const Icon(Icons.close),
-                  ),
-              ]),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(const ClipboardData(text: _template));
-                  _snack('Template copied. Paste it into a spreadsheet or text file and edit it.');
-                },
-                icon: const Icon(Icons.copy),
-                label: const Text('Copy a template'),
-              ),
-            ]),
+        _selectorBox(
+          Icons.layers_outlined,
+          PickField<int>(
+            value: _classId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Class *', border: plain, enabledBorder: plain, focusedBorder: plain, filled: false),
+            items: [
+              for (final c in widget.classes)
+                DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['name'].toString()))
+            ],
+            onChanged: (v) => setState(() => _classId = v),
           ),
         ),
-        const SizedBox(height: 8),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Or paste the students', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text('One student per line, separated by commas.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _paste,
-                enabled: _fileText.isEmpty,
-                minLines: 4,
-                maxLines: 8,
-                decoration: InputDecoration(
-                  hintText: 'Amina Yusuf, 12 Kano Road, 08031234567, 2015-03-28, regular',
-                  helperText: _fileText.isEmpty ? null : 'A file is chosen. Remove it to paste instead.',
+        _selectorBox(
+          Icons.history,
+          PickField<String>(
+            value: _intake,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Intake', border: plain, enabledBorder: plain, focusedBorder: plain, filled: false),
+            items: const [
+              DropdownMenuItem(value: 'existing', child: Text('Existing students (no levies)', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: 'new', child: Text('New admissions (charge levies)', overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (v) => setState(() => _intake = v ?? _intake),
+          ),
+        ),
+        _selectorBox(
+          Icons.school_outlined,
+          PickField<String>(
+            value: _type,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Default student type', border: plain, enabledBorder: plain, focusedBorder: plain, filled: false),
+            items: const [
+              DropdownMenuItem(value: 'regular', child: Text('Regular')),
+              DropdownMenuItem(value: 'scholarship', child: Text('Scholarship')),
+            ],
+            onChanged: (v) => setState(() => _type = v ?? _type),
+          ),
+        ),
+        const SizedBox(height: 6),
+        _panel(
+          icon: Icons.description_outlined,
+          title: 'Upload from CSV',
+          subtitle: 'Columns: Name, Address, Contact, DOB (YYYY-MM-DD), Type, Gender. Only Name is required. At most 500 students.',
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: _busy ? null : _pickFile,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 12),
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: cs.primary.withValues(alpha: 0.5), width: 1.4),
+                ),
+                child: Column(children: [
+                  Icon(_fileName == null ? Icons.cloud_upload_outlined : Icons.task_alt, size: 36, color: cs.primary),
+                  const SizedBox(height: 6),
+                  Text(_fileName ?? 'Choose CSV file', textAlign: TextAlign.center, style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 17)),
+                  const SizedBox(height: 2),
+                  Text(_fileName == null ? 'or tap to browse from your device' : 'Tap to choose another file', style: t.bodySmall),
+                  if (_fileName != null)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _fileName = null;
+                        _fileText = '';
+                      }),
+                      child: const Text('Remove file'),
+                    ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(const ClipboardData(text: _template));
+                    _snack('Template copied. Paste it into a spreadsheet or text file and edit it.');
+                  },
+                  icon: const Icon(Icons.copy_outlined),
+                  label: const Text('Copy a template'),
+                ),
+              ),
+              Container(width: 1, height: 28, color: cs.outlineVariant),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: _guide,
+                  icon: const Icon(Icons.help_outline),
+                  label: const Text('View format guide'),
                 ),
               ),
             ]),
-          ),
+          ],
         ),
-        if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
+        _panel(
+          icon: Icons.content_paste,
+          title: 'Or paste the students',
+          subtitle: 'One student per line, separated by commas.',
+          children: [
+            TextField(
+              controller: _paste,
+              enabled: _fileText.isEmpty,
+              minLines: 4,
+              maxLines: 8,
+              decoration: InputDecoration(
+                hintText: 'Amina Yusuf, 12 Kano Road, 08031234567, 2015-03-28, regular',
+                helperText: _fileText.isEmpty ? null : 'A file is chosen. Remove it to paste instead.',
+              ),
+            ),
+          ],
+        ),
+        if (_error != null) ...[const SizedBox(height: 4), ErrorBox(_error!)],
       ],
     );
   }
@@ -418,9 +545,15 @@ class _StudentsBulkScreenState extends ConsumerState<StudentsBulkScreen> {
               r['type'].toString(),
               if ((r['contact'] ?? '').toString().isNotEmpty) r['contact'].toString(),
             ].join(' - ');
-            return Card(
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: (isErr ? Colors.red : cs.outlineVariant).withValues(alpha: 0.5)),
+              ),
               child: InkWell(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(20),
                 onTap: isErr ? null : () => setState(() => on ? _off.add(idx) : _off.remove(idx)),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
@@ -460,7 +593,7 @@ class _StudentsBulkScreenState extends ConsumerState<StudentsBulkScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Row(children: [
-          AccentIcon(Icons.check_circle, color: Colors.green.shade600, size: 48),
+          ColorTile(Icons.check_circle_outline, color: Colors.green.shade600, size: 48),
           const SizedBox(width: 12),
           Expanded(
             child: Text('${_added.length} student${_added.length == 1 ? '' : 's'} added to $_className.',
@@ -473,10 +606,16 @@ class _StudentsBulkScreenState extends ConsumerState<StudentsBulkScreen> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           children: [
             for (final a in _added)
-              Card(
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                ),
                 child: ListTile(
-                  title: Text(a['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: Text(a['reg_number'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  title: Text(a['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  trailing: Text(a['reg_number'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ),
           ],
