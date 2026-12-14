@@ -115,7 +115,13 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       showCheckmark: false,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       side: BorderSide(color: border),
-      labelStyle: const TextStyle(fontWeight: FontWeight.w600),
+      // The colour must be set here: a theme labelStyle without one makes chip text white on white in light mode.
+      labelStyle: TextStyle(fontWeight: FontWeight.w600, color: scheme.onSurface),
+      secondaryLabelStyle: TextStyle(fontWeight: FontWeight.w700, color: scheme.primary),
+      backgroundColor: light ? Colors.white : scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+      selectedColor: scheme.primary.withValues(alpha: light ? 0.14 : 0.28),
+      iconTheme: IconThemeData(color: scheme.primary, size: 18),
+      deleteIconColor: scheme.onSurfaceVariant,
     ),
     tabBarTheme: TabBarThemeData(
       indicatorSize: TabBarIndicatorSize.tab,

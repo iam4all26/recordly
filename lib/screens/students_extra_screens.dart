@@ -219,77 +219,199 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
 
   String _date(dynamic v) => '${v ?? ''}'.length >= 10 ? '${v}'.substring(0, 10) : '${v ?? ''}';
 
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final tabs = {'pending': 'Pending', 'approved': 'Admitted', 'declined': 'Declined', 'all': 'All'};
-    return Scaffold(
-      appBar: AppBar(title: const Text('Review applications')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          Wrap(spacing: 8, children: [
-            for (final e in tabs.entries)
-              ChoiceChip(
-                label: Text(e.key == 'all' ? e.value : '${e.value} (${_counts[e.key] ?? 0})'),
-                selected: _status == e.key,
-                onSelected: (_) {
-                  _status = e.key;
-                  _load();
-                },
-              ),
+  Widget _line(BuildContext context, IconData icon, String text) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Row(children: [
+        Icon(icon, size: 18, color: cs.primary),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
+      ]),
+    );
+  }
+
+  Widget _pill(BuildContext context, IconData icon, String text, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(22)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+        ]),
+      );
+
+  Widget _detail(BuildContext context, IconData icon, String label, String value) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: cs.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.35)),
           ]),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No applications here.'))),
-          for (final a in _rows)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    _photo(a['photo_url'] as String?, 54, Icons.person),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${a['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                        Text('${a['class'] ?? 'Class not found'}  ·  ${a['gender']}  ·  born ${a['dob']}', style: t.bodySmall),
-                        Text('${a['parent_name']}  ·  ${a['parent_phone']}', style: t.bodySmall),
-                        if ('${a['parent_email'] ?? ''}'.isNotEmpty) Text('${a['parent_email']}', style: t.bodySmall),
-                        Text('Applied ${_date(a['created_at'])}${a['admitted_as'] != null ? '  ·  Admitted as ${a['admitted_as']}' : ''}', style: t.bodySmall),
-                      ]),
-                    ),
-                  ]),
-                  const SizedBox(height: 6),
-                  Wrap(spacing: 8, children: [
-                    if (a['payment_status'] == 'paid') Chip(label: Text('Paid ${naira((a['amount_paid'] as num?) ?? 0)}'), visualDensity: VisualDensity.compact),
-                    if (a['payment_status'] == 'unpaid') const Chip(label: Text('Not paid'), visualDensity: VisualDensity.compact),
-                    if (a['status'] == 'declined') const Chip(label: Text('Declined'), visualDensity: VisualDensity.compact),
-                  ]),
-                  if ('${a['address'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Address: ${a['address']}', style: t.bodySmall)),
-                  if ('${a['last_school'] ?? ''}'.isNotEmpty) Text('Last school: ${a['last_school']}', style: t.bodySmall),
-                  if ('${a['sickness'] ?? ''}'.isNotEmpty) Text('Health: ${a['sickness']}', style: t.bodySmall),
-                  const SizedBox(height: 8),
-                  if (a['status'] == 'pending')
-                    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      FilledButton.icon(onPressed: () => _admit(a), icon: const Icon(Icons.how_to_reg), label: const Text('Approve and admit')),
-                      const SizedBox(height: 8),
-                      OutlinedButton(
-                        onPressed: () async {
-                          if (await _confirm(context, 'Decline application?', 'Decline ${a['name']}\'s application? You can reopen it later.', 'Decline')) {
-                            _act('applications/decline', _i(a['id']));
-                          }
-                        },
-                        child: const Text('Decline'),
-                      ),
-                    ]),
-                  if (a['status'] == 'declined') OutlinedButton(onPressed: () => _act('applications/reopen', _i(a['id'])), child: const Text('Move back to pending')),
-                ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 16, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
               ),
             ),
-        ]),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Review Admissions', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                Text('Manage student applications', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.school_outlined, color: Colors.white),
+            ),
+          ]),
+        ),
       ),
+    );
+  }
+
+  Widget _statusTab(BuildContext context, String key, IconData icon, String label) {
+    final cs = Theme.of(context).colorScheme;
+    final on = _status == key;
+    final text = key == 'all' ? label : '$label (${_counts[key] ?? 0})';
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () {
+          _status = key;
+          _load();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: on ? cs.primary : cs.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: on ? cs.primary : cs.outlineVariant.withValues(alpha: 0.7)),
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, size: 20, color: on ? cs.onPrimary : cs.primary),
+            const SizedBox(width: 8),
+            Flexible(child: Text(text, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: on ? cs.onPrimary : cs.onSurface))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: Column(children: [
+        _header(context),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+              Row(children: [
+                _statusTab(context, 'pending', Icons.schedule, 'Pending'),
+                const SizedBox(width: 10),
+                _statusTab(context, 'approved', Icons.school_outlined, 'Admitted'),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                _statusTab(context, 'declined', Icons.cancel_outlined, 'Declined'),
+                const SizedBox(width: 10),
+                _statusTab(context, 'all', Icons.layers_outlined, 'All'),
+              ]),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No applications here.'))),
+              for (final a in _rows)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      _photo(a['photo_url'] as String?, 76, Icons.person),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${a['name']}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                          _line(context, Icons.school_outlined, '${a['class'] ?? 'Class not found'}   |   ${a['gender']}'),
+                          _line(context, Icons.cake_outlined, 'Born: ${a['dob']}'),
+                          _line(context, Icons.phone_outlined, '${a['parent_name']}  -  ${a['parent_phone']}'),
+                          if ('${a['parent_email'] ?? ''}'.isNotEmpty) _line(context, Icons.mail_outline, '${a['parent_email']}'),
+                          _line(context, Icons.event_outlined, 'Applied: ${_date(a['created_at'])}${a['admitted_as'] != null ? '  |  Admitted as ${a['admitted_as']}' : ''}'),
+                        ]),
+                      ),
+                    ]),
+                    const SizedBox(height: 14),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      if (a['payment_status'] == 'paid') _pill(context, Icons.payments_outlined, 'Paid ${naira((a['amount_paid'] as num?) ?? 0)}', Colors.green.shade700),
+                      if (a['payment_status'] == 'unpaid') _pill(context, Icons.money_off_outlined, 'Not paid', Colors.orange.shade800),
+                      if (a['status'] == 'declined') _pill(context, Icons.cancel_outlined, 'Declined', Colors.red.shade600),
+                    ]),
+                    if ('${a['address'] ?? ''}'.isNotEmpty || '${a['last_school'] ?? ''}'.isNotEmpty || '${a['sickness'] ?? ''}'.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Divider(color: cs.outlineVariant),
+                    ],
+                    if ('${a['address'] ?? ''}'.isNotEmpty) _detail(context, Icons.location_on_outlined, 'Address', '${a['address']}'),
+                    if ('${a['last_school'] ?? ''}'.isNotEmpty) _detail(context, Icons.apartment_outlined, 'Last school', '${a['last_school']}'),
+                    if ('${a['sickness'] ?? ''}'.isNotEmpty) _detail(context, Icons.medical_services_outlined, 'Health', '${a['sickness']}'),
+                    const SizedBox(height: 14),
+                    if (a['status'] == 'pending')
+                      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        FilledButton.icon(onPressed: () => _admit(a), icon: const Icon(Icons.how_to_reg), label: const Text('Approve and admit')),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            if (await _confirm(context, 'Decline application?', 'Decline ${a['name']}\'s application? You can reopen it later.', 'Decline')) {
+                              _act('applications/decline', _i(a['id']));
+                            }
+                          },
+                          icon: const Icon(Icons.close),
+                          label: const Text('Decline'),
+                        ),
+                      ]),
+                    if (a['status'] == 'declined')
+                      OutlinedButton.icon(
+                        onPressed: () => _act('applications/reopen', _i(a['id'])),
+                        icon: const Icon(Icons.restart_alt),
+                        label: const Text('Move back to pending'),
+                      ),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
