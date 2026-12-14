@@ -74,6 +74,7 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
         if (_query.isNotEmpty) 'search': _query,
       }) as Map);
       _students = _maps(d['students']);
+      _sel.clear();
       _limited = d['limited'] == true;
     } on ApiException catch (e) {
       _error = e.message;
@@ -178,6 +179,65 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
   }
 
   // ---------- redesign ----------
+  final Set<int> _sel = {};
+  bool get _selecting => _sel.isNotEmpty;
+
+  int _idOf(Map<String, dynamic> s) => (s['id'] as num).toInt();
+
+  void _toggle(Map<String, dynamic> s) {
+    final id = _idOf(s);
+    setState(() => _sel.contains(id) ? _sel.remove(id) : _sel.add(id));
+  }
+
+  Future<void> _trashSelected() async {
+    final n = _sel.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Move to trash?'),
+        content: Text('$n student${n == 1 ? '' : 's'} will be moved to trash. Nothing is erased, but they will no longer appear in lists.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Move to trash')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final d = await _ctrl.authed('POST', 'students/trash', body: {'ids': _sel.toList()});
+      _snack((d is Map ? d['message'] : null)?.toString() ?? 'Moved to trash.');
+      setState(_sel.clear);
+      _load();
+    } on ApiException catch (e) {
+      _snack(e.message);
+    } catch (_) {
+      _snack('Could not move them. Check your connection.');
+    }
+  }
+
+  String _csvCell(Object? v) {
+    final t = '${v ?? ''}'.replaceAll('"', '""');
+    return t.contains(',') || t.contains('"') || t.contains('\n') ? '"$t"' : t;
+  }
+
+  Future<void> _exportSelected() async {
+    final rows = _students.where((s) => _sel.contains(_idOf(s))).toList();
+    final b = StringBuffer('Name,Reg number,Gender,Type,Class\n');
+    for (final r in rows) {
+      b.writeln([r['name'], r['reg_number'], r['gender'], r['student_type'], r['class_name']].map(_csvCell).join(','));
+    }
+    try {
+      await saveDownload(
+        dialogTitle: 'Save selected students',
+        fileName: 'selected-students.csv',
+        allowedExtensions: const ['csv'],
+        bytes: utf8.encode(b.toString()),
+      );
+    } catch (_) {
+      _snack('The file could not be saved.');
+    }
+  }
+
   String _filter = 'all'; // all | male | female | scholarship
   String _sort = 'name'; // name | name_desc | reg
 
@@ -329,16 +389,18 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
     final tt = Theme.of(context).textTheme;
     final reg = '${s['reg_number'] ?? ''}';
     final male = _isMale(s), female = _isFemale(s);
+    final picked = _sel.contains(_idOf(s));
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: cs.surface,
+        color: picked ? cs.primary.withValues(alpha: 0.08) : cs.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+        border: Border.all(color: picked ? cs.primary : cs.outlineVariant.withValues(alpha: 0.5), width: picked ? 1.5 : 1),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () => _open(s),
+        onTap: _selecting ? () => _toggle(s) : () => _open(s),
+        onLongPress: () => _toggle(s),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 2, 10),
           child: Row(children: [
@@ -346,8 +408,10 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
               width: 44,
               height: 44,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
-              child: Text(_initials('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+              decoration: BoxDecoration(color: picked ? cs.primary : cs.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: picked
+                  ? Icon(Icons.check, color: cs.onPrimary)
+                  : Text(_initials('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -382,13 +446,17 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
                   Text('Scholarship', style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.w700, fontSize: 11)),
                 ]),
               ),
-            PopupMenuButton<String>(
-              onSelected: (v) => v == 'edit' ? _edit(s) : _open(s),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'view', child: Text('View profile')),
-                PopupMenuItem(value: 'edit', child: Text('Edit details')),
-              ],
-            ),
+            if (_selecting)
+              const SizedBox(width: 12)
+            else
+              PopupMenuButton<String>(
+                onSelected: (v) => v == 'edit' ? _edit(s) : (v == 'select' ? _toggle(s) : _open(s)),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'view', child: Text('View profile')),
+                  PopupMenuItem(value: 'edit', child: Text('Edit details')),
+                  PopupMenuItem(value: 'select', child: Text('Select')),
+                ],
+              ),
           ]),
         ),
       ),
@@ -403,7 +471,12 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
     final visible = _visible;
     final canSplit = _query.isEmpty && _sessionId == _currentSessionId && _classes.isNotEmpty && _students.isNotEmpty;
     const sortLabels = {'name': 'Name (A - Z)', 'name_desc': 'Name (Z - A)', 'reg': 'Reg. number'};
-    return Scaffold(
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(_sel.clear);
+      },
+      child: Scaffold(
       body: _booting
           ? Column(children: [_header(context), const Expanded(child: Center(child: CircularProgressIndicator()))])
           : Column(children: [
@@ -550,6 +623,43 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
                   ),
                 ),
               ),
+              if (_selecting)
+                Container(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                  color: cs.surface,
+                  child: SafeArea(
+                    top: false,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Row(children: [
+                        IconButton(tooltip: 'Cancel', onPressed: () => setState(_sel.clear), icon: const Icon(Icons.close)),
+                        Expanded(child: Text('${_sel.length} selected', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                        TextButton(
+                          onPressed: () => setState(() {
+                            if (_sel.length == visible.length) {
+                              _sel.clear();
+                            } else {
+                              _sel.addAll(visible.map(_idOf));
+                            }
+                          }),
+                          child: Text(_sel.length == visible.length ? 'Clear' : 'Select all'),
+                        ),
+                      ]),
+                      Row(children: [
+                        Expanded(child: OutlinedButton.icon(onPressed: _exportSelected, icon: const Icon(Icons.download_outlined), label: const Text('Export'))),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError),
+                            onPressed: _trashSelected,
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('Move to trash'),
+                          ),
+                        ),
+                      ]),
+                    ]),
+                  ),
+                )
+              else
               Container(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
                 color: cs.surface,
@@ -569,6 +679,7 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
                 ),
               ),
             ]),
+      ),
     );
   }
 }
