@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'admit_student_screen.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -726,6 +727,13 @@ class _BulkSheetState extends ConsumerState<_BulkSheet> {
 
 // ------------------------------------------------------------------ Student logins
 
+String _loginInitials(String n) {
+  final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+  if (p.isEmpty) return '?';
+  if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+  return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+}
+
 class StudentLoginsScreen extends ConsumerStatefulWidget {
   const StudentLoginsScreen({super.key});
 
@@ -738,6 +746,7 @@ class _StudentLoginsScreenState extends ConsumerState<StudentLoginsScreen> {
   int? _sid, _cid, _currentSid;
   bool _loading = true;
   String? _error;
+  String _filter = 'all'; // all | active | inactive
   final _search = TextEditingController();
 
   AppController get _ctrl => ref.read(appProvider.notifier);
@@ -754,6 +763,8 @@ class _StudentLoginsScreenState extends ConsumerState<StudentLoginsScreen> {
     super.dispose();
   }
 
+  bool _off(Map<String, dynamic> s) => s['inactive'] == true;
+
   Future<void> _load({bool quiet = false}) async {
     setState(() {
       if (!quiet) _loading = true;
@@ -764,6 +775,7 @@ class _StudentLoginsScreenState extends ConsumerState<StudentLoginsScreen> {
         if (_sid != null) 'session_id': _sid,
         if (_cid != null) 'class_id': _cid,
         'q': _search.text.trim(),
+        'all': 1,
       }) as Map);
       _sessions = _maps(d['sessions']);
       _classes = _maps(d['classes']);
@@ -788,10 +800,21 @@ class _StudentLoginsScreenState extends ConsumerState<StudentLoginsScreen> {
     if (done == true) _load();
   }
 
-  Future<void> _deactivate(Map<String, dynamic> s) async {
-    if (!await _confirm(context, 'Mark inactive?', '${s['name']} will be marked inactive and removed from this list.', 'Mark inactive')) return;
+  Future<void> _toggle(Map<String, dynamic> s) async {
+    final off = _off(s);
+    final ok = await showAppSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _StatusSheet(student: s, toActive: off),
+    );
+    if (ok != true) return;
     try {
-      await _ctrl.authed('POST', 'student-logins/deactivate', body: {'id': _i(s['id'])});
+      if (off) {
+        await _ctrl.authed('POST', 'students/status', body: {'id': _i(s['id']), 'status': 'active'});
+      } else {
+        await _ctrl.authed('POST', 'student-logins/deactivate', body: {'id': _i(s['id'])});
+      }
       await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _say(context, e.message);
@@ -800,66 +823,284 @@ class _StudentLoginsScreenState extends ConsumerState<StudentLoginsScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Student logins')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          PickField<int>(
-            value: _sid,
-            decoration: const InputDecoration(labelText: 'Session'),
-            items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}${_i(s['id']) == _currentSid ? ' (current)' : ''}'))],
-            onChanged: (v) {
-              _sid = v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 10),
-          PickField<int>(
-            value: _cid,
-            decoration: const InputDecoration(labelText: 'Class'),
-            items: [
-              const DropdownMenuItem(value: 0, child: Text('All classes')),
-              for (final c in _classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}')),
-            ],
-            onChanged: (v) {
-              _cid = (v == null || v == 0) ? null : v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _search,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _load(),
-            decoration: InputDecoration(labelText: 'Search name or reg number', prefixIcon: const Icon(Icons.search), suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _load)),
-          ),
-          const SizedBox(height: 8),
-          Text('${_students.length} student(s). To add a new student use Admit a student.', style: t.bodySmall),
-          const SizedBox(height: 8),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _students.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No students found.'))),
-          for (final s in _students)
-            Card(
-              child: ListTile(
-                title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${s['reg_number'] ?? ''}  ·  ${s['class'] ?? 'No class'}'),
-                onTap: () => _edit(s),
-                trailing: PopupMenuButton<String>(
-                  onSelected: (v) => v == 'edit' ? _edit(s) : _deactivate(s),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit or reset password')),
-                    PopupMenuItem(value: 'off', child: Text('Mark inactive')),
-                  ],
-                ),
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
               ),
             ),
-        ]),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Student Logins', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Manage student accounts', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.groups_2_outlined, color: Colors.white),
+            ),
+          ]),
+        ),
       ),
+    );
+  }
+
+  Widget _stat(IconData icon, Color color, int n, String label, String key) {
+    final on = _filter == key;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => setState(() => _filter = key),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: on ? 0.22 : 0.12),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: on ? color : Colors.transparent, width: 1.5),
+          ),
+          child: Column(children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(height: 4),
+            Text('$n', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, Map<String, dynamic> s) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final off = _off(s);
+    final tone = off ? Colors.red.shade600 : Colors.green.shade700;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _edit(s),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 2, 10),
+          child: Row(children: [
+            CircleAvatar(
+              radius: 21,
+              backgroundColor: cs.primary.withValues(alpha: 0.12),
+              child: Text(_loginInitials('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text('${s['reg_number'] ?? ''}  ·  ${s['class'] ?? 'No class'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+              ]),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+              child: Text(off ? 'Inactive' : 'Active', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: tone)),
+            ),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert),
+              onSelected: (v) => v == 'edit' ? _edit(s) : _toggle(s),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.edit_outlined), title: Text('Edit login'))),
+                PopupMenuItem(
+                  value: 'off',
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(off ? Icons.history : Icons.block, color: off ? null : Colors.red.shade600),
+                    title: Text(off ? 'Move back to active' : 'Mark inactive', style: TextStyle(color: off ? null : Colors.red.shade600)),
+                  ),
+                ),
+              ],
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final inactive = _students.where(_off).length;
+    final active = _students.length - inactive;
+    final visible = _filter == 'active' ? _students.where((s) => !_off(s)).toList() : _filter == 'inactive' ? _students.where(_off).toList() : _students;
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () async {
+          await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdmitStudentScreen()));
+          if (mounted) _load(quiet: true);
+        },
+        icon: const Icon(Icons.person_add_alt_1),
+        label: const Text('Add Login'),
+      ),
+      body: Column(children: [
+        _header(context),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(14, 4, 14, 96), children: [
+              PickCard<int>(
+                label: 'Session',
+                icon: Icons.calendar_month_outlined,
+                value: _sid,
+                items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}${_i(s['id']) == _currentSid ? ' (current)' : ''}'))],
+                onChanged: (v) {
+                  _sid = v;
+                  _load();
+                },
+              ),
+              const SizedBox(height: 10),
+              PickCard<int>(
+                label: 'Class',
+                icon: Icons.layers_outlined,
+                value: _cid ?? 0,
+                items: [
+                  const DropdownMenuItem(value: 0, child: Text('All classes')),
+                  for (final c in _classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}')),
+                ],
+                onChanged: (v) {
+                  _cid = (v == null || v == 0) ? null : v;
+                  _load();
+                },
+              ),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _search,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _load(),
+                    decoration: InputDecoration(
+                      hintText: 'Search name or reg number...',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _load),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                PopupMenuButton<String>(
+                  tooltip: 'Filter',
+                  onSelected: (v) => setState(() => _filter = v),
+                  itemBuilder: (_) => [
+                    CheckedPopupMenuItem(value: 'all', checked: _filter == 'all', child: const Text('All students')),
+                    CheckedPopupMenuItem(value: 'active', checked: _filter == 'active', child: const Text('Active')),
+                    CheckedPopupMenuItem(value: 'inactive', checked: _filter == 'inactive', child: const Text('Inactive')),
+                  ],
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+                    child: Icon(Icons.filter_alt_outlined, color: cs.primary),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                _stat(Icons.groups_2_outlined, cs.primary, _students.length, 'Students', 'all'),
+                const SizedBox(width: 10),
+                _stat(Icons.check_circle_outline, Colors.green.shade600, active, 'Active', 'active'),
+                const SizedBox(width: 10),
+                _stat(Icons.block, Colors.red.shade600, inactive, 'Inactive', 'inactive'),
+              ]),
+              const SizedBox(height: 12),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && visible.isEmpty && _error == null) Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('No students found.', style: t.bodyMedium))),
+              for (final s in visible) _row(context, s),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Confirmation sheet for marking a student inactive, or moving them back to active.
+class _StatusSheet extends StatelessWidget {
+  final Map<String, dynamic> student;
+  final bool toActive;
+  const _StatusSheet({required this.student, required this.toActive});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _sheetHead(context, toActive ? Icons.history : Icons.block, toActive ? 'Move Back to Active' : 'Mark Student Inactive',
+            toActive ? 'Reactivate this student\'s login?' : 'Disable the student\'s login without deleting their record.'),
+        if (toActive)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+            child: Row(children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: cs.primary.withValues(alpha: 0.12),
+                child: Text(_loginInitials('${student['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${student['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text('${student['reg_number'] ?? ''}  ·  ${student['class'] ?? 'No class'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                ]),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                child: Text('Inactive', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.red.shade600)),
+              ),
+            ]),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.amber.shade900),
+              const SizedBox(width: 10),
+              Expanded(child: Text('${student['name']} will not be able to log in until you reactivate the account.', style: const TextStyle(fontWeight: FontWeight.w600))),
+            ]),
+          ),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: OutlinedButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel'))),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: () => Navigator.of(context).pop(true),
+              icon: Icon(toActive ? Icons.check : Icons.block, size: 20),
+              label: Text(toActive ? 'Reactivate' : 'Mark Inactive', maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+        ]),
+      ]),
     );
   }
 }
@@ -877,7 +1118,7 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
   late final _name = TextEditingController(text: '${widget.student['name']}');
   final _pass = TextEditingController();
   late int? _classId = widget.student['class_id'] == null ? null : _i(widget.student['class_id']);
-  bool _busy = false;
+  bool _busy = false, _showPass = false;
   String? _error;
 
   @override
@@ -919,21 +1160,37 @@ class _LoginFormState extends ConsumerState<_LoginForm> {
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Student login', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          Text('${widget.student['reg_number'] ?? ''}', style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 12),
-          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Full name')),
+          _sheetHead(context, Icons.key_outlined, 'Edit Student Login', 'Update student details or reset password'),
+          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Full name', prefixIcon: Icon(Icons.person_outline))),
           const SizedBox(height: 10),
-          PickField<int>(
+          PickCard<int>(
+            label: 'Class (current session)',
+            icon: Icons.layers_outlined,
             value: _classId,
-            decoration: const InputDecoration(labelText: 'Class (current session)'),
             items: [for (final c in widget.classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
             onChanged: (v) => setState(() => _classId = v),
           ),
           const SizedBox(height: 10),
-          TextField(controller: _pass, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'New password (6 digits, leave empty to keep)')),
+          TextField(
+            controller: _pass,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            obscureText: !_showPass,
+            decoration: InputDecoration(
+              labelText: 'New password (6 digits)',
+              helperText: 'Leave empty to keep the current password',
+              counterText: '',
+              prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(icon: Icon(_showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined), onPressed: () => setState(() => _showPass = !_showPass)),
+            ),
+          ),
+          const SizedBox(height: 8),
           if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8)],
-          FilledButton(onPressed: _busy ? null : _save, child: _busyChild(_busy, 'Save')),
+          FilledButton.icon(
+            onPressed: _busy ? null : _save,
+            icon: _busy ? const SizedBox.shrink() : const Icon(Icons.check),
+            label: _busyChild(_busy, 'Save Changes'),
+          ),
         ]),
       ),
     );
