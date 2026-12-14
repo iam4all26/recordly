@@ -86,70 +86,160 @@ class _StudentOverviewScreenState extends ConsumerState<StudentOverviewScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Widget _stat(String label, dynamic v, IconData icon, Color c) => Expanded(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            child: Column(children: [
-              AccentIcon(icon, color: c, size: 34),
-              const SizedBox(height: 6),
-              Text('$v', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-              Text(label, style: Theme.of(context).textTheme.labelSmall),
-            ]),
-          ),
+  Widget _stat(String label, dynamic v, IconData icon, Color c, {bool strong = false}) {
+    final cs = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        decoration: BoxDecoration(
+          color: strong ? null : cs.surface,
+          gradient: strong ? brandGradient(cs) : null,
+          borderRadius: BorderRadius.circular(18),
+          border: strong ? null : Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
         ),
-      );
+        child: Column(children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: strong ? Colors.white.withValues(alpha: 0.22) : c.withValues(alpha: 0.14), shape: BoxShape.circle),
+            child: Icon(icon, size: 20, color: strong ? Colors.white : c),
+          ),
+          const SizedBox(height: 6),
+          Text('$v', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: strong ? Colors.white : cs.onSurface)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: strong ? Colors.white70 : cs.onSurfaceVariant)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Student Overview', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Students and classes summary', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.school_outlined, color: Colors.white),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Student overview')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          PickField<int>(
-            value: _sid,
-            decoration: const InputDecoration(labelText: 'Session'),
-            items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              _sid = v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 10),
-          PickField<int?>(
-            value: _secId,
-            decoration: const InputDecoration(labelText: 'Section'),
-            items: [const DropdownMenuItem<int?>(value: null, child: Text('All sections')), for (final s in _sections) DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              _secId = v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _error == null) ...[
-            Row(children: [
-              _stat('Students', _totals['students'], Icons.groups, accentAt(0)),
-              _stat('Boys', _totals['males'], Icons.male, accentAt(3)),
-              _stat('Girls', _totals['females'], Icons.female, accentAt(2)),
-              _stat('Classes', _totals['classes'], Icons.class_, accentAt(1)),
-            ]),
-            const SizedBox(height: 8),
-            if (_classes.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No students for this session yet.'))),
-            for (final c in _classes)
-              Card(
-                child: ListTile(
-                  title: Text('${c['class']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${c['section'] ?? 'No section'}  ·  ${c['males']} boys, ${c['females']} girls'),
-                  trailing: Text('${c['total']}', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+      body: Column(children: [
+        _header(context),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
+              Row(children: [
+                Expanded(
+                  child: PickCard<int>(
+                    label: 'Session',
+                    icon: Icons.calendar_month_outlined,
+                    value: _sid,
+                    items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                    onChanged: (v) {
+                      _sid = v;
+                      _load();
+                    },
+                  ),
                 ),
-              ),
-          ],
-        ]),
-      ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PickCard<int?>(
+                    label: 'Section',
+                    icon: Icons.layers_outlined,
+                    value: _secId,
+                    items: [const DropdownMenuItem<int?>(value: null, child: Text('All sections')), for (final s in _sections) DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))],
+                    onChanged: (v) {
+                      _secId = v;
+                      _load();
+                    },
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _error == null) ...[
+                Row(children: [
+                  _stat('Students', _totals['students'], Icons.groups_2_outlined, cs.primary, strong: true),
+                  const SizedBox(width: 8),
+                  _stat('Boys', _totals['males'], Icons.male, Colors.blue.shade600),
+                  const SizedBox(width: 8),
+                  _stat('Girls', _totals['females'], Icons.female, Colors.pink.shade400),
+                  const SizedBox(width: 8),
+                  _stat('Classes', _totals['classes'], Icons.menu_book_outlined, Colors.orange.shade700),
+                ]),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Icon(Icons.bar_chart_rounded, color: cs.primary),
+                  const SizedBox(width: 8),
+                  Text('Students by Class', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 10),
+                if (_classes.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No students for this session yet.'))),
+                for (final c in _classes)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                    ),
+                    child: Row(children: [
+                      ColorTile(Icons.school_outlined, color: cs.primary, size: 42),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${c['class']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                          Text('${c['section'] ?? 'No section'}  ·  ${c['males']} boys, ${c['females']} girls', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+                        ]),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                        child: Text('${c['total']}', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cs.primary)),
+                      ),
+                    ]),
+                  ),
+              ],
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
