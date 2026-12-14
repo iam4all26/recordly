@@ -121,84 +121,273 @@ class _ParentsScreenState extends ConsumerState<ParentsScreen> {
     if (done == true) _load();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Parents'), actions: [
-        IconButton(tooltip: 'Add many', onPressed: _bulk, icon: const Icon(Icons.playlist_add)),
-      ]),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.person_add), label: const Text('Add parent')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
-          TextField(
-            controller: _search,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _load(),
-            decoration: InputDecoration(
-              labelText: 'Search name, email or phone',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _load),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text('$_total parent account(s)', style: t.bodySmall),
-          const SizedBox(height: 8),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _parents.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No parents found.'))),
-          for (final p in _parents)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${p['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                        Text('${p['phone']}', style: t.bodySmall),
-                        if ('${p['email'] ?? ''}'.isNotEmpty) Text('${p['email']}', style: t.bodySmall),
-                      ]),
-                    ),
-                    PopupMenuButton<String>(
-                      onSelected: (v) async {
-                        if (v == 'edit') _edit(p);
-                        if (v == 'link') _link(p);
-                        if (v == 'delete' && await _confirm(context, 'Delete parent?', 'Delete ${p['name']}, their student links and messages? This cannot be undone.', 'Delete')) {
-                          _post('parents/delete', {'id': _i(p['id'])});
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Edit or reset password')),
-                        PopupMenuItem(value: 'link', child: Text('Link students')),
-                        PopupMenuItem(value: 'delete', child: Text('Delete')),
-                      ],
-                    ),
-                  ]),
-                  const SizedBox(height: 6),
-                  if (_maps(p['students']).isEmpty)
-                    Text('No students linked yet.', style: t.bodySmall)
-                  else
-                    Wrap(spacing: 6, runSpacing: 0, children: [
-                      for (final s in _maps(p['students']))
-                        InputChip(
-                          visualDensity: VisualDensity.compact,
-                          label: Text('${s['name']} (${s['class'] ?? '-'})${s['relationship'] != null && '${s['relationship']}'.isNotEmpty ? ' - ${s['relationship']}' : ''}${s['is_primary'] == true ? ' *' : ''}'),
-                          onDeleted: () async {
-                            if (await _confirm(context, 'Remove link?', 'Unlink ${s['name']} from ${p['name']}?', 'Remove')) {
-                              _post('parents/unlink', {'parent_id': _i(p['id']), 'student_id': _i(s['student_id'])});
-                            }
-                          },
-                        ),
-                    ]),
-                ]),
+  String _initials(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
+
+  String _filter = 'all'; // all | linked | unlinked
+
+  List<Map<String, dynamic>> get _visible {
+    if (_filter == 'linked') return _parents.where((p) => _maps(p['students']).isNotEmpty).toList();
+    if (_filter == 'unlinked') return _parents.where((p) => _maps(p['students']).isEmpty).toList();
+    return _parents;
+  }
+
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
               ),
             ),
-        ]),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Parents', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Manage parent accounts', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: _bulk,
+                child: const Tooltip(message: 'Add many', child: SizedBox(width: 46, height: 46, child: Icon(Icons.groups_2_outlined, color: Colors.white))),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }
+
+  Widget _stat(BuildContext context, IconData icon, Color color, int n, String label, String key) {
+    final on = _filter == key;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => setState(() => _filter = key),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: on ? 0.22 : 0.12),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: on ? color : Colors.transparent, width: 1.5),
+          ),
+          child: Column(children: [
+            Icon(icon, color: color, size: 24),
+            const SizedBox(height: 4),
+            Text('$n', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _card(BuildContext context, Map<String, dynamic> p) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final kids = _maps(p['students']);
+    final name = '${p['name']}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        CircleAvatar(
+          radius: 24,
+          backgroundColor: cs.primary.withValues(alpha: 0.12),
+          child: Text(_initials(name), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 16)),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
+            ),
+            const SizedBox(height: 3),
+            Row(children: [
+              Icon(Icons.phone_outlined, size: 15, color: cs.onSurfaceVariant),
+              const SizedBox(width: 5),
+              Expanded(child: Text('${p['phone']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
+            ]),
+            if ('${p['email'] ?? ''}'.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(children: [
+                  Icon(Icons.mail_outline, size: 15, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 5),
+                  Expanded(child: Text('${p['email']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
+                ]),
+              ),
+            const SizedBox(height: 8),
+            if (kids.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.link_off, size: 15, color: Colors.orange.shade800),
+                  const SizedBox(width: 6),
+                  Text('No students linked yet', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.orange.shade800)),
+                ]),
+              )
+            else
+              for (final s in kids)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: cs.primary.withValues(alpha: 0.18)),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.school_outlined, size: 16, color: cs.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${s['name']} (${s['class'] ?? '-'})${s['relationship'] != null && '${s['relationship']}'.isNotEmpty ? ' - ${s['relationship']}' : ''}${s['is_primary'] == true ? '  *' : ''}',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () async {
+                        if (await _confirm(context, 'Remove link?', 'Unlink ${s['name']} from ${p['name']}?', 'Remove')) {
+                          _post('parents/unlink', {'parent_id': _i(p['id']), 'student_id': _i(s['student_id'])});
+                        }
+                      },
+                      child: Padding(padding: const EdgeInsets.all(6), child: Icon(Icons.close, size: 16, color: cs.onSurfaceVariant)),
+                    ),
+                  ]),
+                ),
+          ]),
+        ),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert),
+          onSelected: (v) async {
+            if (v == 'edit' || v == 'reset') _edit(p);
+            if (v == 'link') _link(p);
+            if (v == 'delete' && await _confirm(context, 'Delete parent?', 'Delete ${p['name']}, their student links and messages? This cannot be undone.', 'Delete')) {
+              _post('parents/delete', {'id': _i(p['id'])});
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'edit', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.edit_outlined), title: Text('Edit parent'))),
+            const PopupMenuItem(value: 'reset', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.key_outlined), title: Text('Reset password'))),
+            const PopupMenuItem(value: 'link', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.link), title: Text('Link students'))),
+            PopupMenuItem(value: 'delete', child: ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: Icon(Icons.delete_outline, color: Colors.red.shade600), title: Text('Delete', style: TextStyle(color: Colors.red.shade600)))),
+          ],
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final visible = _visible;
+    final linked = _parents.where((p) => _maps(p['students']).isNotEmpty).length;
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.person_add_alt_1), label: const Text('Add parent')),
+      body: Column(children: [
+        _header(context),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(14, 4, 14, 96), children: [
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _search,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _load(),
+                    decoration: InputDecoration(
+                      hintText: 'Search name, email or phone...',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _load),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                PopupMenuButton<String>(
+                  tooltip: 'Filter',
+                  onSelected: (v) => setState(() => _filter = v),
+                  itemBuilder: (_) => [
+                    CheckedPopupMenuItem(value: 'all', checked: _filter == 'all', child: const Text('All parents')),
+                    CheckedPopupMenuItem(value: 'linked', checked: _filter == 'linked', child: const Text('Linked')),
+                    CheckedPopupMenuItem(value: 'unlinked', checked: _filter == 'unlinked', child: const Text('Not linked')),
+                  ],
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                    ),
+                    child: Icon(Icons.filter_alt_outlined, color: cs.primary),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                _stat(context, Icons.groups_2_outlined, cs.primary, _total, 'Parents', 'all'),
+                const SizedBox(width: 10),
+                _stat(context, Icons.link, Colors.green.shade600, linked, 'Linked', 'linked'),
+                const SizedBox(width: 10),
+                _stat(context, Icons.link_off, Colors.orange.shade700, _parents.length - linked, 'Not Linked', 'unlinked'),
+              ]),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && visible.isEmpty && _error == null) Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('No parents found.', style: t.bodyMedium))),
+              for (final p in visible) _card(context, p),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+Widget _sheetHead(BuildContext context, IconData icon, String title, String subtitle) {
+  final cs = Theme.of(context).colorScheme;
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(children: [
+      ColorTile(icon, color: cs.primary, size: 46),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
+    ]),
+  );
 }
 
 class _ParentForm extends ConsumerStatefulWidget {
@@ -215,7 +404,7 @@ class _ParentFormState extends ConsumerState<_ParentForm> {
   late final _email = TextEditingController(text: '${widget.parent?['email'] ?? ''}');
   late final _address = TextEditingController(text: '${widget.parent?['address'] ?? ''}');
   final _pass = TextEditingController();
-  bool _busy = false;
+  bool _busy = false, _showPass = false;
   String? _error;
 
   @override
@@ -259,24 +448,36 @@ class _ParentFormState extends ConsumerState<_ParentForm> {
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(edit ? 'Edit parent' : 'Add parent', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Full name')),
+          _sheetHead(context, edit ? Icons.key_outlined : Icons.person_add_alt_1, edit ? 'Edit Parent' : 'Add Parent',
+              edit ? 'Update parent details or reset their password' : 'Create a new parent account'),
+          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Full name *', prefixIcon: Icon(Icons.person_outline))),
           const SizedBox(height: 10),
-          TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number')),
+          TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone number *', prefixIcon: Icon(Icons.phone_outlined))),
           const SizedBox(height: 10),
-          TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (optional)')),
+          TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (optional)', prefixIcon: Icon(Icons.mail_outline))),
           const SizedBox(height: 10),
-          TextField(controller: _address, decoration: const InputDecoration(labelText: 'Address (optional)')),
+          TextField(controller: _address, decoration: const InputDecoration(labelText: 'Address (optional)', prefixIcon: Icon(Icons.location_on_outlined))),
           const SizedBox(height: 10),
           TextField(
             controller: _pass,
             keyboardType: TextInputType.number,
             maxLength: 6,
-            decoration: InputDecoration(labelText: edit ? 'New password (6 digits, leave empty to keep)' : 'Password (6 digits)'),
+            obscureText: !_showPass,
+            decoration: InputDecoration(
+              labelText: edit ? 'New password (6 digits)' : 'Password (6 digits) *',
+              helperText: edit ? 'Leave empty to keep the current password' : null,
+              counterText: '',
+              prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(icon: Icon(_showPass ? Icons.visibility_off_outlined : Icons.visibility_outlined), onPressed: () => setState(() => _showPass = !_showPass)),
+            ),
           ),
+          const SizedBox(height: 8),
           if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8)],
-          FilledButton(onPressed: _busy ? null : _save, child: _busyChild(_busy, 'Save')),
+          FilledButton.icon(
+            onPressed: _busy ? null : _save,
+            icon: _busy ? const SizedBox.shrink() : Icon(edit ? Icons.check : Icons.person_add_alt_1),
+            label: _busyChild(_busy, edit ? 'Update Parent' : 'Save'),
+          ),
         ]),
       ),
     );
@@ -296,17 +497,11 @@ class _LinkSheetState extends ConsumerState<_LinkSheet> {
   List<Map<String, dynamic>> _students = [];
   final Set<int> _picked = {};
   int? _classId;
-  final _rel = TextEditingController(text: 'Parent');
+  String _relation = 'Parent';
   bool _primary = false, _busy = false, _loadingStudents = false;
   String? _error;
 
   AppController get _ctrl => ref.read(appProvider.notifier);
-
-  @override
-  void dispose() {
-    _rel.dispose();
-    super.dispose();
-  }
 
   Future<void> _loadStudents(int classId) async {
     setState(() {
@@ -337,7 +532,7 @@ class _LinkSheetState extends ConsumerState<_LinkSheet> {
       await _ctrl.authed('POST', 'parents/link', body: {
         'parent_id': widget.parentId,
         'student_ids': _picked.toList(),
-        'relationship': _rel.text.trim(),
+        'relationship': _relation,
         'is_primary': _primary,
       });
       if (mounted) Navigator.of(context).pop(true);
@@ -350,17 +545,25 @@ class _LinkSheetState extends ConsumerState<_LinkSheet> {
     if (mounted) setState(() => _busy = false);
   }
 
+  String _ini(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Link students', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          PickField<int>(
+          _sheetHead(context, Icons.link, 'Link Students', 'Attach existing students to this parent'),
+          PickCard<int>(
+            label: 'Class',
+            icon: Icons.layers_outlined,
             value: _classId,
-            decoration: const InputDecoration(labelText: 'Class'),
             items: [for (final c in widget.classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
             onChanged: (v) {
               setState(() => _classId = v);
@@ -369,19 +572,64 @@ class _LinkSheetState extends ConsumerState<_LinkSheet> {
           ),
           if (_loadingStudents) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
           if (!_loadingStudents && _classId != null && _students.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No students in this class.')),
+          const SizedBox(height: 6),
           for (final s in _students)
-            CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text('${s['name']}'),
-              value: _picked.contains(_i(s['id'])),
-              onChanged: (v) => setState(() => v == true ? _picked.add(_i(s['id'])) : _picked.remove(_i(s['id']))),
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => setState(() => _picked.contains(_i(s['id'])) ? _picked.remove(_i(s['id'])) : _picked.add(_i(s['id']))),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(children: [
+                  Checkbox(
+                    value: _picked.contains(_i(s['id'])),
+                    onChanged: (v) => setState(() => v == true ? _picked.add(_i(s['id'])) : _picked.remove(_i(s['id']))),
+                  ),
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: cs.primary.withValues(alpha: 0.12),
+                    child: Text(_ini('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      if ('${s['reg_number'] ?? ''}'.isNotEmpty) Text('${s['reg_number']}', style: Theme.of(context).textTheme.bodySmall),
+                    ]),
+                  ),
+                ]),
+              ),
             ),
           const SizedBox(height: 8),
-          TextField(controller: _rel, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Relationship', hintText: 'Father, Mother, Guardian')),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Primary contact for these students'), value: _primary, onChanged: (v) => setState(() => _primary = v)),
+          PickCard<String>(
+            label: 'Relationship',
+            icon: Icons.family_restroom,
+            value: _relation,
+            items: const [
+              DropdownMenuItem(value: 'Parent', child: Text('Parent')),
+              DropdownMenuItem(value: 'Father', child: Text('Father')),
+              DropdownMenuItem(value: 'Mother', child: Text('Mother')),
+              DropdownMenuItem(value: 'Guardian', child: Text('Guardian')),
+            ],
+            onChanged: (v) => setState(() => _relation = v ?? _relation),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 2, 6, 2),
+            decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+            child: Row(children: [
+              ColorTile(Icons.star_outline, color: cs.primary, size: 34),
+              const SizedBox(width: 10),
+              const Expanded(child: Text('Primary contact for these students', style: TextStyle(fontWeight: FontWeight.w700))),
+              Switch(value: _primary, onChanged: (v) => setState(() => _primary = v)),
+            ]),
+          ),
+          const SizedBox(height: 10),
           if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8)],
-          FilledButton(onPressed: _busy ? null : _save, child: _busyChild(_busy, 'Link ${_picked.length} student(s)')),
+          FilledButton.icon(
+            onPressed: _busy ? null : _save,
+            icon: _busy ? const SizedBox.shrink() : const Icon(Icons.link),
+            label: _busyChild(_busy, 'Link ${_picked.length} Student(s)'),
+          ),
         ]),
       ),
     );
@@ -425,14 +673,22 @@ class _BulkSheetState extends ConsumerState<_BulkSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final skipped = ((_result?['skipped']) as List?)?.map((e) => '$e').toList() ?? const <String>[];
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Add many parents', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text('One parent per line: Name, Phone. The default password is 123456 and an email is generated for each.', style: Theme.of(context).textTheme.bodySmall),
+          _sheetHead(context, Icons.layers_outlined, 'Add Many Parents', 'Create multiple parent accounts at once'),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.info, color: cs.primary, size: 20),
+              const SizedBox(width: 10),
+              const Expanded(child: Text('One parent per line: Name, Phone. The default password is 123456 and an email is generated for each.', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+            ]),
+          ),
           const SizedBox(height: 12),
           TextField(controller: _data, minLines: 6, maxLines: 10, decoration: const InputDecoration(hintText: 'Musa Ibrahim, 08012345678\nAisha Bello, 08098765432')),
           if (_error != null) ...[const SizedBox(height: 8), ErrorBox(_error!)],
@@ -443,7 +699,11 @@ class _BulkSheetState extends ConsumerState<_BulkSheet> {
           ],
           const SizedBox(height: 12),
           if (_result == null)
-            FilledButton(onPressed: _busy ? null : _save, child: _busyChild(_busy, 'Create parents'))
+            FilledButton.icon(
+              onPressed: _busy ? null : _save,
+              icon: _busy ? const SizedBox.shrink() : const Icon(Icons.person_add_alt_1),
+              label: _busyChild(_busy, 'Create Parents'),
+            )
           else
             FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Done')),
         ]),
@@ -451,6 +711,7 @@ class _BulkSheetState extends ConsumerState<_BulkSheet> {
     );
   }
 }
+
 
 // ------------------------------------------------------------------ Student logins
 
