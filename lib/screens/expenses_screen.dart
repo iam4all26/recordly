@@ -201,10 +201,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Row(children: [
                     Expanded(
-                      child: PickField<int>(
+                      child: PickCard<int>(
                         value: _sessionId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Session'),
+                        label: 'Session',
+                        icon: Icons.calendar_month_outlined,
                         items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
                         onChanged: (v) {
                           if (v == null) return;
@@ -217,12 +217,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: PickField<int>(
+                      child: PickCard<int>(
                         value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Term'),
+                        label: 'Term',
+                        icon: Icons.event_note_outlined,
                         items: [for (final t in _termsOfSession) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
                         onChanged: (v) {
                           if (v == null) return;

@@ -491,6 +491,89 @@ class PickField<T> extends StatelessWidget {
   }
 }
 
+/// Compact selector card used on the redesigned screens (session / class / term pickers).
+/// Shows a small label over the chosen value, so even narrow half-width cards stay readable.
+/// Opens the same searchable picker sheet as [PickField].
+class PickCard<T> extends StatelessWidget {
+  final T? value;
+  final String label;
+  final IconData icon;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?>? onChanged;
+  final String hint;
+
+  const PickCard({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.items,
+    this.value,
+    this.onChanged,
+    this.hint = 'Select',
+  });
+
+  Future<void> _open(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    final picked = await showAppSheet<_Picked<T>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _PickSheet<T>(title: label.replaceAll('*', '').trim(), items: items, value: value),
+    );
+    if (picked != null && onChanged != null) onChanged!(picked.value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final enabled = onChanged != null && items.isNotEmpty;
+    final i = items.indexWhere((e) => e.value == value);
+    final text = i < 0 ? hint : PickField.labelOf(items[i]);
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: Material(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: enabled ? () => _open(context) : null,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+            ),
+            child: LayoutBuilder(builder: (context, box) {
+              final wide = box.maxWidth >= 200;
+              return Row(children: [
+                if (wide) ...[
+                  ColorTile(icon, color: cs.primary, size: 34),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 11.5)),
+                    const SizedBox(height: 1),
+                    Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 14, color: i < 0 ? cs.onSurfaceVariant : cs.onSurface),
+                    ),
+                  ]),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: cs.onSurfaceVariant),
+              ]);
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PickSheet<T> extends StatefulWidget {
   final String title;
   final List<DropdownMenuItem<T>> items;

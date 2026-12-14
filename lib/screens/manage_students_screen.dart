@@ -343,25 +343,6 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
     );
   }
 
-  Widget _selector(BuildContext context, IconData icon, Widget field) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
-      ),
-      child: Row(children: [
-        ColorTile(icon, color: cs.primary, size: 34),
-        const SizedBox(width: 8),
-        Expanded(child: field),
-      ]),
-    );
-  }
-
-  static const _plain = InputBorder.none;
-
   Widget _actionTile(BuildContext context, IconData icon, String l1, String l2, VoidCallback? onTap) {
     final cs = Theme.of(context).colorScheme;
     return Expanded(
@@ -545,38 +526,31 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
                       const SizedBox(height: 12),
                       Row(children: [
                         Expanded(
-                          child: _selector(
-                            context,
-                            Icons.calendar_month_outlined,
-                            PickField<int>(
-                              isExpanded: true,
-                              value: _sessionId,
-                              decoration: const InputDecoration(labelText: 'Session', border: _plain, enabledBorder: _plain, focusedBorder: _plain, filled: false),
-                              items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
-                              onChanged: (v) {
-                                _sessionId = v;
-                                _load();
-                              },
-                            ),
+                          child: PickCard<int>(
+                            label: 'Session',
+                            icon: Icons.calendar_month_outlined,
+                            value: _sessionId,
+                            items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
+                            onChanged: (v) {
+                              _sessionId = v;
+                              _load();
+                            },
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: _selector(
-                            context,
-                            Icons.layers_outlined,
-                            PickField<int>(
-                              isExpanded: true,
-                              value: _query.isEmpty ? _classId : null,
-                              decoration: InputDecoration(labelText: 'Class', enabled: _query.isEmpty, border: _plain, enabledBorder: _plain, focusedBorder: _plain, disabledBorder: _plain, filled: false),
-                              items: _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
-                              onChanged: _query.isEmpty
-                                  ? (v) {
-                                      _classId = v;
-                                      _load();
-                                    }
-                                  : null,
-                            ),
+                          child: PickCard<int>(
+                            label: 'Class',
+                            icon: Icons.layers_outlined,
+                            value: _query.isEmpty ? _classId : null,
+                            hint: _query.isEmpty ? 'Select' : 'All classes',
+                            items: _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
+                            onChanged: _query.isEmpty
+                                ? (v) {
+                                    _classId = v;
+                                    _load();
+                                  }
+                                : null,
                           ),
                         ),
                       ]),

@@ -205,29 +205,11 @@ class _PromoteTabState extends ConsumerState<_PromoteTab> with AutomaticKeepAliv
     if (mounted) setState(() => _busy = false);
   }
 
-  Widget _selector(BuildContext context, IconData icon, Widget field) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
-      ),
-      child: Row(children: [
-        ColorTile(icon, color: cs.primary, size: 34),
-        const SizedBox(width: 8),
-        Expanded(child: field),
-      ]),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final cs = Theme.of(context).colorScheme;
     if (_booting) return const Center(child: CircularProgressIndicator());
-    const plain = InputBorder.none;
     final items = _classes.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}', overflow: TextOverflow.ellipsis))).toList();
     final canRoll = _next != null;
     final allPicked = _students.isNotEmpty && _picked.length == _students.length;
@@ -303,34 +285,26 @@ class _PromoteTabState extends ConsumerState<_PromoteTab> with AutomaticKeepAliv
           const SizedBox(height: 12),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
-              child: _selector(
-                context,
-                Icons.layers_outlined,
-                PickField<int>(
-                  value: _from,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Promote From *', border: plain, enabledBorder: plain, focusedBorder: plain, filled: false),
-                  items: items,
-                  onChanged: (v) {
-                    _from = v;
-                    _ok = null;
-                    _loadStudents();
-                  },
-                ),
+              child: PickCard<int>(
+                label: 'Promote from',
+                icon: Icons.layers_outlined,
+                value: _from,
+                items: items,
+                onChanged: (v) {
+                  _from = v;
+                  _ok = null;
+                  _loadStudents();
+                },
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _selector(
-                context,
-                Icons.layers_outlined,
-                PickField<int>(
-                  value: _to,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Promote To *', border: plain, enabledBorder: plain, focusedBorder: plain, filled: false),
-                  items: items,
-                  onChanged: (v) => setState(() => _to = v),
-                ),
+              child: PickCard<int>(
+                label: 'Promote to',
+                icon: Icons.layers_outlined,
+                value: _to,
+                items: items,
+                onChanged: (v) => setState(() => _to = v),
               ),
             ),
           ]),

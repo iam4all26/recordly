@@ -266,24 +266,6 @@ class _StudentsBulkScreenState extends ConsumerState<StudentsBulkScreen> {
     );
   }
 
-  Widget _selectorBox(IconData icon, Widget field) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
-      ),
-      child: Row(children: [
-        ColorTile(icon, color: cs.primary, size: 38),
-        const SizedBox(width: 10),
-        Expanded(child: field),
-      ]),
-    );
-  }
-
   Widget _panel({required IconData icon, required String title, required String subtitle, required List<Widget> children}) {
     final cs = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
@@ -370,43 +352,41 @@ class _StudentsBulkScreenState extends ConsumerState<StudentsBulkScreen> {
   Widget _chooseView() {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    const plain = InputBorder.none;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
-        _selectorBox(
-          Icons.layers_outlined,
-          PickField<int>(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: PickCard<int>(
+            label: 'Class *',
+            icon: Icons.layers_outlined,
             value: _classId,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Class *', border: plain, enabledBorder: plain, focusedBorder: plain, filled: false),
             items: [
-              for (final c in widget.classes)
-                DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['name'].toString()))
+              for (final c in widget.classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['name'].toString()))
             ],
             onChanged: (v) => setState(() => _classId = v),
           ),
         ),
-        _selectorBox(
-          Icons.history,
-          PickField<String>(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: PickCard<String>(
+            label: 'Intake',
+            icon: Icons.history,
             value: _intake,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Intake', border: plain, enabledBorder: plain, focusedBorder: plain, filled: false),
             items: const [
-              DropdownMenuItem(value: 'existing', child: Text('Existing students (no levies)', overflow: TextOverflow.ellipsis)),
-              DropdownMenuItem(value: 'new', child: Text('New admissions (charge levies)', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: 'existing', child: Text('Existing students (no levies)')),
+              DropdownMenuItem(value: 'new', child: Text('New admissions (charge levies)')),
             ],
             onChanged: (v) => setState(() => _intake = v ?? _intake),
           ),
         ),
-        _selectorBox(
-          Icons.school_outlined,
-          PickField<String>(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: PickCard<String>(
+            label: 'Default student type',
+            icon: Icons.school_outlined,
             value: _type,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Default student type', border: plain, enabledBorder: plain, focusedBorder: plain, filled: false),
             items: const [
               DropdownMenuItem(value: 'regular', child: Text('Regular')),
               DropdownMenuItem(value: 'scholarship', child: Text('Scholarship')),

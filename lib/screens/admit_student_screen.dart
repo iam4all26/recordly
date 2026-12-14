@@ -407,10 +407,10 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
       _section(context, 'Class & Session', Icons.school_outlined, accentAt(4), [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
-            child: PickField<int>(
+            child: PickCard<int>(
               value: _sessionId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Session *'),
+              label: 'Session *',
+              icon: Icons.calendar_month_outlined,
               items: _sessions.map((s) => DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}', overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) {
                 setState(() {
@@ -424,10 +424,10 @@ class _AdmitStudentScreenState extends ConsumerState<AdmitStudentScreen> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: PickField<int>(
+            child: PickCard<int>(
               value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Term *'),
+              label: 'Term *',
+              icon: Icons.event_note_outlined,
               items: _termsOfSession.map((t) => DropdownMenuItem(value: (t['id'] as num).toInt(), child: Text('${t['name']}', overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) {
                 setState(() => _termId = v);
