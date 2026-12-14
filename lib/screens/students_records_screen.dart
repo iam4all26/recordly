@@ -221,223 +221,333 @@ class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
     _loadActive();
   }
 
+  String _ini(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
+
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Graduate & Exit', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Move students out of active register', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.logout, color: Colors.white),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _pillTabs(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    const labels = ['Graduate', 'Left', 'Past Student'];
+    const icons = [Icons.school_outlined, Icons.logout, Icons.inventory_2_outlined];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+      child: Row(children: [
+        for (var i = 0; i < 3; i++)
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _tabs.animateTo(i),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: BoxDecoration(color: _tabs.index == i ? cs.primary : Colors.transparent, borderRadius: BorderRadius.circular(14)),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(icons[i], size: 17, color: _tabs.index == i ? cs.onPrimary : cs.onSurfaceVariant),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: _tabs.index == i ? cs.onPrimary : cs.onSurface)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _info(BuildContext context, String text) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.info_outline, color: cs.primary, size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+      ]),
+    );
+  }
+
+  Widget _selectAll(BuildContext context, String label, bool all, int picked, ValueChanged<bool?> onChanged) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(children: [
+        Checkbox(value: all, onChanged: onChanged),
+        Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w800))),
+        Text('$picked selected', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700, fontSize: 13)),
+      ]),
+    );
+  }
+
+  Widget _tile(BuildContext context, {required Map<String, dynamic> s, required bool on, required ValueChanged<bool?> onChanged, String? extra}) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: on ? cs.primary.withValues(alpha: 0.6) : cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => onChanged(!on),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+          child: Row(children: [
+            Checkbox(value: on, onChanged: onChanged),
+            CircleAvatar(
+              radius: 21,
+              backgroundColor: cs.primary.withValues(alpha: 0.12),
+              child: Text(_ini(s['name'].toString()), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                if ((s['reg_number'] ?? '').toString().isNotEmpty) Text(s['reg_number'].toString(), style: Theme.of(context).textTheme.bodySmall),
+                if (extra != null && extra.isNotEmpty) Text(extra, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Graduate and exit'),
-        bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Graduate'), Tab(text: 'Left'), Tab(text: 'Past students')]),
+      body: Column(children: [
+        _header(context),
+        if (_booting)
+          const Expanded(child: Center(child: CircularProgressIndicator()))
+        else if (_error != null)
+          Expanded(child: Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)))
+        else ...[
+          _pillTabs(context),
+          if (_busy) const LinearProgressIndicator(minHeight: 3),
+          Expanded(
+            child: TabBarView(controller: _tabs, children: [
+              _activeTab(graduate: true),
+              _activeTab(graduate: false),
+              _pastTab(),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _bottomButton(String label, IconData icon, VoidCallback? onTap) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(onPressed: onTap, icon: Icon(icon), label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ),
       ),
-      body: _booting
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
-              : Column(children: [
-                  if (_busy) const LinearProgressIndicator(minHeight: 3),
-                  Expanded(
-                    child: TabBarView(controller: _tabs, children: [
-                      _activeTab(graduate: true),
-                      _activeTab(graduate: false),
-                      _pastTab(),
-                    ]),
-                  ),
-                ]),
     );
   }
 
   Widget _activeTab({required bool graduate}) {
-    final t = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
     final all = _active.isNotEmpty && _picked.length == _active.length;
     return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: PickField<int>(
-          value: _classId,
-          decoration: const InputDecoration(labelText: 'Class'),
-          items: [
-            for (final c in _classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['name'].toString()))
-          ],
-          onChanged: (v) {
-            setState(() => _classId = v);
-            _loadActive();
-          },
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-        child: Text(
-          graduate
-              ? 'Graduated students leave the active registers. Their results and fees stay as they were.'
-              : 'Use this for transfers and withdrawals. Students leave the active registers straight away.',
-          style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-        ),
-      ),
-      if (_active.isNotEmpty)
-        CheckboxListTile(
-          dense: true,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text('Select all (${_active.length})'),
-          value: all,
-          onChanged: (v) => setState(() {
-            _picked.clear();
-            if (v == true) _picked.addAll(_active.map((s) => (s['id'] as num).toInt()));
-          }),
-        ),
       Expanded(
-        child: _loadingActive
-            ? const Center(child: CircularProgressIndicator())
-            : _active.isEmpty
-                ? const Center(child: Text('No active students in this class.'))
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    itemCount: _active.length,
-                    itemBuilder: (_, i) {
-                      final s = _active[i];
-                      final id = (s['id'] as num).toInt();
-                      return Card(
-                        child: CheckboxListTile(
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(s['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text((s['reg_number'] ?? '').toString()),
-                          value: _picked.contains(id),
-                          onChanged: (v) => setState(() => v == true ? _picked.add(id) : _picked.remove(id)),
-                        ),
-                      );
-                    },
-                  ),
-      ),
-      SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: (_busy || _picked.isEmpty) ? null : (graduate ? _graduate : _leave),
-              icon: Icon(graduate ? Icons.school : Icons.logout),
-              label: Text(graduate
-                  ? 'Graduate ${_picked.length} student${_picked.length == 1 ? '' : 's'}'
-                  : 'Mark ${_picked.length} as left'),
-            ),
+        child: ListView(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), children: [
+          PickCard<int>(
+            label: 'Class',
+            icon: Icons.layers_outlined,
+            value: _classId,
+            items: [for (final c in _classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['name'].toString()))],
+            onChanged: (v) {
+              setState(() => _classId = v);
+              _loadActive();
+            },
           ),
-        ),
+          const SizedBox(height: 10),
+          _info(
+              context,
+              graduate
+                  ? 'Graduated students leave the active registers. Their results and fees stay as they were.'
+                  : 'Use this for transfers and withdrawals. Students leave the active registers straight away.'),
+          if (_active.isNotEmpty)
+            _selectAll(context, 'Select all (${_active.length})', all, _picked.length, (v) {
+              setState(() {
+                _picked.clear();
+                if (v == true) _picked.addAll(_active.map((s) => (s['id'] as num).toInt()));
+              });
+            }),
+          if (_loadingActive) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (!_loadingActive && _active.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No active students in this class.'))),
+          if (!_loadingActive)
+            for (final s in _active)
+              _tile(
+                context,
+                s: s,
+                on: _picked.contains((s['id'] as num).toInt()),
+                onChanged: (v) => setState(() => v == true ? _picked.add((s['id'] as num).toInt()) : _picked.remove((s['id'] as num).toInt())),
+              ),
+        ]),
+      ),
+      _bottomButton(
+        graduate ? 'Graduate ${_picked.length} student${_picked.length == 1 ? '' : 's'}' : 'Mark ${_picked.length} as Left',
+        graduate ? Icons.school_outlined : Icons.logout,
+        (_busy || _picked.isEmpty) ? null : (graduate ? _graduate : _leave),
       ),
     ]);
   }
 
   Widget _pastTab() {
-    final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final all = _past.isNotEmpty && _pastPicked.length == _past.length;
     return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'graduated', label: Text('Graduated')),
-            ButtonSegment(value: 'left', label: Text('Left')),
-          ],
-          selected: {_pastType},
-          onSelectionChanged: (v) {
-            setState(() => _pastType = v.first);
-            _loadPast();
-          },
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: Row(children: [
-          Expanded(
-            child: PickField<int>(
-              value: _pastSession,
-              decoration: InputDecoration(labelText: _pastType == 'graduated' ? 'Graduated in' : 'Left in'),
-              items: [
-                const DropdownMenuItem(value: 0, child: Text('Any session')),
-                for (final s in _sessions) DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text(s['name'].toString()))
-              ],
-              onChanged: (v) {
-                setState(() => _pastSession = v ?? 0);
-                _loadPast();
-              },
-            ),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), children: [
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [
+              for (final e in const [('graduated', 'Graduated'), ('left', 'Left')])
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      setState(() => _pastType = e.$1);
+                      _loadPast();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: _pastType == e.$1 ? cs.primary : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+                      child: Text(e.$2, style: TextStyle(fontWeight: FontWeight.w800, color: _pastType == e.$1 ? cs.onPrimary : cs.onSurface)),
+                    ),
+                  ),
+                ),
+            ]),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: PickField<int>(
-              value: _pastClass,
-              decoration: const InputDecoration(labelText: 'Class'),
-              items: [
-                const DropdownMenuItem(value: 0, child: Text('Any class')),
-                for (final c in _classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['name'].toString()))
-              ],
-              onChanged: (v) {
-                setState(() => _pastClass = v ?? 0);
-                _loadPast();
-              },
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: PickCard<int>(
+                label: _pastType == 'graduated' ? 'Graduated in' : 'Left in',
+                icon: Icons.calendar_month_outlined,
+                value: _pastSession,
+                items: [
+                  const DropdownMenuItem(value: 0, child: Text('Any session')),
+                  for (final s in _sessions) DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text(s['name'].toString()))
+                ],
+                onChanged: (v) {
+                  setState(() => _pastSession = v ?? 0);
+                  _loadPast();
+                },
+              ),
             ),
-          ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PickCard<int>(
+                label: 'Class',
+                icon: Icons.layers_outlined,
+                value: _pastClass,
+                items: [
+                  const DropdownMenuItem(value: 0, child: Text('Any class')),
+                  for (final c in _classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['name'].toString()))
+                ],
+                onChanged: (v) {
+                  setState(() => _pastClass = v ?? 0);
+                  _loadPast();
+                },
+              ),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          if (_past.isNotEmpty)
+            _selectAll(context, 'Select all (${_past.length})${_pastLimited ? ' - first 300 shown' : ''}', all, _pastPicked.length, (v) {
+              setState(() {
+                _pastPicked.clear();
+                if (v == true) _pastPicked.addAll(_past.map((s) => (s['id'] as num).toInt()));
+              });
+            }),
+          if (_loadingPast) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (!_loadingPast && _past.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No students found.'))),
+          if (!_loadingPast)
+            for (final s in _past)
+              _tile(
+                context,
+                s: s,
+                on: _pastPicked.contains((s['id'] as num).toInt()),
+                onChanged: (v) => setState(() => v == true ? _pastPicked.add((s['id'] as num).toInt()) : _pastPicked.remove((s['id'] as num).toInt())),
+                extra: [
+                  [s['class_name'], s['session_name'], if ((s['date_left'] ?? '').toString().isNotEmpty) s['date_left']].where((e) => e != null && e.toString().isNotEmpty).join(' - '),
+                  if ((s['reason'] ?? '').toString().isNotEmpty) 'Reason: ${s['reason']}',
+                ].where((e) => e.toString().isNotEmpty).join('\n'),
+              ),
         ]),
       ),
-      if (_past.isNotEmpty)
-        CheckboxListTile(
-          dense: true,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text('Select all (${_past.length})${_pastLimited ? ' - first 300 shown' : ''}'),
-          value: all,
-          onChanged: (v) => setState(() {
-            _pastPicked.clear();
-            if (v == true) _pastPicked.addAll(_past.map((s) => (s['id'] as num).toInt()));
-          }),
-        ),
-      Expanded(
-        child: _loadingPast
-            ? const Center(child: CircularProgressIndicator())
-            : _past.isEmpty
-                ? const Center(child: Text('No students found.'))
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    itemCount: _past.length,
-                    itemBuilder: (_, i) {
-                      final s = _past[i];
-                      final id = (s['id'] as num).toInt();
-                      final extra = [
-                        s['class_name'],
-                        s['session_name'],
-                        if ((s['date_left'] ?? '').toString().isNotEmpty) s['date_left'],
-                      ].where((e) => e != null && e.toString().isNotEmpty).join(' - ');
-                      final reason = (s['reason'] ?? '').toString();
-                      return Card(
-                        child: CheckboxListTile(
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(s['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text(
-                            [(s['reg_number'] ?? '').toString(), extra, if (reason.isNotEmpty) 'Reason: $reason']
-                                .where((e) => e.isNotEmpty)
-                                .join('\n'),
-                            style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                          ),
-                          value: _pastPicked.contains(id),
-                          onChanged: (v) => setState(() => v == true ? _pastPicked.add(id) : _pastPicked.remove(id)),
-                        ),
-                      );
-                    },
-                  ),
-      ),
-      SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: (_busy || _pastPicked.isEmpty) ? null : _readmit,
-              icon: const Icon(Icons.undo),
-              label: Text('Re-admit ${_pastPicked.length} student${_pastPicked.length == 1 ? '' : 's'}'),
-            ),
-          ),
-        ),
-      ),
+      _bottomButton('Re-admit ${_pastPicked.length} student${_pastPicked.length == 1 ? '' : 's'}', Icons.undo, (_busy || _pastPicked.isEmpty) ? null : _readmit),
     ]);
   }
+}
+
+Widget _recHead(BuildContext context, IconData icon, String title, String subtitle) {
+  final cs = Theme.of(context).colorScheme;
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(children: [
+      ColorTile(icon, color: cs.primary, size: 46),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
+    ]),
+  );
 }
 
 class _LeaveForm extends StatefulWidget {
@@ -466,9 +576,7 @@ class _LeaveFormState extends State<_LeaveForm> {
       padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Mark as left', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          Text('${widget.count} student(s) from ${widget.className}', style: t.bodySmall),
-          const SizedBox(height: 14),
+          _recHead(context, Icons.logout, 'Mark as Left', '${widget.count} student(s) from ${widget.className}'),
           TextField(
             controller: _reason,
             minLines: 2,
@@ -495,9 +603,10 @@ class _LeaveFormState extends State<_LeaveForm> {
           const SizedBox(height: 8),
           Text('They leave the active registers now. The current session and term are recorded.', style: t.bodySmall),
           const SizedBox(height: 16),
-          FilledButton(
+          FilledButton.icon(
             onPressed: () => Navigator.pop(context, {'reason': _reason.text.trim(), 'date_left': _iso(_date)}),
-            child: const Text('Mark as left'),
+            icon: const Icon(Icons.logout),
+            label: const Text('Mark as left'),
           ),
         ]),
       ),
@@ -533,21 +642,21 @@ class _ReadmitFormState extends State<_ReadmitForm> {
       padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Re-admit students', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          Text('${widget.count} student(s)', style: t.bodySmall),
-          const SizedBox(height: 14),
-          PickField<int>(
+          _recHead(context, Icons.undo, 'Re-admit Students', '${widget.count} student(s)'),
+          PickCard<int>(
             value: _class,
-            decoration: const InputDecoration(labelText: 'Place in class'),
+            label: 'Place in class',
+            icon: Icons.layers_outlined,
             items: [
               for (final c in widget.classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text(c['name'].toString()))
             ],
             onChanged: (v) => setState(() => _class = v),
           ),
           const SizedBox(height: 12),
-          PickField<int>(
+          PickCard<int>(
             value: _session,
-            decoration: const InputDecoration(labelText: 'For session'),
+            label: 'For session',
+            icon: Icons.calendar_month_outlined,
             items: [
               for (final s in widget.sessions) DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text(s['name'].toString()))
             ],
@@ -556,11 +665,12 @@ class _ReadmitFormState extends State<_ReadmitForm> {
           const SizedBox(height: 8),
           Text('Their old graduation or exit record stays in their history.', style: t.bodySmall),
           const SizedBox(height: 16),
-          FilledButton(
+          FilledButton.icon(
             onPressed: (_class == null || _session == null)
                 ? null
                 : () => Navigator.pop(context, {'class_id': _class!, 'session_id': _session!}),
-            child: const Text('Re-admit'),
+            icon: const Icon(Icons.check),
+            label: const Text('Re-admit'),
           ),
         ]),
       ),
