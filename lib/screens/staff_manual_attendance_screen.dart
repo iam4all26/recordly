@@ -104,47 +104,135 @@ class _StaffManualAttendanceScreenState extends ConsumerState<StaffManualAttenda
     if (mounted) setState(() => _saving = false);
   }
 
+  String _ini(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
+
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Mark Attendance', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Record attendance for staff', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.fact_check_outlined, color: Colors.white),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  static const _choices = [
+    ('present', 'Present', Icons.check_circle, Color(0xFF12A150)),
+    ('partial', 'In only', Icons.login, Color(0xFFF08A00)),
+    ('absent', 'Absent', Icons.cancel_outlined, Color(0xFFD64545)),
+    ('on_leave', 'On leave', Icons.beach_access_outlined, Color(0xFF2F7DE1)),
+  ];
+
+  Widget _choice(Map<String, dynamic> s, String st, (String, String, IconData, Color) c) {
+    final on = st == c.$1;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => setState(() {
+        s['status'] = on ? '' : c.$1;
+        _changed.add(s['id'] as int);
+      }),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: on ? c.$4.withValues(alpha: 0.16) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? c.$4 : Theme.of(context).colorScheme.outlineVariant),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(on ? Icons.check_circle : c.$3, size: 16, color: on ? c.$4 : Theme.of(context).colorScheme.onSurfaceVariant),
+          const SizedBox(width: 5),
+          Text(c.$2, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: on ? c.$4 : Theme.of(context).colorScheme.onSurface)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Manual attendance')),
       bottomNavigationBar: _changed.isEmpty
           ? null
           : SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
                 child: FilledButton.icon(
                   onPressed: _saving ? null : _save,
-                  icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save),
-                  label: Text('Save ${_changed.length} change${_changed.length == 1 ? '' : 's'}'),
+                  icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
+                  label: Text('Save Attendance (${_changed.length})'),
                 ),
               ),
             ),
       body: Column(children: [
+        _header(context),
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          child: Row(children: [
-            IconButton(onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _pickDate,
-                icon: const Icon(Icons.event),
-                label: Text('${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][_date.weekday - 1]}, ${_iso(_date)}'),
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+          child: Container(
+            decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+            child: Row(children: [
+              IconButton(onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left)),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _pickDate,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(Icons.calendar_month_outlined, color: cs.primary, size: 20),
+                      const SizedBox(width: 8),
+                      Text('${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][_date.weekday - 1]}, ${_iso(_date)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    ]),
+                  ),
+                ),
               ),
-            ),
-            IconButton(onPressed: _date.isBefore(DateTime.now().subtract(const Duration(days: 0))) ? () => _shift(1) : null, icon: const Icon(Icons.chevron_right)),
-          ]),
+              IconButton(onPressed: _date.isBefore(DateTime.now()) ? () => _shift(1) : null, icon: const Icon(Icons.chevron_right)),
+            ]),
+          ),
         ),
         if (!_loading && (_holiday != null || !_working))
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Card(
-              color: Colors.orange.withOpacity(0.14),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(_holiday != null ? 'Holiday: $_holiday' : 'This is not a working day.', style: t.bodyMedium),
-              ),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(16)),
+              child: Row(children: [
+                Icon(Icons.info_outline, color: Colors.amber.shade900, size: 20),
+                const SizedBox(width: 10),
+                Expanded(child: Text(_holiday != null ? 'Holiday: $_holiday' : 'This is not a working day.', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+              ]),
             ),
           ),
         Expanded(
@@ -153,50 +241,59 @@ class _StaffManualAttendanceScreenState extends ConsumerState<StaffManualAttenda
               : _error != null
                   ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
                   : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 24),
                       itemCount: _staff.length,
                       itemBuilder: (_, i) {
                         final s = _staff[i];
                         final st = (s['status'] ?? '').toString();
                         final needIn = st == 'present' || st == 'partial';
-                        return Card(
+                        final touched = _changed.contains(s['id']);
+                        return Container(
                           margin: const EdgeInsets.only(top: 10),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(s['name'].toString(), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                              const SizedBox(height: 8),
-                              PickField<String>(
-                                value: st,
-                                decoration: const InputDecoration(labelText: 'Status'),
-                                items: [for (final e in _labels.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-                                onChanged: (v) => setState(() {
-                                  s['status'] = v ?? '';
-                                  _changed.add(s['id'] as int);
-                                }),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: cs.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: touched ? cs.primary.withValues(alpha: 0.6) : cs.outlineVariant.withValues(alpha: 0.6)),
+                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Row(children: [
+                              CircleAvatar(
+                                radius: 20,
+                                backgroundColor: cs.primary.withValues(alpha: 0.12),
+                                child: Text(_ini(s['name'].toString()), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
                               ),
-                              if (needIn) ...[
-                                const SizedBox(height: 8),
-                                Row(children: [
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 15.5))),
+                              if (st.isEmpty) Text('Not marked', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                            ]),
+                            const SizedBox(height: 10),
+                            Wrap(spacing: 8, runSpacing: 8, children: [for (final c in _choices) _choice(s, st, c)]),
+                            if (needIn) ...[
+                              const SizedBox(height: 10),
+                              Row(children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
+                                    onPressed: () => _pickTime(s, 'sign_in'),
+                                    icon: const Icon(Icons.login, size: 18),
+                                    label: Text((s['sign_in'] ?? '').toString().isEmpty ? 'Sign in time' : 'In ${s['sign_in']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  ),
+                                ),
+                                if (st == 'present') ...[
+                                  const SizedBox(width: 8),
                                   Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: () => _pickTime(s, 'sign_in'),
-                                      child: Text((s['sign_in'] ?? '').toString().isEmpty ? 'Sign in time' : 'In ${s['sign_in']}'),
+                                    child: OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
+                                      onPressed: () => _pickTime(s, 'sign_out'),
+                                      icon: const Icon(Icons.logout, size: 18),
+                                      label: Text((s['sign_out'] ?? '').toString().isEmpty ? 'Sign out time' : 'Out ${s['sign_out']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                                     ),
                                   ),
-                                  if (st == 'present') ...[
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: OutlinedButton(
-                                        onPressed: () => _pickTime(s, 'sign_out'),
-                                        child: Text((s['sign_out'] ?? '').toString().isEmpty ? 'Sign out time' : 'Out ${s['sign_out']}'),
-                                      ),
-                                    ),
-                                  ],
-                                ]),
-                              ],
-                            ]),
-                          ),
+                                ],
+                              ]),
+                            ],
+                          ]),
                         );
                       },
                     ),
