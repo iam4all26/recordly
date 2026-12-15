@@ -297,7 +297,6 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
   String? _error;
   Map<String, dynamic> _d = {};
   late DateTime _from, _to;
-  bool _onlyIssues = false;
   int? _sessionId, _termId; // a chosen term replaces the dates
 
   AppController get _ctrl => ref.read(appProvider.notifier);
@@ -377,18 +376,108 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
     if (r != null) _preset(r.start, r.end);
   }
 
-  /// One equal-size tile (same width, same height, one line for the label).
-  Widget _count(BuildContext context, String label, int v, Color c) => Card(
-        margin: EdgeInsets.zero,
-        child: SizedBox(
-          height: 78,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text('$v', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: c)),
-            const SizedBox(height: 2),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: Theme.of(context).textTheme.labelMedium)),
+  /// One equal-size stat tile: coloured icon circle, big number, one-line label.
+  Widget _count(BuildContext context, String label, int v, Color c, IconData icon) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(color: c.withValues(alpha: 0.14), shape: BoxShape.circle),
+          child: Icon(icon, size: 18, color: c),
+        ),
+        const SizedBox(height: 4),
+        Text('$v', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: Theme.of(context).textTheme.labelMedium)),
+      ]),
+    );
+  }
+
+  String _filter = 'all'; // all | late | absent
+  String _q = '';
+
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Staff Attendance', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Attendance summary and records', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.event_available_outlined, color: Colors.white),
+            ),
           ]),
         ),
-      );
+      ),
+    );
+  }
+
+  Widget _pill(BuildContext context, String label, bool on, VoidCallback tap, {IconData? icon}) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: tap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        decoration: BoxDecoration(
+          color: on ? cs.primary : cs.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: on ? cs.primary : cs.outlineVariant.withValues(alpha: 0.6)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 17, color: on ? cs.onPrimary : cs.primary), const SizedBox(width: 6)],
+          Text(label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: on ? cs.onPrimary : cs.onSurface)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _tab(BuildContext context, String key, String label, int n) {
+    final cs = Theme.of(context).colorScheme;
+    final on = _filter == key;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _filter = key),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: on ? cs.primary : Colors.transparent, borderRadius: BorderRadius.circular(14)),
+          child: Text('$label ($n)', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: on ? cs.onPrimary : cs.onSurface)),
+        ),
+      ),
+    );
+  }
+
+  String _ini(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
 
   Widget _pickers() {
     final sessions = ((_d['sessions'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -397,9 +486,10 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
     return Column(children: [
       Row(children: [
         Expanded(
-          child: PickField<int>(
+          child: PickCard<int>(
             value: sessions.any((x) => x['id'] == _sessionId) ? _sessionId : null,
-            decoration: const InputDecoration(labelText: 'Session'),
+            label: 'Session',
+            icon: Icons.calendar_month_outlined,
             items: [for (final x in sessions) DropdownMenuItem(value: x['id'] as int, child: Text('${x['name']}'))],
             onChanged: (v) {
               if (v == null) return;
@@ -410,11 +500,12 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
             },
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
-          child: PickField<int>(
+          child: PickCard<int>(
             value: terms.any((x) => x['id'] == _termId) ? _termId : null,
-            decoration: const InputDecoration(labelText: 'Term'),
+            label: 'Term',
+            icon: Icons.layers_outlined,
             items: [for (final x in terms) DropdownMenuItem(value: x['id'] as int, child: Text('${x['name']}'))],
             onChanged: (v) {
               if (v == null) return;
@@ -480,31 +571,43 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
     final cs = Theme.of(context).colorScheme;
     final now = DateTime.now();
     final tot = Map<String, dynamic>.from((_d['totals'] ?? {}) as Map);
-    var staff = _maps(_d['staff']);
-    if (_onlyIssues) staff = staff.where((s) => _n(s['late']) > 0 || _n(s['absent']) > 0 || _n(s['flagged_count']) > 0).toList();
+    final all = _maps(_d['staff']);
+    final nLate = all.where((x) => _n(x['late']) > 0).length;
+    final nAbsent = all.where((x) => _n(x['absent']) > 0).length;
+    final q = _q.toLowerCase();
+    var staff = all.where((x) {
+      if (_filter == 'late' && _n(x['late']) <= 0) return false;
+      if (_filter == 'absent' && _n(x['absent']) <= 0) return false;
+      return q.isEmpty || '${x['name']}'.toLowerCase().contains(q);
+    }).toList();
     final lastMonthStart = DateTime(now.year, now.month - 1, 1);
     final lastMonthEnd = DateTime(now.year, now.month, 0);
     return Scaffold(
-      appBar: AppBar(title: const Text('Staff attendance'), actions: [
-        PdfButton(
-          path: 'reports/staff-attendance/pdf',
-          dialogTitle: 'Save staff attendance',
-          enabled: _d.isNotEmpty,
-          query: () => {'from': _iso(_from), 'to': _iso(_to)}, // the period shown (a chosen term sets these dates)
-        ),
-      ]),
-      body: RefreshIndicator(
+      body: Column(children: [
+        _header(context),
+        Expanded(
+      child: RefreshIndicator(
         onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 32), children: [
           _pickers(),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            ChoiceChip(label: const Text('This month'), selected: _termId == null && _iso(_from) == _iso(DateTime(now.year, now.month, 1)), onSelected: (_) => _preset(DateTime(now.year, now.month, 1), now)),
-            ChoiceChip(label: const Text('Last month'), selected: _termId == null && _iso(_from) == _iso(lastMonthStart) && _iso(_to) == _iso(lastMonthEnd), onSelected: (_) => _preset(lastMonthStart, lastMonthEnd)),
-            ActionChip(avatar: const Icon(Icons.date_range, size: 18), label: const Text('Pick dates'), onPressed: _custom),
+          Row(children: [
+            _pill(context, 'This month', _termId == null && _iso(_from) == _iso(DateTime(now.year, now.month, 1)), () => _preset(DateTime(now.year, now.month, 1), now)),
+            const SizedBox(width: 8),
+            _pill(context, 'Last month', _termId == null && _iso(_from) == _iso(lastMonthStart) && _iso(_to) == _iso(lastMonthEnd), () => _preset(lastMonthStart, lastMonthEnd)),
+            const SizedBox(width: 8),
+            _pill(context, 'Pick Dates', false, _custom, icon: Icons.date_range),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: Text('${_nice(_iso(_from))} to ${_nice(_iso(_to))}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant))),
+            PdfButton(
+              path: 'reports/staff-attendance/pdf',
+              dialogTitle: 'Save staff attendance',
+              enabled: _d.isNotEmpty,
+              query: () => {'from': _iso(_from), 'to': _iso(_to)}, // the period shown (a chosen term sets these dates)
+            ),
           ]),
           const SizedBox(height: 8),
-          Text('${_nice(_iso(_from))} to ${_nice(_iso(_to))}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-          const SizedBox(height: 12),
           if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
           if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8), OutlinedButton(onPressed: _load, child: const Text('Try again'))],
           if (!_loading && _error == null && _d.isNotEmpty) ...[
@@ -514,31 +617,56 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              mainAxisExtent: 78,
+              mainAxisExtent: 98,
               children: [
-                _count(context, 'Staff', _n(_d['staff_count']).toInt(), cs.onSurface),
-                _count(context, 'Working days', (_d['working_days'] as num).toInt(), cs.primary),
-                _count(context, 'Days present', _n(tot['present']).toInt(), Colors.green.shade700),
-                _count(context, 'Late', _n(tot['late']).toInt(), Colors.orange.shade800),
-                _count(context, 'Absent', _n(tot['absent']).toInt(), Colors.red.shade600),
-                _count(context, 'To review', _n(tot['flagged']).toInt(), Colors.purple.shade600),
+                _count(context, 'Staff', _n(_d['staff_count']).toInt(), cs.primary, Icons.groups_2_outlined),
+                _count(context, 'Working Days', (_d['working_days'] as num).toInt(), Colors.blue.shade600, Icons.calendar_month_outlined),
+                _count(context, 'Days Present', _n(tot['present']).toInt(), Colors.green.shade700, Icons.check_circle_outline),
+                _count(context, 'Late', _n(tot['late']).toInt(), Colors.orange.shade800, Icons.schedule),
+                _count(context, 'Absent', _n(tot['absent']).toInt(), Colors.red.shade600, Icons.cancel_outlined),
+                _count(context, 'To Review', _n(tot['flagged']).toInt(), Colors.purple.shade600, Icons.visibility_outlined),
               ],
             ),
-            const SizedBox(height: 6),
-            Text('Late means signing in after ${_d['late_after']}. Holidays and non-working days are left out. To review means a sign in or out made offline whose phone clock could not be verified, or whose time the server corrected.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Only staff with late, absent or review items'),
-              value: _onlyIssues,
-              onChanged: (v) => setState(() => _onlyIssues = v),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.info_outline, color: cs.primary, size: 20),
+                const SizedBox(width: 10),
+                Expanded(child: Text('Late means signing in after ${_d['late_after']}. Holidays and non-working days are left out. To review means a sign in or out made offline whose phone clock could not be verified, or whose time the server corrected.', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+              ]),
             ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+              child: Row(children: [
+                _tab(context, 'all', 'All Staff', all.length),
+                _tab(context, 'late', 'Late', nLate),
+                _tab(context, 'absent', 'Absent', nAbsent),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              onChanged: (v) => setState(() => _q = v.trim()),
+              decoration: const InputDecoration(hintText: 'Search staff...', prefixIcon: Icon(Icons.search)),
+            ),
+            const SizedBox(height: 10),
             if (staff.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No staff to show.'))),
             for (final s in staff)
-              Card(
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
                 child: ExpansionTile(
                   shape: const Border(),
                   collapsedShape: const Border(),
-                  title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  leading: CircleAvatar(
+                    radius: 22,
+                    backgroundColor: cs.primary.withValues(alpha: 0.12),
+                    child: Text(_ini('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
+                  ),
+                  title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   subtitle: Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Wrap(spacing: 10, runSpacing: 2, children: [
@@ -603,6 +731,8 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
           ],
         ]),
       ),
+        ),
+      ]),
     );
   }
 }
