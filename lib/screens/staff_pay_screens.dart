@@ -201,15 +201,20 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _post(String path, Map<String, dynamic> body, {bool reload = true}) async {
+  bool _failed = false;
+
+  Future<void> _post(String path, Map<String, dynamic> body, {bool reload = true, bool quiet = false}) async {
     setState(() => _busy = true);
+    _failed = false;
     try {
       final r = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
-      if (mounted) _say(context, '${r['message'] ?? 'Done.'}');
+      if (mounted && !quiet) _say(context, '${r['message'] ?? 'Done.'}');
       if (reload) await _load(quiet: true);
     } on ApiException catch (e) {
+      _failed = true;
       if (mounted) _say(context, e.message);
     } catch (_) {
+      _failed = true;
       if (mounted) _say(context, 'Could not complete. Check your connection.');
     }
     if (mounted) setState(() => _busy = false);
@@ -222,13 +227,15 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
     final lv = _levels.firstWhere((l) => _i(l['id']) == _levelId);
     final ok = await _confirm(context, 'Assign salary', 'Give ${_picked.length} staff the "${lv['name']}" level (${naira(lv['amount'] as num)}) for ${_periods.length} month(s)? This also sets their salary level.');
     if (!ok) return;
+    final n = _picked.length;
     await _post('salaries/save', {
       'session_id': _scope.sessionId,
       'term_id': _scope.termId,
       'salary_level_id': _levelId,
       'staff_ids': _picked.toList(),
       'periods': _periods.toList()..sort(),
-    });
+    }, quiet: true);
+    if (mounted && _error == null && !_failed) await _savedDialog(n);
   }
 
   Future<void> _sync() async {
@@ -241,95 +248,214 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
     if (ok) await _post('salaries/delete', {'staff_id': r['staff_id'], 'term_id': _scope.termId});
   }
 
+  Future<void> _savedDialog(int n) async {
+    final cs = Theme.of(context).colorScheme;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(color: const Color(0xFF1E9E5A).withValues(alpha: 0.14), shape: BoxShape.circle),
+              child: const Icon(Icons.check_rounded, color: Color(0xFF1E9E5A), size: 36),
+            ),
+            const SizedBox(height: 16),
+            const Text('Salaries saved!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text('$n staff now have a salary for this term.', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 20),
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _card(ColorScheme cs, Widget child, {EdgeInsets pad = const EdgeInsets.all(14)}) => Container(
+        padding: pad,
+        decoration: BoxDecoration(
+          color: cs.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+        ),
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final allPicked = _unassigned.isNotEmpty && _picked.length == _unassigned.length;
     final body = RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (widget.embedded)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(onPressed: _busy ? null : _sync, icon: const Icon(Icons.sync), label: const Text('Sync current term')),
-            ),
-          if (_error != null) ErrorBox(_error!),
-          if (_scope.sessions.isNotEmpty) ...[
-            _scope.sessionField(() { setState(() {}); _load(); }),
-            const SizedBox(height: 12),
-            _scope.termField(() { setState(() {}); _load(); }),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Assign salaries', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  PickField<int?>(
-                    value: _levelId,
-                    decoration: const InputDecoration(labelText: 'Salary level'),
-                    items: _levels.map((l) => DropdownMenuItem<int?>(value: _i(l['id']), child: Text('${l['name']} · ${naira(l['amount'] as num)}'))).toList(),
-                    onChanged: (v) => setState(() => _levelId = v),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 8, children: [
-                    for (final m in [1, 2, 3])
-                      FilterChip(label: Text('Month $m'), selected: _periods.contains(m), onSelected: (v) => setState(() => v ? _periods.add(m) : _periods.remove(m))),
-                  ]),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: Text('Staff with no salary this term (${_picked.length}/${_unassigned.length})', style: t.bodySmall)),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        if (_picked.length == _unassigned.length) { _picked.clear(); } else { _picked..clear()..addAll(_unassigned.map((u) => _i(u['id']))); }
-                      }),
-                      child: Text(_picked.length == _unassigned.length && _unassigned.isNotEmpty ? 'Clear' : 'Select all'),
-                    ),
-                  ]),
-                  if (_unassigned.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Every staff member already has a salary for this term.')),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 280),
-                    child: ListView(shrinkWrap: true, children: [
-                      for (final u in _unassigned)
-                        CheckboxListTile(
-                          dense: true,
-                          value: _picked.contains(_i(u['id'])),
-                          onChanged: (v) => setState(() => v == true ? _picked.add(_i(u['id'])) : _picked.remove(_i(u['id']))),
-                          title: Text('${u['name']}'),
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+        if (_error != null) ErrorBox(_error!),
+        if (_scope.sessions.isNotEmpty) ...[
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _scope.sessionField(() { setState(() {}); _load(); })),
+            const SizedBox(width: 10),
+            Expanded(child: _scope.termField(() { setState(() {}); _load(); })),
+          ]),
+          const SizedBox(height: 14),
+          _card(
+            cs,
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(Icons.payments_outlined, color: cs.primary),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('Assign salaries', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                if (widget.embedded)
+                  TextButton.icon(onPressed: _busy ? null : _sync, icon: const Icon(Icons.sync, size: 18), label: const Text('Sync term')),
+              ]),
+              const SizedBox(height: 12),
+              PickCard<int?>(
+                value: _levelId,
+                label: 'Salary level',
+                icon: Icons.layers_outlined,
+                hint: 'Select level',
+                items: _levels.map((l) => DropdownMenuItem<int?>(value: _i(l['id']), child: Text('${l['name']} · ${naira(l['amount'] as num)}'))).toList(),
+                onChanged: (v) => setState(() => _levelId = v),
+              ),
+              const SizedBox(height: 14),
+              Text('Months', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+              const SizedBox(height: 8),
+              Row(children: [
+                for (final m in [1, 2, 3]) ...[
+                  if (m > 1) const SizedBox(width: 8),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => setState(() => _periods.contains(m) ? _periods.remove(m) : _periods.add(m)),
+                      child: Container(
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _periods.contains(m) ? cs.primary : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(14),
                         ),
+                        child: Text('Month $m', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: _periods.contains(m) ? cs.onPrimary : cs.onSurface)),
+                      ),
+                    ),
+                  ),
+                ],
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          _card(
+            cs,
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text('Staff with no salary this term', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: cs.onSurface)),
+                ),
+              ]),
+              const SizedBox(height: 6),
+              Row(children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: _unassigned.isEmpty
+                      ? null
+                      : () => setState(() {
+                            if (allPicked) { _picked.clear(); } else { _picked..clear()..addAll(_unassigned.map((u) => _i(u['id']))); }
+                          }),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(allPicked ? Icons.check_box : Icons.check_box_outline_blank, color: cs.primary),
+                      const SizedBox(width: 8),
+                      Text('Select all (${_unassigned.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
                     ]),
                   ),
-                  const SizedBox(height: 10),
-                  SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Save salaries'))),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('Salaries set for this term', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-          ],
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(16), child: Text('No salaries set for this term yet.')),
-          for (final r in _rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: ListTile(
-                  title: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${r['level']}\n' +
-                      [for (var k = 0; k < 3; k++) 'M${k + 1}: ${(r['months'] as List)[k] == null ? '-' : naira((r['months'] as List)[k] as num)}'].join('   ')),
-                  isThreeLine: true,
-                  trailing: IconButton(onPressed: _busy ? null : () => _remove(r), icon: const Icon(Icons.delete_outline)),
                 ),
-              ),
+                const Spacer(),
+                Text('${_picked.length} selected', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              ]),
+              const Divider(height: 14),
+              if (_loading) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _unassigned.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text('Every staff member already has a salary for this term.', style: TextStyle(color: cs.onSurfaceVariant)),
+                ),
+              for (final u in _unassigned)
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _picked.contains(_i(u['id'])) ? _picked.remove(_i(u['id'])) : _picked.add(_i(u['id']))),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(children: [
+                      CircleAvatar(
+                        radius: 19,
+                        backgroundColor: cs.primary.withValues(alpha: 0.12),
+                        child: Text(_ini('${u['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 12)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text('${u['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
+                      Checkbox(
+                        value: _picked.contains(_i(u['id'])),
+                        onChanged: (v) => setState(() => v == true ? _picked.add(_i(u['id'])) : _picked.remove(_i(u['id']))),
+                      ),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _busy || _picked.isEmpty ? null : _save,
+              icon: const Icon(Icons.save_outlined),
+              label: Text('Save salaries (${_picked.length})'),
             ),
-        ]),
-      );
+          ),
+          const SizedBox(height: 22),
+          Text('Salaries set for this term', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: cs.onSurface)),
+          const SizedBox(height: 10),
+        ],
+        if (!_loading && _rows.isEmpty && _error == null)
+          Padding(padding: const EdgeInsets.all(12), child: Text('No salaries set for this term yet.', style: TextStyle(color: cs.onSurfaceVariant))),
+        for (final r in _rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _card(
+              cs,
+              Row(children: [
+                CircleAvatar(
+                  radius: 21,
+                  backgroundColor: cs.primary.withValues(alpha: 0.12),
+                  child: Text(_ini('${r['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text('${r['level']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 4, children: [
+                      for (var k = 0; k < 3; k++)
+                        _payPill('M${k + 1}: ${(r['months'] as List)[k] == null ? '-' : naira((r['months'] as List)[k] as num)}',
+                            (r['months'] as List)[k] == null ? cs.outline : const Color(0xFF1E9E5A)),
+                    ]),
+                  ]),
+                ),
+                IconButton(onPressed: _busy ? null : () => _remove(r), icon: Icon(Icons.delete_outline, color: cs.error)),
+              ]),
+            ),
+          ),
+      ]),
+    );
     if (widget.embedded) return body;
     return Scaffold(
-      appBar: AppBar(title: const Text('Staff salaries'), actions: [
-        IconButton(tooltip: 'Sync current term', onPressed: _busy ? null : _sync, icon: const Icon(Icons.sync)),
+      body: Column(children: [
+        _payHeader(context, 'Staff salaries', 'Assign salaries for the term', Icons.payments_outlined),
+        Expanded(child: body),
       ]),
-      body: body,
     );
   }
 }
