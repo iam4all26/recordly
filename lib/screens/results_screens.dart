@@ -41,6 +41,38 @@ Future<void> _loadFilters(AppController ctrl, _Filters f, String feature, {int? 
   }
 }
 
+Widget _rsHeader(BuildContext context, String title, String subtitle, {Widget? trailing}) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          if (trailing != null) trailing,
+        ]),
+      ),
+    ),
+  );
+}
+
 class _PeriodFields extends StatelessWidget {
   final _Filters f;
   final ValueChanged<int?> onSession;
@@ -51,19 +83,27 @@ class _PeriodFields extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!f.canPickPeriod) return const SizedBox.shrink();
     return Column(children: [
-      PickField<int>(
-        value: f.sessionId,
-        decoration: const InputDecoration(labelText: 'Session'),
-        items: [for (final s in f.sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-        onChanged: onSession,
-      ),
-      const SizedBox(height: 10),
-      PickField<int>(
-        value: f.termId,
-        decoration: const InputDecoration(labelText: 'Term'),
-        items: [for (final t in f.terms) DropdownMenuItem(value: _i(t['id']), child: Text('${t['name']}'))],
-        onChanged: onTerm,
-      ),
+      Row(children: [
+        Expanded(
+          child: PickCard<int>(
+            label: 'Session',
+            icon: Icons.event_note_outlined,
+            value: f.sessionId,
+            items: [for (final s in f.sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+            onChanged: onSession,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: PickCard<int>(
+            label: 'Term',
+            icon: Icons.calendar_view_week_outlined,
+            value: f.termId,
+            items: [for (final t in f.terms) DropdownMenuItem(value: _i(t['id']), child: Text('${t['name']}'))],
+            onChanged: onTerm,
+          ),
+        ),
+      ]),
       const SizedBox(height: 10),
     ]);
   }
@@ -75,9 +115,10 @@ class _ClassField extends StatelessWidget {
   const _ClassField({required this.f, required this.onChanged});
 
   @override
-  Widget build(BuildContext context) => PickField<int>(
+  Widget build(BuildContext context) => PickCard<int>(
+        label: 'Class',
+        icon: Icons.class_outlined,
         value: f.classId,
-        decoration: const InputDecoration(labelText: 'Class'),
         items: [for (final c in f.classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
         onChanged: onChanged,
       );
@@ -154,90 +195,114 @@ class _ViewScoresScreenState extends ConsumerState<ViewScoresScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final usesCa2 = _limits['uses_ca2'] == true;
     return Scaffold(
-      appBar: AppBar(title: const Text('View scores')),
-      body: RefreshIndicator(
-        onRefresh: () => _init(sessionId: _f.sessionId),
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          _PeriodFields(
-            f: _f,
-            onSession: (v) {
-              _f.termId = null;
-              _subjectId = null;
-              _rows = [];
-              _init(sessionId: v);
-            },
-            onTerm: (v) {
-              setState(() {
-                _f.termId = v;
-                _subjectId = null;
-                _rows = [];
-              });
-              _fetch();
-            },
-          ),
-          _ClassField(
-            f: _f,
-            onChanged: (v) {
-              setState(() {
-                _f.classId = v;
-                _subjectId = null;
-                _rows = [];
-                _subjects = [];
-              });
-              _fetch();
-            },
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading || _loadingScores) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _f.classes.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('You have no class to show.'))),
-          if (!_loading && !_loadingScores && _f.classId != null && _subjects.isEmpty && _error == null)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No scores have been entered for this class and term yet.'))),
-          if (_subjects.isNotEmpty) ...[
-            Text('Subject', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, runSpacing: 4, children: [
-              for (final s in _subjects)
-                ChoiceChip(
-                  label: Text('${s['name']}'),
-                  selected: _subjectId == _i(s['id']),
-                  onSelected: (_) {
-                    setState(() => _subjectId = _i(s['id']));
-                    _fetch();
-                  },
+      body: Column(children: [
+        _rsHeader(context, 'View scores', 'Check the scores entered for each subject.'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _init(sessionId: _f.sessionId),
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              _PeriodFields(
+                f: _f,
+                onSession: (v) {
+                  _f.termId = null;
+                  _subjectId = null;
+                  _rows = [];
+                  _init(sessionId: v);
+                },
+                onTerm: (v) {
+                  setState(() {
+                    _f.termId = v;
+                    _subjectId = null;
+                    _rows = [];
+                  });
+                  _fetch();
+                },
+              ),
+              _ClassField(
+                f: _f,
+                onChanged: (v) {
+                  setState(() {
+                    _f.classId = v;
+                    _subjectId = null;
+                    _rows = [];
+                    _subjects = [];
+                  });
+                  _fetch();
+                },
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading || _loadingScores) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _f.classes.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('You have no class to show.'))),
+              if (!_loading && !_loadingScores && _f.classId != null && _subjects.isEmpty && _error == null)
+                const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No scores have been entered for this class and term yet.'))),
+              if (_subjects.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 8),
+                  child: Text('Subject', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                ),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final s in _subjects)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () {
+                        setState(() => _subjectId = _i(s['id']));
+                        _fetch();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: _subjectId == _i(s['id']) ? cs.primary : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: Text('${s['name']}',
+                            style: TextStyle(fontWeight: FontWeight.w700, color: _subjectId == _i(s['id']) ? cs.onPrimary : cs.onSurface)),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 14),
+              ],
+              if (_subjectId != null && _rows.isNotEmpty)
+                Container(
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: DataTable(
+                      columnSpacing: 18,
+                      headingRowColor: WidgetStatePropertyAll(cs.primary.withValues(alpha: 0.08)),
+                      columns: [
+                        const DataColumn(label: Text('Student', style: TextStyle(fontWeight: FontWeight.w800))),
+                        DataColumn(label: Text(usesCa2 ? '1st CA (${_limits['max_ca1']})' : 'Test (${_limits['max_ca1']})', style: const TextStyle(fontWeight: FontWeight.w800)), numeric: true),
+                        if (usesCa2) DataColumn(label: Text('2nd CA (${_limits['max_ca2']})', style: const TextStyle(fontWeight: FontWeight.w800)), numeric: true),
+                        DataColumn(label: Text('Exam (${_limits['max_exam']})', style: const TextStyle(fontWeight: FontWeight.w800)), numeric: true),
+                        DataColumn(label: Text('Total (${_n(_total)})', style: const TextStyle(fontWeight: FontWeight.w800)), numeric: true),
+                      ],
+                      rows: [
+                        for (final r in _rows)
+                          DataRow(cells: [
+                            DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 160), child: Text('${r['name']}', overflow: TextOverflow.ellipsis))),
+                            DataCell(Text(_n(r['ca1']))),
+                            if (usesCa2) DataCell(Text(_n(r['ca2']))),
+                            DataCell(Text(_n(r['exam']))),
+                            DataCell(Text(_n(r['total']),
+                                style: TextStyle(fontWeight: FontWeight.w800, color: r['total'] != null && (r['total'] as num) < _pass ? Colors.red : null))),
+                          ]),
+                      ],
+                    ),
+                  ),
                 ),
             ]),
-            const SizedBox(height: 12),
-          ],
-          if (_subjectId != null && _rows.isNotEmpty)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columnSpacing: 18,
-                columns: [
-                  const DataColumn(label: Text('Student')),
-                  DataColumn(label: Text(usesCa2 ? '1st CA (${_limits['max_ca1']})' : 'Test (${_limits['max_ca1']})'), numeric: true),
-                  if (usesCa2) DataColumn(label: Text('2nd CA (${_limits['max_ca2']})'), numeric: true),
-                  DataColumn(label: Text('Exam (${_limits['max_exam']})'), numeric: true),
-                  DataColumn(label: Text('Total (${_n(_total)})'), numeric: true),
-                ],
-                rows: [
-                  for (final r in _rows)
-                    DataRow(cells: [
-                      DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 160), child: Text('${r['name']}', overflow: TextOverflow.ellipsis))),
-                      DataCell(Text(_n(r['ca1']))),
-                      if (usesCa2) DataCell(Text(_n(r['ca2']))),
-                      DataCell(Text(_n(r['exam']))),
-                      DataCell(Text(_n(r['total']),
-                          style: TextStyle(fontWeight: FontWeight.w800, color: r['total'] != null && (r['total'] as num) < _pass ? Colors.red : null))),
-                    ]),
-                ],
-              ),
-            ),
-        ]),
-      ),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -307,84 +372,116 @@ class _BroadsheetScreenState extends ConsumerState<BroadsheetScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Broadsheet'), actions: [
-        PdfButton(
-          path: 'results/broadsheet/pdf',
-          dialogTitle: 'Save broadsheet',
-          enabled: _f.classId != null && _rows.isNotEmpty,
-          query: () => {
-            'class_id': _f.classId,
-            if (_f.sessionId != null) 'session_id': _f.sessionId,
-            if (_f.termId != null) 'term_id': _f.termId,
-          },
+      body: Column(children: [
+        _rsHeader(
+          context,
+          'Broadsheet',
+          'Whole-class results on one sheet.',
+          trailing: Container(
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+            child: PdfButton(
+              path: 'results/broadsheet/pdf',
+              dialogTitle: 'Save broadsheet',
+              enabled: _f.classId != null && _rows.isNotEmpty,
+              query: () => {
+                'class_id': _f.classId,
+                if (_f.sessionId != null) 'session_id': _f.sessionId,
+                if (_f.termId != null) 'term_id': _f.termId,
+              },
+            ),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _init(sessionId: _f.sessionId),
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              _PeriodFields(
+                f: _f,
+                onSession: (v) {
+                  _f.termId = null;
+                  _rows = [];
+                  _init(sessionId: v);
+                },
+                onTerm: (v) {
+                  setState(() {
+                    _f.termId = v;
+                    _rows = [];
+                  });
+                  _fetch();
+                },
+              ),
+              _ClassField(
+                f: _f,
+                onChanged: (v) {
+                  setState(() {
+                    _f.classId = v;
+                    _rows = [];
+                    _subjects = [];
+                  });
+                  _fetch();
+                },
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading || _loadingSheet) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && !_loadingSheet && _f.classId != null && _rows.isEmpty && _error == null)
+                const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No scores to show for this class and term.'))),
+              if (_rows.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+                  child: Row(children: [
+                    Icon(Icons.info_outline, color: cs.primary, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text('${_rows.length} students  ·  ${_subjects.length} subjects. Scores below ${_n(_pass)} are in red.',
+                          style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: DataTable(
+                      columnSpacing: 14,
+                      headingRowHeight: 56,
+                      headingRowColor: WidgetStatePropertyAll(cs.primary.withValues(alpha: 0.08)),
+                      columns: [
+                        const DataColumn(label: Text('Pos', style: TextStyle(fontWeight: FontWeight.w800))),
+                        const DataColumn(label: Text('Student', style: TextStyle(fontWeight: FontWeight.w800))),
+                        for (final s in _subjects)
+                          DataColumn(label: SizedBox(width: 64, child: Text('${s['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))), numeric: true),
+                        const DataColumn(label: Text('Total', style: TextStyle(fontWeight: FontWeight.w800)), numeric: true),
+                        const DataColumn(label: Text('Avg', style: TextStyle(fontWeight: FontWeight.w800)), numeric: true),
+                      ],
+                      rows: [
+                        for (final r in _rows)
+                          DataRow(cells: [
+                            DataCell(Text('${r['position']}', style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary))),
+                            DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: Text('${r['name']}', overflow: TextOverflow.ellipsis))),
+                            for (final v in (r['scores'] as List))
+                              DataCell(Text(_n(v), style: TextStyle(color: v != null && (v as num) < _pass ? Colors.red : null))),
+                            DataCell(Text(_n(r['total']), style: const TextStyle(fontWeight: FontWeight.w700))),
+                            DataCell(Text(_n(r['average'], 2), style: const TextStyle(fontWeight: FontWeight.w700))),
+                          ]),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ]),
+          ),
         ),
       ]),
-      body: RefreshIndicator(
-        onRefresh: () => _init(sessionId: _f.sessionId),
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          _PeriodFields(
-            f: _f,
-            onSession: (v) {
-              _f.termId = null;
-              _rows = [];
-              _init(sessionId: v);
-            },
-            onTerm: (v) {
-              setState(() {
-                _f.termId = v;
-                _rows = [];
-              });
-              _fetch();
-            },
-          ),
-          _ClassField(
-            f: _f,
-            onChanged: (v) {
-              setState(() {
-                _f.classId = v;
-                _rows = [];
-                _subjects = [];
-              });
-              _fetch();
-            },
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading || _loadingSheet) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && !_loadingSheet && _f.classId != null && _rows.isEmpty && _error == null)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No scores to show for this class and term.'))),
-          if (_rows.isNotEmpty) ...[
-            Text('${_rows.length} students · ${_subjects.length} subjects. Scores below ${_n(_pass)} are in red.', style: t.bodySmall),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columnSpacing: 14,
-                headingRowHeight: 56,
-                columns: [
-                  const DataColumn(label: Text('Pos')),
-                  const DataColumn(label: Text('Student')),
-                  for (final s in _subjects) DataColumn(label: SizedBox(width: 64, child: Text('${s['name']}', maxLines: 2, overflow: TextOverflow.ellipsis)), numeric: true),
-                  const DataColumn(label: Text('Total'), numeric: true),
-                  const DataColumn(label: Text('Avg'), numeric: true),
-                ],
-                rows: [
-                  for (final r in _rows)
-                    DataRow(cells: [
-                      DataCell(Text('${r['position']}', style: const TextStyle(fontWeight: FontWeight.w800))),
-                      DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: Text('${r['name']}', overflow: TextOverflow.ellipsis))),
-                      for (final v in (r['scores'] as List))
-                        DataCell(Text(_n(v), style: TextStyle(color: v != null && (v as num) < _pass ? Colors.red : null))),
-                      DataCell(Text(_n(r['total']), style: const TextStyle(fontWeight: FontWeight.w700))),
-                      DataCell(Text(_n(r['average'], 2), style: const TextStyle(fontWeight: FontWeight.w700))),
-                    ]),
-                ],
-              ),
-            ),
-          ],
-        ]),
-      ),
     );
   }
 }
