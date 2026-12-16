@@ -32,6 +32,56 @@ Future<bool> _confirm(BuildContext context, String title, String body) async {
   return r == true;
 }
 
+String _ini(String n) {
+  final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+  if (p.isEmpty) return '?';
+  if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+  return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+}
+
+Widget _payHeader(BuildContext context, String title, String subtitle, IconData icon) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+            child: Icon(icon, color: Colors.white),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
+Widget _payPill(String label, Color c) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(10)),
+      child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: c)),
+    );
+
 /// Session and term pickers shared by the three screens. The server sends the lists and the current ids.
 class _Scope {
   List<Map<String, dynamic>> sessions = [], terms = [];
@@ -57,9 +107,10 @@ class _Scope {
         if (termId != null) 'term_id': termId,
       };
 
-  Widget sessionField(VoidCallback onChange) => PickField<int?>(
+  Widget sessionField(VoidCallback onChange) => PickCard<int?>(
         value: sessionId,
-        decoration: const InputDecoration(labelText: 'Session'),
+        label: 'Session',
+        icon: Icons.calendar_month_outlined,
         items: sessions.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
         onChanged: (v) {
           sessionId = v;
@@ -69,9 +120,10 @@ class _Scope {
         },
       );
 
-  Widget termField(VoidCallback onChange) => PickField<int?>(
+  Widget termField(VoidCallback onChange) => PickCard<int?>(
         value: termId,
-        decoration: const InputDecoration(labelText: 'Term'),
+        label: 'Term',
+        icon: Icons.layers_outlined,
         items: termsOfSession.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
         onChanged: (v) {
           termId = v;
@@ -532,73 +584,95 @@ class _ManualDeductionsScreenState extends ConsumerState<ManualDeductionsScreen>
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Manual deductions')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (_error != null) ErrorBox(_error!),
-          if (_scope.sessions.isNotEmpty) ...[
-            _scope.sessionField(() { setState(() {}); _load(); }),
-            const SizedBox(height: 12),
-            _scope.termField(() { setState(() {}); _load(); }),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Add a deduction', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  PickField<int?>(
-                    value: _staffId,
-                    decoration: const InputDecoration(labelText: 'Staff member'),
-                    items: _staff.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
-                    onChanged: (v) => setState(() => _staffId = v),
-                  ),
-                  const SizedBox(height: 12),
-                  PickField<int>(
-                    value: _month,
-                    decoration: const InputDecoration(labelText: 'Payroll month'),
-                    items: [1, 2, 3].map((m) => DropdownMenuItem<int>(value: m, child: Text('Month $m'))).toList(),
-                    onChanged: (v) => setState(() => _month = v ?? 1),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(controller: _title, decoration: const InputDecoration(labelText: 'Reason (e.g. Damaged laptop)')),
-                  const SizedBox(height: 12),
-                  TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount (₦)')),
-                  const SizedBox(height: 12),
-                  _DateField(label: 'Date', value: _date, onChanged: (d) => setState(() => _date = d)),
-                  const SizedBox(height: 12),
-                  SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _add, child: const Text('Add deduction'))),
+      body: Column(children: [
+        _payHeader(context, 'Manual Deductions', 'Add one-off deductions to staff payroll', Icons.remove_circle_outline),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
+              if (_error != null) ErrorBox(_error!),
+              if (_scope.sessions.isNotEmpty) ...[
+                Row(children: [
+                  Expanded(child: _scope.sessionField(() { setState(() {}); _load(); })),
+                  const SizedBox(width: 10),
+                  Expanded(child: _scope.termField(() { setState(() {}); _load(); })),
                 ]),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('Deductions this term', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-          ],
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(16), child: Text('No manual deductions for this term.')),
-          for (final r in _rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: ListTile(
-                  title: Text('${r['staff']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${r['title']}\nMonth ${r['month']} · ${r['date']} · ${r['status']}'),
-                  isThreeLine: true,
-                  trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text(naira(r['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
-                    if (r['status'] == 'pending')
-                      InkWell(onTap: _busy ? null : () => _delete(r), child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.delete_outline, size: 20)))
-                    else
-                      InkWell(onTap: _busy ? null : () => _reset(r), child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.restart_alt, size: 20))),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      ColorTile(Icons.add, color: cs.primary, size: 34),
+                      const SizedBox(width: 10),
+                      Text('Add a deduction', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                    ]),
+                    const SizedBox(height: 12),
+                    PickCard<int?>(
+                      value: _staffId,
+                      label: 'Staff member *',
+                      icon: Icons.person_outline,
+                      hint: 'Select staff',
+                      items: _staff.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
+                      onChanged: (v) => setState(() => _staffId = v),
+                    ),
+                    const SizedBox(height: 10),
+                    PickCard<int>(
+                      value: _month,
+                      label: 'Payroll month *',
+                      icon: Icons.calendar_month_outlined,
+                      items: [1, 2, 3].map((m) => DropdownMenuItem<int>(value: m, child: Text('Month $m'))).toList(),
+                      onChanged: (v) => setState(() => _month = v ?? 1),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(controller: _title, decoration: const InputDecoration(labelText: 'Reason (e.g. Damaged laptop)', prefixIcon: Icon(Icons.edit_note_outlined))),
+                    const SizedBox(height: 10),
+                    TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount (₦) *', prefixIcon: Icon(Icons.payments_outlined))),
+                    const SizedBox(height: 10),
+                    _DateField(label: 'Date', value: _date, onChanged: (d) => setState(() => _date = d)),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(onPressed: _busy ? null : _add, icon: const Icon(Icons.add), label: const Text('Add Deduction')),
                   ]),
                 ),
-              ),
-            ),
-        ]),
-      ),
+                const SizedBox(height: 16),
+                Text('${_rows.length} manual deduction${_rows.length == 1 ? '' : 's'} this term', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+              ],
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(16), child: Text('No manual deductions for this term.')),
+              for (final r in _rows)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                  decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+                  child: Row(children: [
+                    CircleAvatar(
+                      radius: 21,
+                      backgroundColor: cs.primary.withValues(alpha: 0.12),
+                      child: Text(_ini('${r['staff']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${r['staff']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        Text('${r['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+                        Text('${naira(r['amount'] as num)}  ·  Month ${r['month']}  ·  ${r['date']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                    const SizedBox(width: 6),
+                    _payPill('${r['status']}'.isEmpty ? '' : '${r['status']}'[0].toUpperCase() + '${r['status']}'.substring(1), r['status'] == 'pending' ? Colors.orange.shade800 : Colors.green.shade700),
+                    if (r['status'] == 'pending')
+                      IconButton(tooltip: 'Delete', onPressed: _busy ? null : () => _delete(r), icon: Icon(Icons.delete_outline, color: Colors.red.shade600))
+                    else
+                      IconButton(tooltip: 'Reset to pending', onPressed: _busy ? null : () => _reset(r), icon: Icon(Icons.restart_alt, color: cs.primary)),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
