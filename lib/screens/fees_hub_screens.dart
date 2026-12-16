@@ -340,6 +340,38 @@ const _categories = {
 String _prettyAction(String a) =>
     a.toLowerCase().split('_').map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}').join(' ');
 
+
+Widget _auHeader(BuildContext context, String title, String subtitle) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
 /// Read-only school-wide finance log. Admin only.
 class AuditLogScreen extends ConsumerStatefulWidget {
   const AuditLogScreen({super.key});
@@ -397,54 +429,62 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
     final cs = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Audit log')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          Row(children: [
-            Expanded(child: _DateField(label: 'From', value: _start, onChanged: (d) { _start = d; _load(); })),
-            const SizedBox(width: 10),
-            Expanded(child: _DateField(label: 'To', value: _end, onChanged: (d) { _end = d; _load(); })),
-          ]),
-          const SizedBox(height: 12),
-          PickField<String>(
-            value: _category,
-            decoration: const InputDecoration(labelText: 'Type'),
-            items: _categories.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
-            onChanged: (v) {
-              _category = v ?? 'all';
-              _load();
-            },
-          ),
-          const SizedBox(height: 12),
-          PickField<int?>(
-            value: _actor,
-            decoration: const InputDecoration(labelText: 'Done by'),
-            items: [
-              const DropdownMenuItem<int?>(value: null, child: Text('Everyone')),
-              ..._actors.map((a) => DropdownMenuItem<int?>(value: (a['id'] as num).toInt(), child: Text('${a['name']} (${a['role']})'))),
-            ],
-            onChanged: (v) {
-              _actor = v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 14),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading)
-            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-          else ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8, left: 4),
-              child: Text('${_logs.length} record(s)${_limited ? ' (showing the newest 300)' : ''}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            ),
-            if (_logs.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No records for this filter.'))),
-            for (final l in _logs)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
+      body: Column(children: [
+        _auHeader(context, 'Audit log', 'See a record of important actions in the system.'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              Row(children: [
+                Expanded(child: _DateField(label: 'From', value: _start, onChanged: (d) { _start = d; _load(); })),
+                const SizedBox(width: 10),
+                Expanded(child: _DateField(label: 'To', value: _end, onChanged: (d) { _end = d; _load(); })),
+              ]),
+              const SizedBox(height: 12),
+              PickCard<String>(
+                label: 'Type',
+                icon: Icons.filter_list,
+                value: _category,
+                items: _categories.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+                onChanged: (v) {
+                  _category = v ?? 'all';
+                  _load();
+                },
+              ),
+              const SizedBox(height: 10),
+              PickCard<int?>(
+                label: 'Done by',
+                icon: Icons.person_outline,
+                value: _actor,
+                items: [
+                  const DropdownMenuItem<int?>(value: null, child: Text('Everyone')),
+                  ..._actors.map((a) => DropdownMenuItem<int?>(value: (a['id'] as num).toInt(), child: Text('${a['name']} (${a['role']})'))),
+                ],
+                onChanged: (v) {
+                  _actor = v;
+                  _load();
+                },
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading)
+                const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+              else ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8, left: 4),
+                  child: Text('${_logs.length} record${_logs.length == 1 ? '' : 's'}${_limited ? ' (showing the newest 300)' : ''}',
+                      style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                ),
+                if (_logs.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No records for this filter.'))),
+                for (final l in _logs)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                    ),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Container(
@@ -453,23 +493,34 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
                           child: Text(_prettyAction('${l['action']}'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _tone('${l['action']}', cs))),
                         ),
                         const Spacer(),
-                        Text('${l['at']}'.length >= 16 ? '${l['at']}'.substring(0, 16) : '${l['at']}', style: t.bodySmall),
+                        Text('${l['at']}'.length >= 16 ? '${l['at']}'.substring(0, 16) : '${l['at']}',
+                            style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                       ]),
-                      const SizedBox(height: 8),
-                      if ('${l['subject']}'.isNotEmpty) Text('${l['subject']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 10),
+                      if ('${l['subject']}'.isNotEmpty) Text('${l['subject']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                       if (l['old_amount'] != null || l['new_amount'] != null)
-                        Text('${naira((l['old_amount'] as num?) ?? 0)}  to  ${naira((l['new_amount'] as num?) ?? 0)}'
-                            '${'${l['old_status']}'.isNotEmpty || '${l['new_status']}'.isNotEmpty ? '   (${l['old_status']} to ${l['new_status']})' : ''}'),
-                      if ('${l['reason']}'.isNotEmpty) Text('${l['reason']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                      const SizedBox(height: 4),
-                      Text('By ${l['by']}${'${l['role']}'.isNotEmpty ? ' (${l['role']})' : ''}', style: t.bodySmall),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            '${naira((l['old_amount'] as num?) ?? 0)}  ->  ${naira((l['new_amount'] as num?) ?? 0)}'
+                            '${'${l['old_status']}'.isNotEmpty || '${l['new_status']}'.isNotEmpty ? '  (${l['old_status']} to ${l['new_status']})' : ''}',
+                            style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      if ('${l['reason']}'.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text('${l['reason']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        ),
+                      const SizedBox(height: 8),
+                      Text('By ${l['by']}${'${l['role']}'.isNotEmpty ? ' (${l['role']})' : ''}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                     ]),
                   ),
-                ),
-              ),
-          ],
-        ]),
-      ),
+              ],
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }

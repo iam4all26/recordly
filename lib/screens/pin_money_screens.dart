@@ -32,6 +32,38 @@ String _day(dynamic v) {
   return s.length >= 16 ? s.substring(0, 16) : s;
 }
 
+
+Widget _bpHeader(BuildContext context, String title, String subtitle) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
 // ───────────────────────── Bank payments ─────────────────────────
 
 class BankPaymentsScreen extends ConsumerStatefulWidget {
@@ -152,61 +184,120 @@ class _BankPaymentsScreenState extends ConsumerState<BankPaymentsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Color _tone(String st) => st == 'approved' ? Colors.green : (st == 'rejected' ? Colors.red : Colors.orange);
+
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Bank payments')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          PickField<String>(
-            value: _status,
-            decoration: const InputDecoration(labelText: 'Show'),
-            items: _filters.entries.map((e) => DropdownMenuItem<String>(value: e.key, child: Text(e.value))).toList(),
-            onChanged: (v) {
-              if (v == null) return;
-              setState(() => _status = v);
-              _load();
-            },
-          ),
-          const SizedBox(height: 6),
-          Text('${_pins.length} free PIN(s) available', style: t.bodySmall),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No bank payments here.'))),
-          for (final p in _rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
+      body: Column(children: [
+        _bpHeader(context, 'Bank payments', 'Review and approve online bank payments.'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final e in _filters.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: () {
+                          if (_status == e.key) return;
+                          setState(() => _status = e.key);
+                          _load();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _status == e.key ? cs.primary : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: Text(
+                            e.key == 'pending' && _status == 'pending' && !_loading ? '${e.value} (${_rows.length})' : e.value,
+                            style: TextStyle(fontWeight: FontWeight.w700, color: _status == e.key ? cs.onPrimary : cs.onSurface),
+                          ),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+                child: Row(children: [
+                  Icon(Icons.info_outline, color: cs.primary, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('${_pins.length} free PIN(s) available', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700))),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No bank payments here.'))),
+              for (final p in _rows)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                  ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Expanded(child: Text(naira(p['amount'] as num), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-                      Chip(
-                        visualDensity: VisualDensity.compact,
-                        label: Text('${p['status']}'.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                      Expanded(child: Text(naira(p['amount'] as num), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: _tone('${p['status']}').withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+                        child: Text('${p['status']}'.toUpperCase(),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _tone('${p['status']}'))),
                       ),
                     ]),
+                    const SizedBox(height: 6),
                     Text('${p['email']}', style: t.bodyMedium),
-                    Text('Ref ${p['reference']} · ${_day(p['created_at'])}', style: t.bodySmall),
-                    if (p['status'] != 'pending' && p['approved_by'] != null) Text('By ${p['approved_by']}', style: t.bodySmall),
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 8, children: [
-                      OutlinedButton.icon(onPressed: () => _receipt(p), icon: const Icon(Icons.receipt_long, size: 18), label: const Text('Receipt')),
+                    const SizedBox(height: 2),
+                    Text('Ref ${p['reference']}  ·  ${_day(p['created_at'])}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    if (p['status'] != 'pending' && p['approved_by'] != null)
+                      Text('By ${p['approved_by']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _receipt(p),
+                          icon: const Icon(Icons.receipt_long, size: 18),
+                          label: const Text('Receipt'),
+                        ),
+                      ),
                       if (p['status'] == 'pending') ...[
-                        FilledButton(onPressed: _busy ? null : () => _approve(p), child: const Text('Approve')),
-                        TextButton(onPressed: _busy ? null : () => _reject(p), child: const Text('Reject')),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(backgroundColor: Colors.green),
+                            onPressed: _busy ? null : () => _approve(p),
+                            child: const Text('Approve'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                            onPressed: _busy ? null : () => _reject(p),
+                            child: const Text('Reject'),
+                          ),
+                        ),
                       ],
                     ]),
                   ]),
                 ),
-              ),
-            ),
-        ]),
-      ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
