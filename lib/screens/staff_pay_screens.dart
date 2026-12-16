@@ -416,71 +416,101 @@ class _StaffMisconductScreenState extends ConsumerState<StaffMisconductScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Staff misconduct')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (_error != null) ErrorBox(_error!),
-          if (_scope.sessions.isNotEmpty) ...[
-            _scope.sessionField(() { setState(() {}); _load(); }),
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Record misconduct', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  PickField<int?>(
-                    value: _staffId,
-                    decoration: const InputDecoration(labelText: 'Staff member'),
-                    items: _staff.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
-                    onChanged: (v) => setState(() => _staffId = v),
-                  ),
-                  const SizedBox(height: 12),
-                  _scope.termField(() => setState(() {})),
-                  const SizedBox(height: 12),
-                  _DateField(label: 'Date', value: _date, onChanged: (d) => setState(() => _date = d)),
-                  const SizedBox(height: 12),
-                  TextField(controller: _desc, maxLines: 3, decoration: const InputDecoration(labelText: 'What happened')),
-                  const SizedBox(height: 12),
-                  SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _add, child: const Text('Add record'))),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('Records this session', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-          ],
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _records.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(16), child: Text('No misconduct records yet.')),
-          for (final r in _records)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: Padding(
+      body: Column(children: [
+        _payHeader(context, 'Staff Misconduct', 'Record and track staff offences', Icons.gavel_outlined),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
+              if (_error != null) ErrorBox(_error!),
+              if (_scope.sessions.isNotEmpty) ...[
+                _scope.sessionField(() { setState(() {}); _load(); }),
+                const SizedBox(height: 14),
+                Container(
                   padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
-                      Expanded(child: Text('${r['staff']}', style: const TextStyle(fontWeight: FontWeight.w800))),
-                      Text('${r['status']}'.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _color('${r['status']}'))),
+                      ColorTile(Icons.edit_note_outlined, color: cs.primary, size: 34),
+                      const SizedBox(width: 10),
+                      Text('Record misconduct', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                     ]),
-                    Text('${r['date']} · ${r['term']}', style: t.bodySmall),
-                    const SizedBox(height: 6),
-                    Text('${r['description']}'),
+                    const SizedBox(height: 12),
+                    PickCard<int?>(
+                      value: _staffId,
+                      label: 'Staff member *',
+                      icon: Icons.person_outline,
+                      hint: 'Select staff',
+                      items: _staff.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
+                      onChanged: (v) => setState(() => _staffId = v),
+                    ),
+                    const SizedBox(height: 10),
+                    _scope.termField(() => setState(() {})),
+                    const SizedBox(height: 10),
+                    _DateField(label: 'Date *', value: _date, onChanged: (d) => setState(() => _date = d)),
+                    const SizedBox(height: 10),
+                    TextField(controller: _desc, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'What happened *', alignLabelWithHint: true)),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(onPressed: _busy ? null : _add, icon: const Icon(Icons.add), label: const Text('Add Record')),
+                  ]),
+                ),
+                const SizedBox(height: 16),
+                Text('${_records.length} record${_records.length == 1 ? '' : 's'} this session', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+              ],
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _records.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(16), child: Text('No misconduct records yet.')),
+              for (final r in _records)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      CircleAvatar(
+                        radius: 21,
+                        backgroundColor: cs.primary.withValues(alpha: 0.12),
+                        child: Text(_ini('${r['staff']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${r['staff']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                          Row(children: [
+                            Icon(Icons.calendar_month_outlined, size: 13, color: cs.onSurfaceVariant),
+                            const SizedBox(width: 4),
+                            Expanded(child: Text('${r['date']}  ·  ${r['term']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
+                          ]),
+                        ]),
+                      ),
+                      const SizedBox(width: 6),
+                      _payPill('${r['status']}'.isEmpty ? '' : '${r['status']}'[0].toUpperCase() + '${r['status']}'.substring(1), _color('${r['status']}')),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text('${r['description']}', style: t.bodyMedium),
                     if (r['status'] == 'pending') ...[
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 8, children: [
-                        FilledButton(onPressed: _busy ? null : () => _review(r, 'approve'), child: const Text('Approve')),
-                        OutlinedButton(onPressed: _busy ? null : () => _review(r, 'reject'), child: const Text('Reject')),
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade600, side: BorderSide(color: Colors.red.shade600)),
+                            onPressed: _busy ? null : () => _review(r, 'reject'),
+                            icon: const Icon(Icons.close, size: 18),
+                            label: const Text('Reject'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: FilledButton.icon(onPressed: _busy ? null : () => _review(r, 'approve'), icon: const Icon(Icons.check, size: 18), label: const Text('Approve'))),
                       ]),
                     ],
                   ]),
                 ),
-              ),
-            ),
-        ]),
-      ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
