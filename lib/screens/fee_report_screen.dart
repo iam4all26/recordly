@@ -72,134 +72,245 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Widget _tile(String label, num v, {bool bold = false}) => Card(
-        child: Padding(
+  int _tab = 0;
+
+  Widget _hdr(BuildContext context, String title, {Widget? trailing}) => CurvedHeader(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+        curve: 24,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              Material(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => Navigator.of(context).maybePop(),
+                  child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+              if (trailing != null) trailing,
+            ]),
+          ),
+        ),
+      );
+
+  Widget _tile(IconData icon, Color c, String label, num v) => Expanded(
+        child: Container(
           padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: Theme.of(context).textTheme.labelMedium),
-            const SizedBox(height: 4),
-            Text(naira(v),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: bold ? Theme.of(context).colorScheme.primary : null)),
+          decoration: BoxDecoration(color: c.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+          child: Row(children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: c.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: c, size: 21),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(naira(v), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+              ]),
+            ),
           ]),
         ),
+      );
+
+  BoxDecoration _card(ColorScheme cs) => BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
       );
 
   @override
   Widget build(BuildContext context) {
     final r = _r;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Fee report'), actions: [
-        PdfButton(
-          path: 'fees/report/pdf',
-          dialogTitle: 'Save fee report',
-          enabled: _r != null,
-          query: () => {'session_id': _sessionId, 'term_id': _termId, 'date': ymd(_date)},
+      body: Column(children: [
+        _hdr(
+          context,
+          'Fee Report',
+          trailing: Container(
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+            child: PdfButton(
+              path: 'fees/report/pdf',
+              dialogTitle: 'Save fee report',
+              enabled: _r != null,
+              query: () => {'session_id': _sessionId, 'term_id': _termId, 'date': ymd(_date)},
+            ),
+          ),
         ),
-      ]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Row(children: [
-          Expanded(
-            child: PickField<int>(
-              value: _sessionId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Session'),
-              items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
-              onChanged: (v) {
-                if (v == null) return;
-                setState(() {
-                  _sessionId = v;
-                  final ts = _termsOfSession;
-                  _termId = ts.isNotEmpty ? ts.first['id'] as int : null;
-                });
-                _load();
-              },
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: PickField<int>(
-              value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Term'),
-              items: [for (final t in _termsOfSession) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
-              onChanged: (v) {
-                if (v == null) return;
-                setState(() => _termId = v);
-                _load();
-              },
-            ),
-          ),
-        ]),
-        const SizedBox(height: 16),
-        if (_error != null) ErrorBox(_error!),
-        if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
-        if (!_loading && r != null) ...[
-          Row(children: [
-            Expanded(child: _tile('Collected', r['total_collected'] as num, bold: true)),
-            const SizedBox(width: 8),
-            Expanded(child: _tile('Expenses', r['expenses'] as num)),
-          ]),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: _tile('Tuition', r['tuition'] as num)),
-            const SizedBox(width: 8),
-            Expanded(child: _tile('Levies and extras', r['levies_and_extras'] as num)),
-          ]),
-          const SizedBox(height: 8),
-          _tile('Net (collected minus expenses)', r['net'] as num, bold: true),
-          const SizedBox(height: 20),
-          Text('By month', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          if ((r['months'] as List).isEmpty) const Text('No payments yet for this term.'),
-          for (final m in (r['months'] as List))
-            Card(
-              child: ListTile(
-                leading: AccentIcon(Icons.calendar_month, color: accentAt(0), size: 38),
-                title: Text(m['label'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('${m['count']} payment${m['count'] == 1 ? '' : 's'}'),
-                trailing: Text(naira(m['total'] as num), style: const TextStyle(fontWeight: FontWeight.w700)),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: PickCard<int>(
+                  value: _sessionId,
+                  label: 'Session',
+                  icon: Icons.calendar_month_outlined,
+                  items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() {
+                      _sessionId = v;
+                      final ts = _termsOfSession;
+                      _termId = ts.isNotEmpty ? ts.first['id'] as int : null;
+                    });
+                    _load();
+                  },
+                ),
               ),
-            ),
-          const SizedBox(height: 20),
-          Row(children: [
-            Expanded(child: Text('Payments on a day', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-            TextButton.icon(
-              onPressed: () async {
-                final p = await showDatePicker(
-                    context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime.now());
-                if (p != null) {
-                  setState(() => _date = p);
-                  _load();
-                }
-              },
-              icon: const Icon(Icons.event),
-              label: Text(ymd(_date)),
-            ),
-          ]),
-          Card(
-            child: ListTile(
-              title: const Text('Total for the day'),
-              trailing: Text(naira(r['day_total'] as num), style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          if ((r['day'] as List).isEmpty) const Text('No payments on this day.'),
-          for (final p in (r['day'] as List))
-            Card(
-              child: ListTile(
-                leading: PersonAvatar(name: p['student'].toString(), radius: 20),
-                title: Text(p['student'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('${p['class_name'] ?? ''}${(p['by'] ?? '').toString().isNotEmpty ? '  |  ${p['by']}' : ''}'),
-                trailing: Text(naira(p['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w700)),
-                onTap: p['receipt_number'] == null
-                    ? null
-                    : () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => ReceiptScreen(number: (p['receipt_number'] as num).toInt()))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: PickCard<int>(
+                  value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
+                  label: 'Term',
+                  icon: Icons.layers_outlined,
+                  items: [for (final t in _termsOfSession) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _termId = v);
+                    _load();
+                  },
+                ),
               ),
-            ),
-        ],
+            ]),
+            const SizedBox(height: 14),
+            if (_error != null) ErrorBox(_error!),
+            if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+            if (!_loading && r != null) ...[
+              Row(children: [
+                _tile(Icons.savings_outlined, const Color(0xFF1E9E5A), 'Collected', r['total_collected'] as num),
+                const SizedBox(width: 10),
+                _tile(Icons.receipt_long_outlined, const Color(0xFFE5484D), 'Expenses', r['expenses'] as num),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                _tile(Icons.school_outlined, const Color(0xFF2F6FED), 'Tuition', r['tuition'] as num),
+                const SizedBox(width: 10),
+                _tile(Icons.layers_outlined, const Color(0xFFE08A00), 'Levies & extras', r['levies_and_extras'] as num),
+              ]),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+                child: Row(children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(13)),
+                    child: Icon(Icons.bar_chart_rounded, color: cs.primary),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Net (Collected - Expenses)', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                      Text(naira(r['net'] as num), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: cs.primary)),
+                    ]),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 16),
+              Row(children: [
+                for (var i = 0; i < 2; i++)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => setState(() => _tab = i),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 2.5, color: _tab == i ? cs.primary : cs.outlineVariant.withValues(alpha: 0.5)))),
+                        alignment: Alignment.center,
+                        child: Text(i == 0 ? 'By month' : 'Payments on a day',
+                            style: TextStyle(fontWeight: FontWeight.w800, color: _tab == i ? cs.primary : cs.onSurfaceVariant)),
+                      ),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              if (_tab == 0) ...[
+                if ((r['months'] as List).isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text('No payments yet for this term.', style: TextStyle(color: cs.onSurfaceVariant))),
+                for (final m in (r['months'] as List))
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: _card(cs),
+                    child: Row(children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                        child: Icon(Icons.calendar_month_outlined, color: cs.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(m['label'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                          Text('${m['count']} payment${m['count'] == 1 ? '' : 's'}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                        ]),
+                      ),
+                      Text(naira(m['total'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+              ] else ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () async {
+                    final p = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime.now());
+                    if (p != null) {
+                      setState(() => _date = p);
+                      _load();
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: _card(cs),
+                    child: Row(children: [
+                      Icon(Icons.event, color: cs.primary),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(ymd(_date), style: const TextStyle(fontWeight: FontWeight.w800))),
+                      Text('Total ${naira(r['day_total'] as num)}', style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary)),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if ((r['day'] as List).isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text('No payments on this day.', style: TextStyle(color: cs.onSurfaceVariant))),
+                for (final p in (r['day'] as List))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: p['receipt_number'] == null
+                          ? null
+                          : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(number: (p['receipt_number'] as num).toInt()))),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: _card(cs),
+                        child: Row(children: [
+                          PersonAvatar(name: p['student'].toString(), radius: 21),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(p['student'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                              Text('${p['class_name'] ?? ''}${(p['by'] ?? '').toString().isNotEmpty ? '  |  ${p['by']}' : ''}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                            ]),
+                          ),
+                          Text(naira(p['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+                          if (p['receipt_number'] != null) Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ]),
+        ),
       ]),
     );
   }

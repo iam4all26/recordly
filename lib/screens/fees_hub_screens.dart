@@ -93,85 +93,192 @@ class _DailyCollectionScreenState extends ConsumerState<DailyCollectionScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Widget _kpi(String label, num v, IconData icon, int i) => Expanded(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AccentIcon(icon, color: accentAt(i), size: 34),
-              const SizedBox(height: 8),
-              FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(naira(v), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
-            ]),
+  Widget _kpi(String label, String value, IconData icon, Color c) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.6)),
           ),
+          child: Column(children: [
+            Icon(icon, color: c, size: 26),
+            const SizedBox(height: 6),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+            Text(label, textAlign: TextAlign.center, maxLines: 1, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ]),
+        ),
+      );
+
+  Widget _coin(double size) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFD54A), Color(0xFFF59E0B)]),
+          boxShadow: [BoxShadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 3))],
+        ),
+        child: Container(
+          width: size * 0.78,
+          height: size * 0.78,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFFFF2B8), width: 2)),
+          child: Text('\u20A6', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.46)),
         ),
       );
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Daily collection'), actions: [
-        PdfButton(
-          path: 'fees/daily/pdf',
-          dialogTitle: 'Save daily collection',
-          query: () => {'date': _iso(_date), if (_classId != null) 'class_id': _classId},
-        ),
-      ]),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          _DateField(label: 'Date', value: _date, onChanged: (d) {
-            _date = d;
-            _load();
-          }),
-          const SizedBox(height: 12),
-          PickField<int?>(
-            value: _classId,
-            decoration: const InputDecoration(labelText: 'Class'),
-            items: [
-              const DropdownMenuItem<int?>(value: null, child: Text('All classes')),
-              ..._classes.map((c) => DropdownMenuItem<int?>(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))),
-            ],
-            onChanged: (v) {
-              _classId = v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 14),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading)
-            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-          else ...[
-            Row(children: [_kpi('Total collected', _total, Icons.account_balance, 0), const SizedBox(width: 10), _kpi('Cash in hand', _cash, Icons.payments, 1)]),
-            const SizedBox(height: 10),
-            Row(children: [_kpi('Bank / online', _transfer, Icons.swap_horiz, 2), const SizedBox(width: 10), Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [AccentIcon(Icons.receipt_long, color: accentAt(3), size: 34), const SizedBox(height: 8), Text('${_rows.length}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)), Text('Payments', style: t.bodySmall)]))))]),
-            const SizedBox(height: 14),
-            if (_rows.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No payments on this day.'))),
-            for (final r in _rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
-                  child: ListTile(
-                    title: Text('${r['student']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text([
-                      '${r['class_name']}',
-                      if ('${r['method']}'.isNotEmpty) '${r['method']}',
-                      '${r['time']}'.length >= 16 ? '${r['time']}'.substring(11, 16) : '',
-                    ].where((e) => e.isNotEmpty).join('  |  ')),
-                    trailing: Text(naira(r['amount'] as num), style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary)),
-                    onTap: r['receipt_number'] == null
-                        ? null
-                        : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(number: (r['receipt_number'] as num).toInt()))),
+      body: Column(children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
                   ),
                 ),
-              ),
-          ],
-        ]),
-      ),
+                const SizedBox(width: 14),
+                const Expanded(child: Text('Daily Collection', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+                Container(
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                  child: PdfButton(
+                    path: 'fees/daily/pdf',
+                    dialogTitle: 'Save daily collection',
+                    query: () => {'date': _iso(_date), if (_classId != null) 'class_id': _classId},
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: _DateField(label: 'Date', value: _date, onChanged: (d) {
+                    _date = d;
+                    _load();
+                  }),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PickCard<int?>(
+                    value: _classId,
+                    label: 'Class',
+                    icon: Icons.groups_outlined,
+                    items: [
+                      const DropdownMenuItem<int?>(value: null, child: Text('All classes')),
+                      ..._classes.map((c) => DropdownMenuItem<int?>(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))),
+                    ],
+                    onChanged: (v) {
+                      _classId = v;
+                      _load();
+                    },
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading)
+                const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+              else ...[
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+                  decoration: BoxDecoration(
+                    gradient: brandGradient(cs),
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Row(children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                      child: const Icon(Icons.savings_outlined, color: Colors.white),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(naira(_total), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800))),
+                        const Text('Total collected', style: TextStyle(color: Colors.white70)),
+                      ]),
+                    ),
+                    _coin(44),
+                    Transform.translate(offset: const Offset(-14, 12), child: _coin(34)),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+                Row(children: [
+                  _kpi('Cash in hand', naira(_cash), Icons.payments_outlined, const Color(0xFF1E9E5A)),
+                  const SizedBox(width: 10),
+                  _kpi('Bank / online', naira(_transfer), Icons.credit_card, cs.primary),
+                  const SizedBox(width: 10),
+                  _kpi('Payments', '${_rows.length}', Icons.receipt_long_outlined, cs.primary),
+                ]),
+                const SizedBox(height: 18),
+                Text('Payments (${_rows.length})', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                if (_rows.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('No payments on this day.', style: TextStyle(color: cs.onSurfaceVariant)))),
+                for (final r in _rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: r['receipt_number'] == null
+                          ? null
+                          : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(number: (r['receipt_number'] as num).toInt()))),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: cs.surface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                        ),
+                        child: Row(children: [
+                          PersonAvatar(name: '${r['student']}', radius: 21),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${r['student']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                              Text(
+                                ['${r['class_name']}', if ('${r['method']}'.isNotEmpty) '${r['method']}'].where((e) => e.isNotEmpty).join('  ·  '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+                              ),
+                              if ('${r['time']}'.length >= 16)
+                                Row(children: [
+                                  Icon(Icons.schedule, size: 12, color: cs.onSurfaceVariant),
+                                  const SizedBox(width: 3),
+                                  Text('${r['time']}'.substring(11, 16), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                                ]),
+                            ]),
+                          ),
+                          Text(naira(r['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+                          if (r['receipt_number'] != null) Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                        ]),
+                      ),
+                    ),
+                  ),
+              ],
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
