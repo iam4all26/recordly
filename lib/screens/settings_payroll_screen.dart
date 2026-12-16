@@ -38,6 +38,7 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
     'absent': TextEditingController(),
     'misconduct': TextEditingController(),
   };
+  final Map<String, bool> _on = {'late': true, 'absent': true, 'misconduct': true};
   String _original = '';
   String _cutoff = '08:15';
   List<Map<String, dynamic>> _levels = [];
@@ -62,7 +63,7 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
   Map<String, dynamic> _asMap(dynamic v) => Map<String, dynamic>.from(v as Map);
 
   String _snapshot() => jsonEncode({
-        for (final k in _type.keys) k: [_type[k], double.tryParse(_fee[k]!.text.trim()) ?? -1],
+        for (final k in _type.keys) k: [_type[k], double.tryParse(_fee[k]!.text.trim()) ?? -1, _on[k]],
       });
 
   bool get _dirty => !_loading && _snapshot() != _original;
@@ -76,6 +77,7 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
       final one = _asMap(ded[k]);
       _type[k] = (one['type'] ?? 'amount').toString();
       _fee[k]!.text = _num((one['fee'] as num?) ?? 0);
+      _on[k] = (((one['fee'] as num?) ?? 0) > 0);
     }
     _cutoff = (m['late_cutoff'] ?? '08:15').toString();
     _levels = ((m['levels'] as List?) ?? const []).map((e) => _asMap(e)).toList();
@@ -132,7 +134,9 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
 
   String? _problem() {
     for (final k in _kinds) {
+      if (_on[k[0]] != true) continue;
       final v = double.tryParse(_fee[k[0]]!.text.trim());
+      if (v != null && v == 0) return 'Enter a value above zero for ${k[1].toLowerCase()}, or switch the rule off.';
       if (v == null || v < 0) return 'Enter a valid value for ${k[1].toLowerCase()}.';
       if (_type[k[0]] == 'percentage' && v > 100) return 'A percentage cannot be more than 100.';
     }
@@ -159,7 +163,7 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
     );
     if (ok != true) return;
     await _post('payroll/deductions', {
-      for (final k in _type.keys) k: {'type': _type[k], 'fee': double.parse(_fee[k]!.text.trim())},
+      for (final k in _type.keys) k: {'type': _type[k], 'fee': _on[k] == true ? double.parse(_fee[k]!.text.trim()) : 0},
     });
   }
 
@@ -243,9 +247,12 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
         if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(onDeductions ? 'Deduction rules' : 'Salary levels')),
         floatingActionButton: addLevel,
-        body: content,
+        body: Column(children: [
+          _header(onDeductions ? 'Deduction rules' : 'Salary levels', onDeductions ? 'Automated payroll deductions' : 'Create and manage salary levels',
+              onDeductions ? Icons.rule : Icons.layers_outlined),
+          Expanded(child: content),
+        ]),
         bottomNavigationBar: (_loading || _error != null || !onDeductions)
             ? null
             : SafeArea(
@@ -261,41 +268,156 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
     );
   }
 
+  Widget _header(String title, String subtitle, IconData icon) => CurvedHeader(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+        curve: 24,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              Material(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => Navigator.of(context).maybePop(),
+                  child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ]),
+              ),
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                child: Icon(icon, color: Colors.white),
+              ),
+            ]),
+          ),
+        ),
+      );
+
+  IconData _kindIcon(String k) => k == 'late' ? Icons.timer_outlined : (k == 'absent' ? Icons.event_busy_outlined : Icons.warning_amber_rounded);
+  Color _kindColor(String k) => k == 'late' ? const Color(0xFF6C4DD8) : (k == 'absent' ? const Color(0xFFE5484D) : const Color(0xFFE5484D));
+
+  String _kindSub(List<String> k) => k[0] == 'late'
+      ? 'Staff who sign in after $_cutoff are late.'
+      : (k[0] == 'absent' ? 'Deducted per absent day.' : 'Deducted per case.');
+
+  Future<void> _editRule(List<String> k) async {
+    final r = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(
+      builder: (_) => _RuleEditScreen(
+        title: k[1],
+        sub: _kindSub(k),
+        per: k[2],
+        icon: _kindIcon(k[0]),
+        color: _kindColor(k[0]),
+        type: _type[k[0]] ?? 'amount',
+        value: _fee[k[0]]!.text,
+        on: _on[k[0]] == true,
+      ),
+    ));
+    if (r == null) return;
+    setState(() {
+      _type[k[0]] = r['type'] as String;
+      _fee[k[0]]!.text = r['value'] as String;
+      _on[k[0]] = r['on'] as bool;
+    });
+    await _saveDeductions();
+  }
+
   Widget _deductionsTab() {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         for (final k in _kinds)
-          SettingsGroup(
-            title: k[1],
-            hint: k[0] == 'late' ? 'Staff who sign in after $_cutoff are late. Change the cutoff in General settings.' : null,
-            children: [
-              PickField<String>(
-                value: _type[k[0]],
-                decoration: const InputDecoration(labelText: 'Deduction type'),
-                items: const [
-                  DropdownMenuItem(value: 'amount', child: Text('Fixed amount')),
-                  DropdownMenuItem(value: 'percentage', child: Text('Percentage of base salary')),
-                ],
-                onChanged: (v) => setState(() => _type[k[0]] = v ?? 'amount'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _fee[k[0]],
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                decoration: InputDecoration(
-                  labelText: 'Value (${k[2]})',
-                  prefixText: _type[k[0]] == 'amount' ? '₦ ' : null,
-                  suffixText: _type[k[0]] == 'percentage' ? '%' : null,
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cs.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _busy ? null : () => _editRule(k),
+                  child: Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(color: _kindColor(k[0]).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                    child: Icon(_kindIcon(k[0]), color: _kindColor(k[0])),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: InkWell(
+                    onTap: _busy ? null : () => _editRule(k),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(k[1], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text(_kindSub(k), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                    ]),
+                  ),
+                ),
+                Switch(value: _on[k[0]] == true, onChanged: (v) => setState(() => _on[k[0]] = v)),
+              ]),
+              if (_on[k[0]] == true) ...[
+                const SizedBox(height: 12),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    flex: 3,
+                    child: PickCard<String>(
+                      value: _type[k[0]],
+                      label: 'Type',
+                      icon: Icons.percent,
+                      items: const [
+                        DropdownMenuItem(value: 'amount', child: Text('Fixed amount')),
+                        DropdownMenuItem(value: 'percentage', child: Text('Percentage of base salary')),
+                      ],
+                      onChanged: (v) => setState(() => _type[k[0]] = v ?? 'amount'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: _fee[k[0]],
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                      decoration: InputDecoration(
+                        labelText: 'Value',
+                        prefixText: _type[k[0]] == 'amount' ? '₦ ' : null,
+                        suffixText: _type[k[0]] == 'percentage' ? '%' : null,
+                      ),
+                    ),
+                  ),
+                ]),
+              ] else
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, left: 58),
+                  child: Text('Off - no deduction is made.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                ),
+            ]),
           ),
-        Text('Payroll processing multiplies each value by the number of times it happened in the month.',
-            style: t.bodySmall),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.info_outline, size: 18, color: cs.primary),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Payroll processing multiplies each value by the number of times it happened in the month. Tap a rule to edit it on its own page.', style: TextStyle(fontSize: 12.5))),
+          ]),
+        ),
       ],
     );
   }
@@ -449,6 +571,147 @@ class _LevelFormState extends State<_LevelForm> {
           FilledButton(onPressed: _save, child: Text(edit ? 'Save changes' : 'Create level')),
         ]),
       ),
+    );
+  }
+}
+
+/// Edit one deduction rule on its own page. Returns {type, value, on} when saved.
+class _RuleEditScreen extends StatefulWidget {
+  final String title, sub, per, type, value;
+  final IconData icon;
+  final Color color;
+  final bool on;
+  const _RuleEditScreen({required this.title, required this.sub, required this.per, required this.icon, required this.color, required this.type, required this.value, required this.on});
+
+  @override
+  State<_RuleEditScreen> createState() => _RuleEditScreenState();
+}
+
+class _RuleEditScreenState extends State<_RuleEditScreen> {
+  late String _type = widget.type;
+  late bool _on = widget.on;
+  late final TextEditingController _val = TextEditingController(text: widget.value);
+  String? _problem;
+
+  @override
+  void dispose() {
+    _val.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final v = double.tryParse(_val.text.trim());
+    if (_on) {
+      if (v == null || v <= 0) return setState(() => _problem = 'Enter a value above zero, or switch the rule off.');
+      if (_type == 'percentage' && v > 100) return setState(() => _problem = 'A percentage cannot be more than 100.');
+    }
+    Navigator.pop(context, {'type': _type, 'value': _val.text.trim().isEmpty ? '0' : _val.text.trim(), 'on': _on});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: Column(children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(child: Text('Edit deduction rule', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+              ]),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+              ),
+              child: Row(children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(color: widget.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+                  child: Icon(widget.icon, color: widget.color, size: 28),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text(widget.sub, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                  ]),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            PickCard<String>(
+              value: _type,
+              label: 'Deduction type',
+              icon: Icons.percent,
+              items: const [
+                DropdownMenuItem(value: 'amount', child: Text('Fixed amount')),
+                DropdownMenuItem(value: 'percentage', child: Text('Percentage of base salary')),
+              ],
+              onChanged: (v) => setState(() => _type = v ?? 'amount'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _val,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              decoration: InputDecoration(
+                labelText: 'Value (${widget.per})',
+                prefixText: _type == 'amount' ? '₦ ' : null,
+                suffixText: _type == 'percentage' ? '%' : null,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.info_outline, size: 18, color: cs.primary),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('The payroll processing multiplies this value by the number of occurrences.', style: TextStyle(fontSize: 12.5))),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+              ),
+              child: Row(children: [
+                const Expanded(child: Text('Enable this rule', style: TextStyle(fontWeight: FontWeight.w700))),
+                Switch(value: _on, onChanged: (v) => setState(() => _on = v)),
+              ]),
+            ),
+            if (_problem != null) ...[const SizedBox(height: 10), ErrorBox(_problem!)],
+            const SizedBox(height: 18),
+            FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: const Text('Save changes')),
+          ]),
+        ),
+      ]),
     );
   }
 }
