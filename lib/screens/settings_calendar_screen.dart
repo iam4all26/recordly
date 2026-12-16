@@ -107,63 +107,102 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
 
   Future<void> _editWeek(Map<String, dynamic> w) async {
     final c = TextEditingController(text: '${w['activity'] ?? ''}');
-    final text = await showDialog<String>(
+    final text = await showAppSheet<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Week ${w['week']} activity'),
-        content: TextField(controller: c, maxLines: 5, maxLength: 2000, decoration: const InputDecoration(hintText: 'What is happening this week?')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save')),
-        ],
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Week ${w['week']} activity', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              TextField(
+                controller: c,
+                autofocus: true,
+                minLines: 4,
+                maxLines: 6,
+                maxLength: 2000,
+                onChanged: (_) => set(() {}),
+                decoration: const InputDecoration(labelText: 'Activity', hintText: 'What is happening this week?', alignLabelWithHint: true),
+              ),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel'))),
+                const SizedBox(width: 10),
+                Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save'))),
+              ]),
+            ]),
+          ),
+        ),
       ),
     );
     if (text == null || _termId == null) return;
     await _post('academics/weekly-activities', {'term_id': _termId, 'week': w['week'], 'activity': text});
   }
 
+  BoxDecoration _cardBox(ColorScheme cs, {bool on = false}) => BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: on ? cs.primary : cs.outlineVariant.withValues(alpha: 0.6), width: on ? 1.6 : 1),
+      );
+
   Widget _weeksTab() {
     final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 32), children: [
       _pickers(),
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       if (_weeks.isEmpty)
         const ErrorBox('No weeks to show. Set the term start and end dates in Session and term first.')
       else
         for (final w in _weeks)
-          Card(
-            shape: w['current'] == true ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: cs.primary, width: 1.6)) : null,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(
-                    child: Text('Week ${w['week']}${w['current'] == true ? '  (this week)' : ''}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  ),
-                  IconButton(
-                    tooltip: 'Edit activity',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                    onPressed: _busy ? null : () => _editWeek(w),
-                  ),
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+            decoration: _cardBox(cs, on: w['current'] == true),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                child: Icon(Icons.calendar_month_outlined, color: cs.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Week ${w['week']}${w['current'] == true ? '  (this week)' : ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                  Text('${_nice('${w['start']}')} - ${_nice('${w['end']}')}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 2),
+                  Text('${w['activity']}'.isNotEmpty ? '${w['activity']}' : 'No activity set for this week.',
+                      style: TextStyle(fontSize: 13.5, color: '${w['activity']}'.isNotEmpty ? cs.onSurface : cs.onSurfaceVariant)),
+                  if ((w['holidays'] as List?)?.isNotEmpty == true) ...[
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      for (final h in (w['holidays'] as List))
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: Colors.orange.shade300),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.beach_access, size: 15, color: Colors.orange.shade800),
+                            const SizedBox(width: 6),
+                            Flexible(child: Text('$h', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                          ]),
+                        ),
+                    ]),
+                  ],
                 ]),
-                Text('${_nice('${w['start']}')} to ${_nice('${w['end']}')}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                const SizedBox(height: 8),
-                if ('${w['activity']}'.isNotEmpty) Text('${w['activity']}') else Text('No activity set for this week.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                if ((w['holidays'] as List?)?.isNotEmpty == true) ...[
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 6, runSpacing: 6, children: [
-                    for (final h in (w['holidays'] as List))
-                      Chip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: Icon(Icons.beach_access, size: 16, color: Colors.orange.shade800),
-                        label: Text('$h', style: const TextStyle(fontSize: 12)),
-                      ),
-                  ]),
-                ],
-              ]),
-            ),
+              ),
+              IconButton(
+                tooltip: 'Edit activity',
+                icon: Icon(Icons.edit_outlined, size: 20, color: cs.primary),
+                onPressed: _busy ? null : () => _editWeek(w),
+              ),
+            ]),
           ),
     ]);
   }
@@ -263,15 +302,39 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
   }
 
   Future<void> _deleteHoliday(Map<String, dynamic> h) async {
+    final cs = Theme.of(context).colorScheme;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete holiday?'),
-        content: Text('${h['name']} (${h['days']} day${h['days'] == 1 ? '' : 's'}) will be removed. Attendance can be taken on those days again.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(color: cs.error.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Icon(Icons.delete_outline, color: cs.error, size: 30),
+            ),
+            const SizedBox(height: 14),
+            const Text('Delete holiday?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text('${h['name']} (${h['days']} day${h['days'] == 1 ? '' : 's'}) will be removed. Attendance can be taken on those days again.',
+                textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 20),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel'))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Delete'),
+                ),
+              ),
+            ]),
+          ]),
+        ),
       ),
     );
     if (ok == true) await _post('academics/holidays', {'action': 'delete', 'ids': h['ids']});
@@ -279,86 +342,153 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
 
   Widget _holidaysTab() {
     final cs = Theme.of(context).colorScheme;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 96), children: [
       _pickers(),
       const SizedBox(height: 16),
       if (!_termDatesSet)
         const ErrorBox('This term has no start and end dates yet. Set them in Session and term first, then holidays for the term will show here.')
       else if (_holidays.isEmpty)
-        const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No holidays in this term.')))
-      else
-        for (final h in _holidays)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              child: ListTile(
-                leading: AccentIcon(Icons.beach_access, color: Colors.orange.shade700),
-                title: Text(h['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(h['start_date'] == h['end_date']
-                    ? _nice(h['start_date'].toString())
-                    : '${_nice(h['start_date'].toString())} to ${_nice(h['end_date'].toString())}  (${h['days']} days)'),
-                trailing: PopupMenuButton<String>(
-                  enabled: !_busy,
-                  onSelected: (v) => v == 'edit' ? _holidayForm(h) : _deleteHoliday(h),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
-                ),
-              ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 28, 16, 8),
+          child: Column(children: [
+            Container(
+              width: 110,
+              height: 110,
+              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), shape: BoxShape.circle),
+              child: Icon(Icons.calendar_month_outlined, size: 56, color: cs.primary),
             ),
+            const SizedBox(height: 18),
+            const Text('No holidays in this term.', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text('Attendance cannot be taken on a holiday.', style: TextStyle(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(200, 50)),
+              onPressed: _busy ? null : () => _holidayForm(),
+              icon: const Icon(Icons.add),
+              label: const Text('Add holiday'),
+            ),
+          ]),
+        )
+      else ...[
+        for (final h in _holidays)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+            decoration: _cardBox(cs),
+            child: Row(children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+                child: Icon(Icons.beach_access, color: Colors.orange.shade700),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(h['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  Text(
+                    h['start_date'] == h['end_date']
+                        ? _nice(h['start_date'].toString())
+                        : '${_nice(h['start_date'].toString())} - ${_nice(h['end_date'].toString())}\n(${h['days']} days)',
+                    style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+                  ),
+                ]),
+              ),
+              PopupMenuButton<String>(
+                enabled: !_busy,
+                onSelected: (v) => v == 'edit' ? _holidayForm(h) : _deleteHoliday(h),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: cs.error))),
+                ],
+              ),
+            ]),
           ),
-      if (_termDatesSet) Text('Attendance cannot be taken on a holiday.', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+        Row(children: [
+          Icon(Icons.info_outline, size: 16, color: cs.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Text('Attendance cannot be taken on a holiday.', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+        ]),
+      ],
     ]);
   }
 
   Widget _pickers() {
-    return Column(children: [
-      PickField<int>(
-        value: _sessionId,
-        decoration: const InputDecoration(labelText: 'Session'),
-        items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
-        onChanged: _busy
-            ? null
-            : (v) {
-                if (v == null) return;
-                setState(() {
-                  _sessionId = v;
-                  _termId = null;
-                });
-                _reloadHolidays();
-              },
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: PickCard<int>(
+          value: _sessionId,
+          label: 'Session',
+          icon: Icons.calendar_month_outlined,
+          items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
+          onChanged: _busy
+              ? null
+              : (v) {
+                  if (v == null) return;
+                  setState(() {
+                    _sessionId = v;
+                    _termId = null;
+                    _month = null;
+                  });
+                  _reloadHolidays();
+                },
+        ),
       ),
-      const SizedBox(height: 12),
-      PickField<int>(
-        value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
-        decoration: const InputDecoration(labelText: 'Term'),
-        items: [for (final t in _termsOfSession) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
-        onChanged: _busy
-            ? null
-            : (v) {
-                if (v == null) return;
-                setState(() => _termId = v);
-                _reloadHolidays();
-              },
+      const SizedBox(width: 10),
+      Expanded(
+        child: PickCard<int>(
+          value: _termsOfSession.any((t) => t['id'] == _termId) ? _termId : null,
+          label: 'Term',
+          icon: Icons.layers_outlined,
+          items: [for (final t in _termsOfSession) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
+          onChanged: _busy
+              ? null
+              : (v) {
+                  if (v == null) return;
+                  setState(() {
+                    _termId = v;
+                    _month = null;
+                  });
+                  _reloadHolidays();
+                },
+        ),
       ),
     ]);
   }
 
+  DateTime? _month;
+
+  Widget _stat(ColorScheme cs, IconData icon, String value, String label) => Expanded(
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, color: cs.primary, size: 22),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(label, style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+          ]),
+        ]),
+      );
+
+  Widget _legend(Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 14, height: 14, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(5))),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(fontSize: 12)),
+      ]);
+
   /// The school year as a calendar: term dates, holidays and school days for the chosen term.
   Widget _calendarTab() {
     final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
     Map<String, dynamic>? term;
     for (final x in _terms) {
       if (x['id'] == _termId) term = x;
     }
     final start = _parse(term?['start_date']?.toString());
     final end = _parse(term?['end_date']?.toString());
-    final children = <Widget>[_pickers(), const SizedBox(height: 16)];
+    final children = <Widget>[_pickers(), const SizedBox(height: 14)];
     if (term == null || !_termDatesSet || start == null || end == null || end.isBefore(start)) {
       children.add(const ErrorBox('This term has no start and end dates yet. Set them in Session and term first, then the calendar will show here.'));
-      return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: children);
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 32), children: children);
     }
     DateTime d0(DateTime d) => DateTime(d.year, d.month, d.day);
     final holidayDays = <DateTime>{};
@@ -370,120 +500,119 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
         holidayDays.add(d);
       }
     }
-    var schoolDays = 0, daysLeft = 0;
+    var schoolDays = 0;
     final today = d0(DateTime.now());
     for (var d = d0(start); !d.isAfter(d0(end)); d = d.add(const Duration(days: 1))) {
-      final open = d.weekday <= 5 && !holidayDays.contains(d);
-      if (open) {
-        schoolDays++;
-        if (!d.isBefore(today)) daysLeft++;
-      }
+      if (d.weekday <= 5 && !holidayDays.contains(d)) schoolDays++;
     }
     final weeks = ((end.difference(start).inDays + 1) / 7).ceil();
-    final inTerm = !today.isBefore(d0(start)) && !today.isAfter(d0(end));
     DateTime? nextStart;
     for (final x in _terms) {
       final a = _parse(x['start_date']?.toString());
       if (a != null && a.isAfter(end) && (nextStart == null || a.isBefore(nextStart))) nextStart = a;
     }
+    final firstM = DateTime(start.year, start.month);
+    final lastM = DateTime(end.year, end.month);
+    var m = _month ?? (!today.isBefore(d0(start)) && !today.isAfter(d0(end)) ? DateTime(today.year, today.month) : firstM);
+    if (m.isBefore(firstM)) m = firstM;
+    if (m.isAfter(lastM)) m = lastM;
 
-    children.add(Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(term['name'].toString(), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text('${_nice(start.toIso8601String())} to ${_nice(end.toIso8601String())}', style: t.bodyMedium),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            _chip(context, '$weeks weeks'),
-            _chip(context, '$schoolDays school days'),
-            _chip(context, '${_holidays.length} holiday${_holidays.length == 1 ? '' : 's'}'),
-            if (inTerm) _chip(context, '$daysLeft school days left'),
-          ]),
+    children.add(Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _cardBox(cs),
+      child: Column(children: [
+        Row(children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+            child: Icon(Icons.calendar_month_outlined, color: cs.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(term['name'].toString(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text('${_nice(start.toIso8601String())} - ${_nice(end.toIso8601String())}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+            ]),
+          ),
         ]),
-      ),
+        const Divider(height: 22),
+        Row(children: [
+          _stat(cs, Icons.date_range_outlined, '$weeks', 'Weeks'),
+          Container(width: 1, height: 32, color: cs.outlineVariant),
+          _stat(cs, Icons.menu_book_outlined, '$schoolDays', 'School days'),
+          Container(width: 1, height: 32, color: cs.outlineVariant),
+          _stat(cs, Icons.beach_access_outlined, '${_holidays.length}', 'Holidays'),
+        ]),
+      ]),
     ));
     children.add(const SizedBox(height: 12));
 
-    // month grids
-    var m = DateTime(start.year, start.month);
-    final last = DateTime(end.year, end.month);
     const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    while (!m.isAfter(last)) {
-      final first = m;
-      final daysIn = DateTime(m.year, m.month + 1, 0).day;
-      final lead = first.weekday - 1;
-      final cells = <Widget>[];
-      for (var i = 0; i < lead; i++) {
-        cells.add(const SizedBox.shrink());
+    final daysIn = DateTime(m.year, m.month + 1, 0).day;
+    final lead = m.weekday - 1;
+    final cells = <Widget>[for (var i = 0; i < lead; i++) const SizedBox.shrink()];
+    for (var day = 1; day <= daysIn; day++) {
+      final d = DateTime(m.year, m.month, day);
+      final within = !d.isBefore(d0(start)) && !d.isAfter(d0(end));
+      final isEdge = d == d0(start) || d == d0(end);
+      final hol = holidayDays.contains(d);
+      final weekend = d.weekday > 5;
+      Color? bg;
+      Color fg = cs.onSurface;
+      if (within && hol) {
+        bg = Colors.orange.shade500;
+        fg = Colors.white;
+      } else if (isEdge) {
+        bg = cs.primary;
+        fg = cs.onPrimary;
+      } else if (within && !weekend) {
+        bg = cs.primary.withValues(alpha: 0.12);
+      } else {
+        fg = cs.onSurfaceVariant.withValues(alpha: 0.6);
       }
-      for (var day = 1; day <= daysIn; day++) {
-        final d = DateTime(m.year, m.month, day);
-        final within = !d.isBefore(d0(start)) && !d.isAfter(d0(end));
-        final isEdge = d == d0(start) || d == d0(end);
-        final hol = holidayDays.contains(d);
-        final weekend = d.weekday > 5;
-        Color? bg;
-        Color fg = cs.onSurface;
-        if (within && hol) {
-          bg = Colors.orange.shade600;
-          fg = Colors.white;
-        } else if (isEdge) {
-          bg = cs.primary;
-          fg = cs.onPrimary;
-        } else if (within && !weekend) {
-          bg = cs.primaryContainer;
-        } else if (!within || weekend) {
-          fg = cs.onSurfaceVariant.withValues(alpha: 0.55);
-        }
-        final cell = Container(
-          margin: const EdgeInsets.all(2),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(8),
-            border: d == today ? Border.all(color: cs.onSurface, width: 1.6) : null,
-          ),
-          child: Text('$day', style: TextStyle(fontSize: 12.5, fontWeight: (isEdge || hol) ? FontWeight.w800 : FontWeight.w500, color: fg)),
-        );
-        cells.add((within && hol) ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _showHoliday(d), child: cell) : cell);
-      }
-      children.add(Card(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 8),
-              child: Text('${names[m.month - 1]} ${m.year}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-            ),
-            Row(children: [
-              for (final w in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-                Expanded(child: Center(child: Text(w, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)))),
-            ]),
-            const SizedBox(height: 4),
-            GridView.count(
-              crossAxisCount: 7,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              childAspectRatio: 1.15,
-              children: cells,
-            ),
-          ]),
-        ),
-      ));
-      children.add(const SizedBox(height: 8));
-      m = DateTime(m.year, m.month + 1);
+      final cell = Container(
+        margin: const EdgeInsets.all(2.5),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10), border: d == today ? Border.all(color: cs.onSurface, width: 1.5) : null),
+        child: Text('$day', style: TextStyle(fontSize: 13, fontWeight: (isEdge || hol) ? FontWeight.w800 : FontWeight.w500, color: fg)),
+      );
+      cells.add((within && hol) ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _showHoliday(d), child: cell) : cell);
     }
-
+    children.add(Container(
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+      decoration: _cardBox(cs),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Padding(padding: const EdgeInsets.only(left: 4), child: Text('${names[m.month - 1]} ${m.year}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)))),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: m.isAfter(firstM) ? () => setState(() => _month = DateTime(m.year, m.month - 1)) : null,
+            icon: const Icon(Icons.chevron_left),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: m.isBefore(lastM) ? () => setState(() => _month = DateTime(m.year, m.month + 1)) : null,
+            icon: const Icon(Icons.chevron_right),
+          ),
+        ]),
+        Row(children: [
+          for (final w in const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+            Expanded(child: Center(child: Text(w, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)))),
+        ]),
+        const SizedBox(height: 4),
+        GridView.count(crossAxisCount: 7, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), childAspectRatio: 1.1, children: cells),
+      ]),
+    ));
+    children.add(const SizedBox(height: 12));
     children.add(Wrap(spacing: 14, runSpacing: 6, children: [
       _legend(cs.primary, 'Term opens / closes'),
-      _legend(cs.primaryContainer, 'School day'),
-      _legend(Colors.orange.shade600, 'Holiday (tap for details)'),
+      _legend(cs.primary.withValues(alpha: 0.12), 'School day'),
+      _legend(Colors.orange.shade500, 'Holiday (tap for details)'),
     ]));
     children.add(const SizedBox(height: 16));
-    children.add(Text('Key dates', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)));
-    children.add(const SizedBox(height: 6));
+    children.add(const Text('Key dates', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)));
+    children.add(const SizedBox(height: 8));
     final keys = <(DateTime, String)>[
       (start, 'Term opens'),
       for (final h in _holidays)
@@ -491,72 +620,113 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
       (end, 'Term closes'),
       if (nextStart != null) (nextStart, 'Next term begins'),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
-    for (final k in keys) {
-      children.add(ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(Icons.event, color: cs.primary),
-        title: Text(k.$2),
-        trailing: Text(_nice(k.$1.toIso8601String()), style: TextStyle(color: cs.onSurfaceVariant)),
-      ));
-    }
+    children.add(Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: _cardBox(cs),
+      child: Column(children: [
+        for (var i = 0; i < keys.length; i++) ...[
+          if (i > 0) const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            child: Row(children: [
+              Icon(Icons.event_outlined, color: cs.primary, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text(keys[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              Text(_nice(keys[i].$1.toIso8601String()), style: TextStyle(color: cs.onSurfaceVariant)),
+            ]),
+          ),
+        ],
+      ]),
+    ));
+    children.add(const SizedBox(height: 8));
     children.add(Text('Change term dates in Session and term, and add holidays in the Holidays tab.', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)));
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: children);
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 32), children: children);
   }
-
-  Widget _chip(BuildContext context, String text) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(20)),
-      child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onPrimaryContainer)),
-    );
-  }
-
-  Widget _legend(Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 14, height: 14, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4))),
-        const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12)),
-      ]);
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final onHolidays = _tabs.index == 1;
+    const labels = ['Calendar', 'Holidays', 'Weekly'];
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('School calendar'),
-        actions: [
-          PdfButton(
-            path: 'academics/holidays/pdf',
-            dialogTitle: 'Save school calendar',
-            enabled: !_loading && _error == null,
-            query: () => {if (_sessionId != null) 'session_id': _sessionId, if (_termId != null) 'term_id': _termId},
-          ),
-        ],
-        bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'Calendar'), Tab(text: 'Holidays'), Tab(text: 'Weekly')]),
-      ),
-      floatingActionButton: (_loading || _error != null || !onHolidays)
+      floatingActionButton: (_loading || _error != null || !onHolidays || _holidays.isEmpty)
           ? null
           : FloatingActionButton.extended(
               onPressed: _busy ? null : () => _holidayForm(),
               icon: const Icon(Icons.add),
               label: const Text('Add holiday'),
             ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(children: [
-                    ErrorBox(_error!),
-                    const SizedBox(height: 12),
-                    OutlinedButton(onPressed: _load, child: const Text('Try again')),
-                  ]),
-                )
-              : Column(children: [
-                  if (_busy) const LinearProgressIndicator(minHeight: 3),
-                  Expanded(child: TabBarView(controller: _tabs, children: [_calendarTab(), _holidaysTab(), _weeksTab()])),
-                ]),
+      body: Column(children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(child: Text('School Calendar', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+                Container(
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                  child: PdfButton(
+                    path: 'academics/holidays/pdf',
+                    dialogTitle: 'Save school calendar',
+                    enabled: !_loading && _error == null,
+                    query: () => {if (_sessionId != null) 'session_id': _sessionId, if (_termId != null) 'term_id': _termId},
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Row(children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => _tabs.animateTo(i),
+                  child: Container(
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: _tabs.index == i ? cs.primary : Colors.transparent, borderRadius: BorderRadius.circular(20)),
+                    child: Text(labels[i], style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: _tabs.index == i ? cs.onPrimary : cs.onSurface)),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(children: [
+                        ErrorBox(_error!),
+                        const SizedBox(height: 12),
+                        OutlinedButton(onPressed: _load, child: const Text('Try again')),
+                      ]),
+                    )
+                  : Column(children: [
+                      if (_busy) const LinearProgressIndicator(minHeight: 3),
+                      Expanded(child: TabBarView(controller: _tabs, children: [_calendarTab(), _holidaysTab(), _weeksTab()])),
+                    ]),
+        ),
+      ]),
     );
   }
 }
@@ -573,6 +743,7 @@ class _HolidayFormState extends State<_HolidayForm> {
   late final TextEditingController _name;
   DateTime? _start;
   DateTime? _end;
+  bool _range = false;
   String? _problem;
 
   @override
@@ -582,6 +753,7 @@ class _HolidayFormState extends State<_HolidayForm> {
     _name = TextEditingController(text: h?['name']?.toString() ?? '');
     _start = _parse(h?['start_date']?.toString());
     _end = _parse(h?['end_date']?.toString());
+    _range = _start != null && _end != null && _end != _start;
   }
 
   @override
@@ -613,38 +785,78 @@ class _HolidayFormState extends State<_HolidayForm> {
   void _save() {
     final n = _name.text.trim();
     if (n.isEmpty) return setState(() => _problem = 'Enter the holiday name.');
-    if (_start == null) return setState(() => _problem = 'Choose the start date.');
-    if (_end != null && _end!.isBefore(_start!)) return setState(() => _problem = 'The end date cannot be before the start date.');
-    Navigator.pop(context, {'name': n, 'start_date': _ymd(_start!), 'end_date': _ymd(_end ?? _start!)});
+    if (_start == null) return setState(() => _problem = 'Choose the date.');
+    if (_range && _end == null) return setState(() => _problem = 'Choose the end date.');
+    if (_range && _end!.isBefore(_start!)) return setState(() => _problem = 'The end date cannot be before the start date.');
+    Navigator.pop(context, {'name': n, 'start_date': _ymd(_start!), 'end_date': _ymd(_range ? _end! : _start!)});
   }
+
+  Widget _dateBox(ColorScheme cs, String label, DateTime? v, VoidCallback onTap) => InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: cs.outlineVariant),
+          ),
+          child: Row(children: [
+            Icon(Icons.event_outlined, color: cs.primary),
+            const SizedBox(width: 10),
+            Expanded(child: Text(v == null ? label : _nice(_ymd(v)), style: TextStyle(fontWeight: v == null ? FontWeight.w400 : FontWeight.w700, color: v == null ? cs.onSurfaceVariant : cs.onSurface))),
+          ]),
+        ),
+      );
+
+  Widget _seg(ColorScheme cs, String label, bool on, VoidCallback onTap) => Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Container(
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: on ? cs.primary : Colors.transparent, borderRadius: BorderRadius.circular(18)),
+            child: Text(label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: on ? cs.onPrimary : cs.onSurface)),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      padding: EdgeInsets.fromLTRB(20, 4, 20, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text(widget.holiday == null ? 'Add holiday' : 'Edit holiday', style: Theme.of(context).textTheme.titleLarge),
+          Text(widget.holiday == null ? 'Add holiday' : 'Edit holiday', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 14),
+          TextField(controller: _name, maxLength: 255, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Title', hintText: 'e.g. Independence Day', counterText: '')),
           const SizedBox(height: 12),
-          TextField(controller: _name, maxLength: 255, decoration: const InputDecoration(labelText: 'Holiday name')),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _pick(true),
-            icon: const Icon(Icons.event),
-            label: Text('Start: ${_start == null ? 'choose a date' : _nice(_ymd(_start!))}'),
+          Text('Date or range', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(21), border: Border.all(color: cs.outlineVariant)),
+            child: Row(children: [
+              _seg(cs, 'Single date', !_range, () => setState(() => _range = false)),
+              _seg(cs, 'Date range', _range, () => setState(() => _range = true)),
+            ]),
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _pick(false),
-            icon: const Icon(Icons.event_available),
-            label: Text('End: ${_end == null ? 'same day (optional)' : _nice(_ymd(_end!))}'),
-          ),
+          const SizedBox(height: 10),
+          _dateBox(cs, _range ? 'Start date' : 'Select date', _start, () => _pick(true)),
+          if (_range) ...[
+            const SizedBox(height: 10),
+            _dateBox(cs, 'End date', _end, () => _pick(false)),
+          ],
           if (_problem != null) ...[const SizedBox(height: 12), ErrorBox(_problem!)],
           const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: const Text('Save')),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
+            const SizedBox(width: 10),
+            Expanded(child: FilledButton(onPressed: _save, child: const Text('Save'))),
+          ]),
         ]),
       ),
     );
   }
 }
-
