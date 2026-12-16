@@ -55,6 +55,7 @@ import 'transcripts_screen.dart';
 import 'students_extra_screens.dart';
 import 'students_records_screen.dart';
 import 'attendance_tools_screens.dart';
+import 'payroll_hub_screen.dart';
 import 'widgets.dart';
 
 /// One page inside a hub. [build] is null while the page is not in the app yet.
@@ -128,6 +129,7 @@ final List<Hub> adminHubs = [
     HubCard('Attendance rule', 'Block or flag staff who sign in outside the school', Icons.rule, () => const AttendanceRuleScreen()),
     HubCard('Rules and regulations', 'Staff rules and who has acknowledged them', Icons.gavel, () => const StaffRulesScreen()),
     HubCard('Duty roster', 'Teacher duty assignments', Icons.assignment_ind, () => const DutyRosterScreen()),
+    HubCard('Payroll', 'Salaries, deductions, payroll and loans at a glance', Icons.account_balance_wallet_outlined, () => const PayrollHubScreen()),
     HubCard('Salaries', 'Salary levels and each staff member\'s salary', Icons.wallet, () => const SalaryScreen()),
     HubCard('Deduction rules', 'Late, absence and misconduct deductions', Icons.rule, () => const SettingsPayrollScreen()),
     HubCard('Run payroll', 'Calculate and approve monthly pay', Icons.request_quote, () => const PayrollScreen()),
