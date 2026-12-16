@@ -184,59 +184,173 @@ class _GenderSyncScreenState extends ConsumerState<GenderSyncScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Widget _tile(ColorScheme cs, IconData icon, Color c, String value, String label) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          decoration: BoxDecoration(color: c.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+          child: Column(children: [
+            Icon(icon, color: c, size: 22),
+            const SizedBox(height: 6),
+            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final r = _r;
     final names = ((r?['unmatched_names'] as List?) ?? const []).map((e) => '$e').toList();
+    final willChange = ((r?['will_change'] as num?) ?? 0).toInt();
+    final card = BoxDecoration(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Smart gender sync')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Sets Male or Female from each student\'s first name, using the shared Recordly name list. Preview first; nothing changes until you apply.', style: t.bodyMedium),
-        const SizedBox(height: 14),
-        PickField<String>(
-          value: _mode,
-          decoration: const InputDecoration(labelText: 'Which students'),
-          items: const [
-            DropdownMenuItem(value: 'missing_only', child: Text('Only students with no gender yet')),
-            DropdownMenuItem(value: 'all', child: Text('All students (overwrites existing gender)')),
-          ],
-          onChanged: (v) => setState(() {
-            _mode = v ?? 'missing_only';
-            _r = null;
-          }),
-        ),
-        const SizedBox(height: 14),
-        if (_error != null) ErrorBox(_error!),
-        FilledButton(onPressed: _busy ? null : () => _run(false), child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Preview')),
-        if (r != null) ...[
-          const SizedBox(height: 16),
-          Card(
+      body: Column(children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
             child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_applied ? 'Done' : 'Preview', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                Text('Students checked: ${r['checked']}'),
-                Text('Matched as male: ${r['male']}'),
-                Text('Matched as female: ${r['female']}'),
-                Text(_applied ? 'Updated: ${r['will_change']}' : 'Will be changed: ${r['will_change']}'),
-                Text('Not found in the list: ${r['unmatched']}'),
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(child: Text('Smart Gender Sync', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.auto_awesome, color: Colors.white),
+                ),
               ]),
             ),
           ),
-          if (!_applied && (r['will_change'] as num) > 0) ...[
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _busy ? null : () => _run(true), child: Text('Apply to ${r['will_change']} students')),
-          ],
-          if (names.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text('Names not found (set these by hand)', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            for (final n in names) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text(n)),
-            if ((r['unmatched'] as num) > names.length) Text('and ${(r['unmatched'] as num) - names.length} more', style: t.bodySmall),
-          ],
-        ],
+        ),
+        if (_busy) const LinearProgressIndicator(minHeight: 3),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: card,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+                  child: Icon(Icons.groups_outlined, color: cs.primary, size: 28),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Set Male or Female from each student\'s first name, using the shared Recordly name list. Preview first; nothing changes until you apply.',
+                    style: TextStyle(fontSize: 13.5, height: 1.35),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            PickCard<String>(
+              value: _mode,
+              label: 'Which students',
+              icon: Icons.groups_outlined,
+              items: const [
+                DropdownMenuItem(value: 'missing_only', child: Text('Only students with no gender yet')),
+                DropdownMenuItem(value: 'all', child: Text('All students (overwrites existing gender)')),
+              ],
+              onChanged: (v) => setState(() {
+                _mode = v ?? 'missing_only';
+                _r = null;
+              }),
+            ),
+            const SizedBox(height: 14),
+            if (_error != null) ErrorBox(_error!),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _run(false),
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: const Text('Preview'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: (_busy || r == null || _applied || willChange <= 0) ? null : () => _run(true),
+                  icon: const Icon(Icons.check),
+                  label: Text(willChange > 0 && !_applied ? 'Apply ($willChange)' : 'Apply'),
+                ),
+              ),
+            ]),
+            if (r != null) ...[
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: card,
+                child: Column(children: [
+                  Row(children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                      child: Icon(_applied ? Icons.task_alt : Icons.find_in_page_outlined, color: cs.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(_applied ? 'Done' : 'Preview result', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        Text('Students checked: ${r['checked']}', style: TextStyle(color: cs.onSurfaceVariant)),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    _tile(cs, Icons.male, const Color(0xFF2F6FED), '${r['male']}', 'Matched\nmale'),
+                    const SizedBox(width: 8),
+                    _tile(cs, Icons.female, const Color(0xFFE0457B), '${r['female']}', 'Matched\nfemale'),
+                    const SizedBox(width: 8),
+                    _tile(cs, Icons.sync, const Color(0xFF1E9E5A), '${r['will_change']}', _applied ? 'Updated' : 'Will be\nchanged'),
+                    const SizedBox(width: 8),
+                    _tile(cs, Icons.help_outline, cs.onSurfaceVariant, '${r['unmatched']}', 'Not\nfound'),
+                  ]),
+                ]),
+              ),
+              if (names.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: const Color(0xFFE08A00).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(18)),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.error, color: Color(0xFFE08A00)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Names not found (set these by hand)', style: TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        for (final n in names) Padding(padding: const EdgeInsets.symmetric(vertical: 1), child: Text(n)),
+                        if ((r['unmatched'] as num) > names.length)
+                          Text('and ${(r['unmatched'] as num) - names.length} more', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ],
+            ],
+          ]),
+        ),
       ]),
     );
   }

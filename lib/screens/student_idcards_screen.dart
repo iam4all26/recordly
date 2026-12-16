@@ -84,14 +84,44 @@ class _StudentIdCardsScreenState extends ConsumerState<StudentIdCardsScreen> {
     final cs = Theme.of(context).colorScheme;
     final all = _students.isNotEmpty && _picked.length == (_students.length > 80 ? 80 : _students.length);
     return Scaffold(
-      appBar: AppBar(title: const Text('Student ID cards')),
       body: Column(children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(child: Text('Student ID Cards', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.badge_outlined, color: Colors.white),
+                ),
+              ]),
+            ),
+          ),
+        ),
         if (_busy || _loading) const LinearProgressIndicator(minHeight: 3),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: PickField<int>(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          child: PickCard<int>(
             value: _classId,
-            decoration: const InputDecoration(labelText: 'Class'),
+            label: 'Class',
+            icon: Icons.groups_outlined,
+            hint: 'Choose a class',
             items: [for (final c in _classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))],
             onChanged: (v) {
               _classId = v;
@@ -101,30 +131,41 @@ class _StudentIdCardsScreenState extends ConsumerState<StudentIdCardsScreen> {
         ),
         if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)),
         if (_classId == null && _classes.isNotEmpty)
-          const Padding(padding: EdgeInsets.all(24), child: Text('Choose a class to see its students.'))
+          Padding(padding: const EdgeInsets.all(24), child: Text('Choose a class to see its students.', style: TextStyle(color: cs.onSurfaceVariant)))
         else if (!_loading && _students.isEmpty && _classId != null)
-          const Padding(padding: EdgeInsets.all(24), child: Text('No active students in this class.'))
-        else ...[
-          CheckboxListTile(
-            dense: true,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: Text('Select all (${_students.length})'),
-            value: all,
-            onChanged: _busy
-                ? null
-                : (v) => setState(() {
-                      _picked.clear();
-                      if (v == true) _picked.addAll(_students.take(80).map((s) => (s['id'] as num).toInt()));
-                    }),
-          ),
+          Padding(padding: const EdgeInsets.all(24), child: Text('No active students in this class.', style: TextStyle(color: cs.onSurfaceVariant)))
+        else if (_students.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Active students only, up to 80 cards per file.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            child: Row(children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: _busy
+                    ? null
+                    : () => setState(() {
+                          final was = all;
+                          _picked.clear();
+                          if (!was) _picked.addAll(_students.take(80).map((s) => (s['id'] as num).toInt()));
+                        }),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(all ? Icons.check_box : Icons.check_box_outline_blank, color: cs.primary),
+                    const SizedBox(width: 8),
+                    Text('Select all (${_students.length})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+              ),
+              const Spacer(),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(10)),
+                  child: Text('Active students only · Up to 80 per file', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                ),
+              ),
+            ]),
           ),
-        ],
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -132,17 +173,15 @@ class _StudentIdCardsScreenState extends ConsumerState<StudentIdCardsScreen> {
             itemBuilder: (_, i) {
               final s = _students[i];
               final id = (s['id'] as num).toInt();
-              return Card(
-                child: CheckboxListTile(
-                  controlAffinity: ListTileControlAffinity.leading,
-                  secondary: PersonAvatar(photoUrl: s['photo_url'] as String?, name: '${s['name']}', radius: 20),
-                  title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('${s['reg_number'] ?? ''}'),
-                  value: _picked.contains(id),
-                  onChanged: _busy
+              final on = _picked.contains(id);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: _busy
                       ? null
-                      : (v) => setState(() {
-                            if (v == true) {
+                      : () => setState(() {
+                            if (!on) {
                               if (_picked.length >= 80) {
                                 _snack('You can print up to 80 at a time.');
                               } else {
@@ -152,6 +191,25 @@ class _StudentIdCardsScreenState extends ConsumerState<StudentIdCardsScreen> {
                               _picked.remove(id);
                             }
                           }),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(8, 10, 12, 10),
+                    decoration: BoxDecoration(
+                      color: on ? cs.primary.withValues(alpha: 0.06) : cs.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: on ? cs.primary.withValues(alpha: 0.5) : cs.outlineVariant.withValues(alpha: 0.6)),
+                    ),
+                    child: Row(children: [
+                      Checkbox(value: on, onChanged: null),
+                      PersonAvatar(photoUrl: s['photo_url'] as String?, name: '${s['name']}', radius: 21),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                          Text('${s['reg_number'] ?? ''}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                        ]),
+                      ),
+                    ]),
+                  ),
                 ),
               );
             },
