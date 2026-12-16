@@ -511,15 +511,13 @@ class _PayrollCalculatorScreenState extends ConsumerState<PayrollCalculatorScree
   }
 
   Widget _ruleField(String label, _Rule r) => Row(children: [
-        Expanded(flex: 3, child: Text(label)),
-        Expanded(
-          flex: 3,
-          child: PickField<String>(
-            value: r.type,
-            decoration: const InputDecoration(isDense: true),
-            items: const [DropdownMenuItem(value: 'fixed', child: Text('Fixed ₦')), DropdownMenuItem(value: 'percentage', child: Text('Percent %'))],
-            onChanged: (v) => setState(() => r.type = v ?? 'fixed'),
-          ),
+        Expanded(flex: 3, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700))),
+        SegmentedButton<String>(
+          showSelectedIcon: false,
+          style: const ButtonStyle(visualDensity: VisualDensity.compact, padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10))),
+          segments: const [ButtonSegment(value: 'fixed', label: Text('₦')), ButtonSegment(value: 'percentage', label: Text('%'))],
+          selected: {r.type == 'percentage' ? 'percentage' : 'fixed'},
+          onSelectionChanged: (v) => setState(() => r.type = v.first),
         ),
         const SizedBox(width: 8),
         Expanded(flex: 2, child: TextField(controller: r.fee, onChanged: (_) => setState(() {}), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(isDense: true))),
@@ -537,9 +535,79 @@ class _PayrollCalculatorScreenState extends ConsumerState<PayrollCalculatorScree
         ),
       );
 
+  String _ini(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
+
+  Widget _header(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Payroll Calculator', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Quick estimate (not saved)', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.calculate_outlined, color: Colors.white),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _total(BuildContext context, IconData icon, Color c, String value, String label, {bool strong = false}) {
+    final cs = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        decoration: BoxDecoration(
+          color: strong ? c.withValues(alpha: 0.14) : cs.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: strong ? c.withValues(alpha: 0.5) : cs.outlineVariant.withValues(alpha: 0.6)),
+        ),
+        child: Column(children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(color: c.withValues(alpha: 0.16), shape: BoxShape.circle),
+            child: Icon(icon, size: 17, color: c),
+          ),
+          const SizedBox(height: 6),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)))),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     double tb = 0, td = 0, tn = 0;
     for (final r in _rows) {
       final x = _of(r);
@@ -549,65 +617,63 @@ class _PayrollCalculatorScreenState extends ConsumerState<PayrollCalculatorScree
       tn += x.net;
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Payroll calculator')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
-              : ListView(padding: const EdgeInsets.all(16), children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Quick estimate. Nothing here is saved.', style: t.bodySmall),
-                        const SizedBox(height: 8),
-                        _line('Total base', naira(tb)),
-                        _line('Total deductions', '- ${naira(td)}'),
-                        const Divider(),
-                        _line('Total payable', naira(tn), bold: true),
+      body: Column(children: [
+        _header(context),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
+                  : ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 24), children: [
+                      Row(children: [
+                        _total(context, Icons.layers_outlined, cs.primary, naira(tb), 'Total base'),
+                        const SizedBox(width: 8),
+                        _total(context, Icons.remove_circle_outline, Colors.red.shade500, naira(td), 'Total deductions'),
+                        const SizedBox(width: 8),
+                        _total(context, Icons.check_circle_outline, Colors.green.shade700, naira(tn), 'Total payable', strong: true),
                       ]),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Deduction rules (from School settings, change to try out)', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 8),
-                        _ruleField('Absent day', _absent),
-                        const SizedBox(height: 8),
-                        _ruleField('Late arrival', _late),
-                        const SizedBox(height: 8),
-                        _ruleField('Misconduct', _misc),
-                      ]),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  for (final r in _rows)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Card(
-                        child: ExpansionTile(
-                          title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text('Net ${naira(_of(r).net)}'),
-                          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 6, 14),
-                          children: [
-                            Row(children: [_numField('Base salary (₦)', r.base, money: true), _numField('Custom deduction (₦)', r.custom, money: true)]),
-                            Row(children: [_numField('Absent days', r.absent), _numField('Late', r.late), _numField('Misconduct', r.misc)]),
-                          ],
-                        ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Deduction rules', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
+                          Text('From School settings. Change them to try things out.', style: t.bodySmall),
+                          const SizedBox(height: 12),
+                          _ruleField('Absent day', _absent),
+                          const SizedBox(height: 10),
+                          _ruleField('Late arrival', _late),
+                          const SizedBox(height: 10),
+                          _ruleField('Misconduct', _misc),
+                        ]),
                       ),
-                    ),
-                ]),
+                      const SizedBox(height: 14),
+                      Text('Staff (${_rows.length})', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
+                      const SizedBox(height: 8),
+                      for (final r in _rows)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
+                          child: ExpansionTile(
+                            shape: const Border(),
+                            collapsedShape: const Border(),
+                            leading: CircleAvatar(
+                              radius: 20,
+                              backgroundColor: cs.primary.withValues(alpha: 0.12),
+                              child: Text(_ini(r.name), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+                            ),
+                            title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+                            subtitle: Text('Net ${naira(_of(r).net)}', style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.w700)),
+                            childrenPadding: const EdgeInsets.fromLTRB(14, 0, 6, 14),
+                            children: [
+                              Row(children: [_numField('Base salary (₦)', r.base, money: true), _numField('Custom deduction (₦)', r.custom, money: true)]),
+                              Row(children: [_numField('Absent days', r.absent), _numField('Late', r.late), _numField('Misconduct', r.misc)]),
+                            ],
+                          ),
+                        ),
+                    ]),
+        ),
+      ]),
     );
   }
-
-  Widget _line(String a, String b, {bool bold = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [
-          Expanded(child: Text(a, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500))),
-          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
-        ]),
-      );
 }
