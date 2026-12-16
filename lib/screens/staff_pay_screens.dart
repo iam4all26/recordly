@@ -248,6 +248,13 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
     if (ok) await _post('salaries/delete', {'staff_id': r['staff_id'], 'term_id': _scope.termId});
   }
 
+  String _termName() {
+    for (final t in _scope.terms) {
+      if (_i(t['id']) == _scope.termId) return '${t['name']}';
+    }
+    return '';
+  }
+
   Future<void> _savedDialog(int n) async {
     final cs = Theme.of(context).colorScheme;
     await showDialog<void>(
@@ -422,7 +429,15 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
         for (final r in _rows)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _card(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () async {
+                final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                  builder: (_) => _SalaryDetailScreen(row: r, levels: _levels, sessionId: _scope.sessionId, termId: _scope.termId, termName: _termName()),
+                ));
+                if (changed == true) _load(quiet: true);
+              },
+              child: _card(
               cs,
               Row(children: [
                 CircleAvatar(
@@ -447,6 +462,7 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
                 IconButton(onPressed: _busy ? null : () => _remove(r), icon: Icon(Icons.delete_outline, color: cs.error)),
               ]),
             ),
+            ),
           ),
       ]),
     );
@@ -456,6 +472,224 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
         _payHeader(context, 'Staff salaries', 'Assign salaries for the term', Icons.payments_outlined),
         Expanded(child: body),
       ]),
+    );
+  }
+}
+
+// ───────────────────────── Salary details ─────────────────────────
+
+class _SalaryDetailScreen extends ConsumerStatefulWidget {
+  final Map<String, dynamic> row;
+  final List<Map<String, dynamic>> levels;
+  final int? sessionId, termId;
+  final String termName;
+  const _SalaryDetailScreen({required this.row, required this.levels, required this.sessionId, required this.termId, required this.termName});
+
+  @override
+  ConsumerState<_SalaryDetailScreen> createState() => _SalaryDetailScreenState();
+}
+
+class _SalaryDetailScreenState extends ConsumerState<_SalaryDetailScreen> {
+  bool _loading = true, _busy = false, _changed = false;
+  String? _error;
+  List<Map<String, dynamic>> _ded = [];
+  late String _level = '${widget.row['level']}';
+  late List _months = List.of(widget.row['months'] as List);
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'deductions', query: {
+        if (widget.sessionId != null) 'session_id': widget.sessionId,
+        if (widget.termId != null) 'term_id': widget.termId,
+      }) as Map);
+      _ded = _maps(d['deductions']).where((x) => '${x['staff']}' == '${widget.row['name']}').toList();
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load deductions. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  double _dedOf(int month) => _ded.where((x) => _i(x['month']) == month).fold(0.0, (a, x) => a + (x['amount'] as num).toDouble());
+
+  Future<void> _changeLevel() async {
+    int? pick;
+    final ok = await showAppSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(c).viewInsets.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Change salary level', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text('Months that already have a salary will be set to the new level amount.', style: TextStyle(color: Theme.of(c).colorScheme.onSurfaceVariant, fontSize: 13)),
+            const SizedBox(height: 14),
+            PickCard<int?>(
+              value: pick,
+              label: 'New salary level',
+              icon: Icons.layers_outlined,
+              hint: 'Select level',
+              items: widget.levels.map((l) => DropdownMenuItem<int?>(value: _i(l['id']), child: Text('${l['name']} · ${naira(l['amount'] as num)}'))).toList(),
+              onChanged: (v) => set(() => pick = v),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: pick == null ? null : () => Navigator.pop(c, true), child: const Text('Save level')),
+          ]),
+        ),
+      ),
+    );
+    if (ok != true || pick == null) return;
+    final periods = [for (var k = 0; k < 3; k++) if (_months[k] != null) k + 1];
+    setState(() => _busy = true);
+    try {
+      await _ctrl.authed('POST', 'salaries/save', body: {
+        'session_id': widget.sessionId,
+        'term_id': widget.termId,
+        'salary_level_id': pick,
+        'staff_ids': [widget.row['staff_id']],
+        'periods': periods.isEmpty ? [1, 2, 3] : periods,
+      });
+      final lv = widget.levels.firstWhere((l) => _i(l['id']) == pick);
+      _level = '${lv['name']}';
+      _months = [for (var k = 0; k < 3; k++) (periods.isEmpty || periods.contains(k + 1)) ? lv['amount'] : null];
+      _changed = true;
+      if (mounted) _say(context, 'Salary level updated.');
+    } on ApiException catch (e) {
+      if (mounted) _say(context, e.message);
+    } catch (_) {
+      if (mounted) _say(context, 'Could not complete. Check your connection.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Widget _line(ColorScheme cs, String label, String value, {Color? color, bool bold = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(children: [
+          Expanded(child: Text(label, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 14))),
+          Text(value, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w700, fontSize: bold ? 16 : 14, color: color)),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    const green = Color(0xFF1E9E5A);
+    final name = '${widget.row['name']}';
+    var base = 0.0, ded = 0.0, net = 0.0;
+    for (var k = 0; k < 3; k++) {
+      final m = _months[k];
+      if (m == null) continue;
+      base += (m as num).toDouble();
+      ded += _dedOf(k + 1);
+    }
+    net = base - ded;
+    final card = BoxDecoration(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_changed);
+      },
+      child: Scaffold(
+        body: Column(children: [
+          _payHeader(context, 'Salary details', name, Icons.payments_outlined),
+          Expanded(
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              if (_error != null) ErrorBox(_error!),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: card,
+                child: Row(children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: cs.primary.withValues(alpha: 0.12),
+                    child: Text(_ini(name), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 18)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      _payPill(_level, cs.primary),
+                    ]),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                decoration: card,
+                child: Column(children: [
+                  _line(cs, 'Term', widget.termName.isEmpty ? '-' : widget.termName),
+                  const Divider(height: 1),
+                  _line(cs, 'Base salary (term)', naira(base)),
+                  const Divider(height: 1),
+                  _line(cs, 'Total deductions', _loading ? '...' : naira(ded), color: ded > 0 ? cs.error : null),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(color: green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                child: Row(children: [
+                  const Expanded(child: Text('Net salary (term)', style: TextStyle(fontWeight: FontWeight.w800))),
+                  Text(_loading ? '...' : naira(net), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: green)),
+                ]),
+              ),
+              const SizedBox(height: 18),
+              Text('By month', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: cs.onSurface)),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                decoration: card,
+                child: Column(children: [
+                  for (var k = 0; k < 3; k++) ...[
+                    if (k > 0) const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(children: [
+                        Expanded(child: Text('Month ${k + 1}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text(_months[k] == null ? 'Not set' : naira((_months[k] as num) - _dedOf(k + 1)), style: const TextStyle(fontWeight: FontWeight.w800)),
+                          if (_months[k] != null)
+                            Text('${naira(_months[k] as num)} less ${naira(_dedOf(k + 1))}', style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+                        ]),
+                      ]),
+                    ),
+                  ],
+                ]),
+              ),
+              const SizedBox(height: 8),
+              Text('Deductions shown are the manual deductions recorded for this term. Late, absence and misconduct deductions are worked out when payroll is run.',
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: _busy ? null : _changeLevel,
+                icon: const Icon(Icons.swap_horiz),
+                label: const Text('Change salary level'),
+              ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }
