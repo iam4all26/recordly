@@ -12,6 +12,37 @@ import 'widgets.dart';
 List<Map<String, dynamic>> _maps(dynamic l) =>
     ((l as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
+Widget _arHeader(BuildContext context, String title, String subtitle) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
 /// Admission levies paid by new students in one term (the website's Track Admissions page).
 class TrackAdmissionsScreen extends ConsumerStatefulWidget {
   const TrackAdmissionsScreen({super.key});
@@ -55,94 +86,125 @@ class _TrackAdmissionsScreenState extends ConsumerState<TrackAdmissionsScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  String _ini(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Track admissions')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
-          Text('Levies paid by new students: every payment except the school fee, for the term you choose.', style: t.bodyMedium),
-          const SizedBox(height: 12),
-          PickField<int?>(
-            value: _sessionId,
-            decoration: const InputDecoration(labelText: 'Session'),
-            items: [for (final s in _sessions) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              _sessionId = v;
-              _termId = null; // the terms belong to the session, so the server picks the right one
-              _load();
-            },
-          ),
-          const SizedBox(height: 12),
-          PickField<int?>(
-            value: _termId,
-            decoration: const InputDecoration(labelText: 'Term'),
-            items: [for (final s in _terms) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              _termId = v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 14),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading)
-            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-          else ...[
-            Row(children: [
+      body: Column(children: [
+        _arHeader(context, 'Track admissions', 'Levies paid by new students, every payment except the school fee.'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              PickCard<int?>(
+                label: 'Session',
+                icon: Icons.event_note_outlined,
+                value: _sessionId,
+                items: [for (final s in _sessions) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
+                onChanged: (v) {
+                  _sessionId = v;
+                  _termId = null; // the terms belong to the session, so the server picks the right one
+                  _load();
+                },
+              ),
+              const SizedBox(height: 10),
+              PickCard<int?>(
+                label: 'Term',
+                icon: Icons.calendar_view_week_outlined,
+                value: _termId,
+                items: [for (final s in _terms) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
+                onChanged: (v) {
+                  _termId = v;
+                  _load();
+                },
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading)
+                const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+              else ...[
+                Row(children: [
               Expanded(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      AccentIcon(Icons.account_balance, color: accentAt(0), size: 34),
-                      const SizedBox(height: 8),
-                      FittedBox(fit: BoxFit.scaleDown, child: Text(naira(_total), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-                      Text('Levies collected', style: t.bodySmall),
-                    ]),
-                  ),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.account_balance_wallet_outlined, color: Colors.green, size: 24),
+                    const SizedBox(height: 8),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(naira(_total), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: Colors.green))),
+                    Text('Levies collected', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ]),
                 ),
               ),
-              const SizedBox(width: 10),
+                  const SizedBox(width: 10),
               Expanded(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      AccentIcon(Icons.groups, color: accentAt(1), size: 34),
-                      const SizedBox(height: 8),
-                      Text('${_rows.length}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                      Text('Payments', style: t.bodySmall),
-                    ]),
-                  ),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.groups_outlined, color: cs.primary, size: 24),
+                    const SizedBox(height: 8),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text('${_rows.length}', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.primary))),
+                    Text('Payments', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ]),
                 ),
               ),
+                ]),
+                const SizedBox(height: 14),
+                if (_rows.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No admission levies in this term.'))),
+                for (final r in _rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: r['receipt_number'] == null
+                            ? null
+                            : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(number: (r['receipt_number'] as num).toInt()))),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                          ),
+                          child: Row(children: [
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundColor: cs.primary.withValues(alpha: 0.12),
+                              child: Text(_ini('${r['student_name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('${r['student_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 2),
+                                Text('${r['class_name']}  ·  ${r['date']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                                if (r['receipt_number'] != null)
+                                  Text('Receipt ${r['receipt_number']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                              ]),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(naira(r['levies_amount'] as num), style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ]),
-            const SizedBox(height: 14),
-            if (_rows.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No admission levies in this term.'))),
-            for (final r in _rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
-                  child: ListTile(
-                    title: Text('${r['student_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text([
-                      '${r['class_name']}',
-                      '${r['date']}',
-                      if (r['receipt_number'] != null) 'Receipt ${r['receipt_number']}',
-                    ].join('  |  ')),
-                    trailing: Text(naira(r['levies_amount'] as num), style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary)),
-                    onTap: r['receipt_number'] == null
-                        ? null
-                        : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReceiptScreen(number: (r['receipt_number'] as num).toInt()))),
-                  ),
-                ),
-              ),
-          ],
-        ]),
-      ),
+          ),
+        ),
+      ]),
     );
   }
 }

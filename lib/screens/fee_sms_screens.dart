@@ -24,6 +24,37 @@ void _toast(BuildContext c, String m) => ScaffoldMessenger.of(c)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(m)));
 
+Widget _fsHeader(BuildContext context, String title, String subtitle) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
 /// Write a fee reminder (or keep the default one), choose the class and the smallest amount owed, then review who gets what.
 class FeeReminderSmsScreen extends ConsumerStatefulWidget {
   const FeeReminderSmsScreen({super.key});
@@ -93,60 +124,91 @@ class _FeeReminderSmsScreenState extends ConsumerState<FeeReminderSmsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final len = _msg.text.length;
     final pages = len == 0 ? 0 : (len / 160).ceil();
     return Scaffold(
-      appBar: AppBar(title: const Text('Fee reminder SMS')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
-              : ListView(padding: const EdgeInsets.all(16), children: [
-                  Text('Each parent who owes fees for the current term gets their own message. Parents with more than one child owing get one message with the total.', style: t.bodyMedium),
-                  const SizedBox(height: 14),
-                  PickField<int?>(
-                    value: _cid,
-                    decoration: const InputDecoration(labelText: 'Class'),
-                    items: [
-                      const DropdownMenuItem<int?>(value: null, child: Text('All classes')),
-                      for (final c in _classes) DropdownMenuItem<int?>(value: (c['id'] as num).toInt(), child: Text('${c['name']}')),
-                    ],
-                    onChanged: (v) => setState(() => _cid = v),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _min,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Only students owing at least (optional)', prefixText: 'N '),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(children: [
-                    Expanded(child: Text('Message', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
-                    TextButton(
-                      style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
-                      onPressed: () => _msg.text = _defaultTemplate,
-                      child: const Text('Use default message'),
-                    ),
-                  ]),
-                  TextField(controller: _msg, minLines: 4, maxLines: 8, maxLength: 600, decoration: const InputDecoration(alignLabelWithHint: true)),
-                  Text('$len characters, about $pages message page${pages == 1 ? '' : 's'} per parent. Each page uses units.', style: t.bodySmall),
-                  const SizedBox(height: 10),
-                  Text('Tap to add to the message', style: t.bodySmall),
-                  const SizedBox(height: 6),
-                  Wrap(spacing: 8, runSpacing: 4, children: [
-                    for (final e in _fields.entries) ActionChip(label: Text(e.value), onPressed: () => _insert(e.key)),
-                  ]),
-                  const SizedBox(height: 10),
-                  Text('Amounts are written like "N 2000" (no naira sign) because some networks block the sign.', style: t.bodySmall),
-                  const SizedBox(height: 18),
-                  FilledButton.icon(
-                    onPressed: _msg.text.trim().isEmpty
-                        ? null
-                        : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FeeReminderReviewScreen(body: _body))),
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: const Text('Review recipients and messages'),
-                  ),
-                ]),
+      body: Column(children: [
+        _fsHeader(context, 'Fee reminder SMS', 'Send fee reminders to parents who owe.'),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
+                  : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Icon(Icons.info_outline, color: cs.primary, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Each parent who owes fees for the current term gets their own message. Parents with more than one child owing get one message with the total.',
+                              style: t.bodySmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ]),
+                      ),
+                      const SizedBox(height: 14),
+                      PickCard<int?>(
+                        label: 'Class',
+                        icon: Icons.class_outlined,
+                        value: _cid,
+                        items: [
+                          const DropdownMenuItem<int?>(value: null, child: Text('All classes')),
+                          for (final c in _classes) DropdownMenuItem<int?>(value: (c['id'] as num).toInt(), child: Text('${c['name']}')),
+                        ],
+                        onChanged: (v) => setState(() => _cid = v),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _min,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(labelText: 'Only students owing at least (optional)', prefixText: 'N '),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: cs.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Expanded(child: Text('Message', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                            TextButton(
+                              style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+                              onPressed: () => _msg.text = _defaultTemplate,
+                              child: const Text('Use default message'),
+                            ),
+                          ]),
+                          TextField(controller: _msg, minLines: 4, maxLines: 8, maxLength: 600, decoration: const InputDecoration(alignLabelWithHint: true)),
+                          Text('$len characters, about $pages message page${pages == 1 ? '' : 's'} per parent. Each page uses units.',
+                              style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                          const SizedBox(height: 12),
+                          Text('Tap to add to the message', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          Wrap(spacing: 8, runSpacing: 4, children: [
+                            for (final e in _fields.entries) ActionChip(label: Text(e.value), onPressed: () => _insert(e.key)),
+                          ]),
+                          const SizedBox(height: 10),
+                          Text('Amounts are written like "N 2000" (no naira sign) because some networks block the sign.',
+                              style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        ]),
+                      ),
+                      const SizedBox(height: 18),
+                      FilledButton.icon(
+                        onPressed: _msg.text.trim().isEmpty
+                            ? null
+                            : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FeeReminderReviewScreen(body: _body))),
+                        icon: const Icon(Icons.visibility_outlined),
+                        label: const Text('Review recipients and messages'),
+                      ),
+                    ]),
+        ),
+      ]),
     );
   }
 }
