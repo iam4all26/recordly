@@ -14,10 +14,10 @@ DateTime? _parse(String? s) {
   return (d == null || d.year < 2000) ? null : d;
 }
 
-/// "5 Dec 2026 to 9 Apr 2027", or "Dates not set" when either date is missing.
+/// "5 Dec 2026 - 9 Apr 2027", or "Dates not set" when either date is missing.
 String _range(String? a, String? b) {
   if (_parse(a) == null || _parse(b) == null) return 'Dates not set';
-  return '${_nice(a)} to ${_nice(b)}';
+  return '${_nice(a)} \u2013 ${_nice(b)}';
 }
 
 /// A session without its own dates shows the span of its terms instead.
@@ -33,7 +33,7 @@ String _sessionRange(Map s) {
     }
   }
   if (a == null || b == null) return 'Dates not set';
-  return '${_nice(_fmt(a))} to ${_nice(_fmt(b))}';
+  return '${_nice(_fmt(a))} \u2013 ${_nice(_fmt(b))}';
 }
 
 String _nice(String? s) {
@@ -52,6 +52,7 @@ class _DateField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: () async {
@@ -66,8 +67,19 @@ class _DateField extends StatelessWidget {
         if (d != null) onChanged(d);
       },
       child: InputDecorator(
-        decoration: InputDecoration(labelText: label, suffixIcon: const Icon(Icons.calendar_today_outlined)),
-        child: Text(value == null ? 'Choose a date' : _nice(_fmt(value!))),
+        isEmpty: false,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(Icons.event_outlined, color: cs.primary),
+          suffixIcon: Icon(Icons.calendar_today_outlined, color: cs.primary),
+        ),
+        child: Text(
+          value == null ? 'Choose a date' : _nice(_fmt(value!)),
+          style: TextStyle(
+            fontSize: 16,
+            color: value == null ? cs.onSurfaceVariant : cs.onSurface,
+          ),
+        ),
       ),
     );
   }
@@ -80,13 +92,111 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)),
       );
+}
+
+/// Curved school-colour header with a back tile, title and one-line purpose.
+Widget _ssHeader(BuildContext context, String title, String subtitle) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty)
+                Text(subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
+/// Handle, close button and icon-tile title shared by both form sheets.
+Widget _ssSheetTop(BuildContext context, IconData icon, String title, String? subtitle) {
+  final cs = Theme.of(context).colorScheme;
+  final t = Theme.of(context).textTheme;
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Center(
+      child: Container(
+        width: 40,
+        height: 4,
+        decoration: BoxDecoration(
+          color: cs.outlineVariant,
+          borderRadius: BorderRadius.circular(4),
+        ),
+      ),
+    ),
+    const SizedBox(height: 4),
+    IconButton(
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      alignment: Alignment.centerLeft,
+      onPressed: () => Navigator.pop(context),
+      icon: const Icon(Icons.close),
+    ),
+    const SizedBox(height: 4),
+    Row(children: [
+      Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          color: cs.primary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Icon(icon, color: cs.primary, size: 26),
+      ),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          if (subtitle != null && subtitle.isNotEmpty)
+            Text(subtitle, style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+        ]),
+      ),
+    ]),
+  ]);
+}
+
+/// A menu row: icon and text, red when destructive.
+PopupMenuItem<String> _ssMenuItem(String value, IconData icon, String text, ColorScheme cs, {bool danger = false}) {
+  final c = danger ? cs.error : cs.primary;
+  return PopupMenuItem<String>(
+    value: value,
+    child: Row(children: [
+      Icon(icon, size: 20, color: c),
+      const SizedBox(width: 12),
+      Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: danger ? cs.error : cs.onSurface)),
+    ]),
+  );
 }
 
 /// Sessions and their periods (terms). Admin only.
@@ -169,16 +279,41 @@ class _SettingsSessionsScreenState extends ConsumerState<SettingsSessionsScreen>
     }
   }
 
-  Future<bool> _confirm(String title, String text, String action) async {
+  Future<bool> _confirm(String title, String text, String action,
+      {IconData icon = Icons.play_arrow_rounded, bool danger = false}) async {
+    final cs = Theme.of(context).colorScheme;
+    final tone = danger ? cs.error : cs.primary;
     final r = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(text),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
-        ],
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Icon(icon, color: tone, size: 28),
+            ),
+            const SizedBox(height: 12),
+            Text(title, style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text(text, style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 18),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel'))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  style: danger ? FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError) : null,
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(action),
+                ),
+              ),
+            ]),
+          ]),
+        ),
       ),
     );
     return r == true;
@@ -220,7 +355,8 @@ class _SettingsSessionsScreenState extends ConsumerState<SettingsSessionsScreen>
 
   Future<void> _delete(String kind, Map<String, dynamic> item) async {
     final ok = await _confirm('Delete ${kind == 'session' ? 'session' : _label.toLowerCase()}?',
-        '${item['name']} will be deleted. This works only when nothing has been recorded under it.', 'Delete');
+        '${item['name']} will be deleted. This works only when nothing has been recorded under it.', 'Delete',
+        icon: Icons.delete_outline, danger: true);
     if (!ok) return;
     await _post('academics/delete', {'kind': kind, 'id': item['id']});
   }
@@ -230,123 +366,169 @@ class _SettingsSessionsScreenState extends ConsumerState<SettingsSessionsScreen>
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Session and term')),
       floatingActionButton: _loading || _error != null
           ? null
           : FloatingActionButton.extended(
               onPressed: _busy ? null : _newSession,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
               icon: const Icon(Icons.add),
-              label: const Text('New session'),
+              label: const Text('New session', style: TextStyle(fontWeight: FontWeight.w700)),
             ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(children: [
-                    ErrorBox(_error!),
-                    const SizedBox(height: 12),
-                    OutlinedButton(onPressed: _load, child: const Text('Try again')),
-                  ]),
-                )
-              : Column(children: [
-                  if (_busy) const LinearProgressIndicator(minHeight: 3),
-                  Expanded(
-                    child: RefreshIndicator(
+      body: Column(children: [
+        _ssHeader(context, 'Session and Term', 'Manage academic sessions and their terms'),
+        if (_busy) const LinearProgressIndicator(minHeight: 3),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        ErrorBox(_error!),
+                        const SizedBox(height: 12),
+                        OutlinedButton(onPressed: _load, child: const Text('Try again')),
+                      ],
+                    )
+                  : RefreshIndicator(
                       onRefresh: _load,
                       child: _sessions.isEmpty
-                          ? ListView(children: const [
-                              Padding(
-                                padding: EdgeInsets.all(40),
-                                child: Center(child: Text('No sessions yet. Tap New session to create one.')),
-                              )
-                            ])
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: const [
+                                Padding(
+                                  padding: EdgeInsets.all(40),
+                                  child: Center(child: Text('No sessions yet. Tap New session to create one.')),
+                                )
+                              ],
+                            )
                           : ListView(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                               children: [for (final s in _sessions) _sessionCard(s, t, cs)],
                             ),
                     ),
-                  ),
-                ]),
+        ),
+      ]),
     );
   }
 
   Widget _sessionCard(Map<String, dynamic> s, TextTheme t, ColorScheme cs) {
     final terms = ((s['terms'] as List?) ?? const []).map((e) => _asMap(e)).toList();
     final active = s['is_current'] == true;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 6, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Flexible(
-                    child: Text(s['name'].toString(),
-                        style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  ),
-                  if (active) ...[const SizedBox(width: 8), _Badge('Active', Colors.green.shade600)],
-                ]),
-                Text(_sessionRange(s),
-                    style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              ]),
-            ),
-            PopupMenuButton<String>(
-              enabled: !_busy,
-              onSelected: (v) {
-                if (v == 'active') _makeActive(s);
-                if (v == 'add') _termForm(s);
-                if (v == 'delete') _delete('session', s);
-              },
-              itemBuilder: (_) => [
-                if (!active) const PopupMenuItem(value: 'active', child: Text('Make active')),
-                PopupMenuItem(value: 'add', child: Text('Add ${_label.toLowerCase()}')),
-                if (!active) const PopupMenuItem(value: 'delete', child: Text('Delete session')),
-              ],
-            ),
-          ]),
-          const Divider(height: 16),
-          if (terms.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10, right: 10),
-              child: Text('No ${_label.toLowerCase()}s yet.', style: t.bodySmall),
-            ),
-          for (final term in terms)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(term['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text(_range(term['start_date']?.toString(), term['end_date']?.toString()),
-                        style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                  ]),
-                ),
-                if (term['is_current'] == true) ...[
-                  _Badge('Active', Colors.green.shade600),
-                  const SizedBox(width: 6),
-                ],
-                _Badge(term['status'] == 'completed' ? 'Completed' : 'Open',
-                    term['status'] == 'completed' ? Colors.blue.shade600 : Colors.orange.shade700),
-                PopupMenuButton<String>(
-                  enabled: !_busy,
-                  onSelected: (v) {
-                    if (v == 'active') _makeActive(s, term);
-                    if (v == 'edit') _termForm(s, term);
-                    if (v == 'delete') _delete('term', term);
-                  },
-                  itemBuilder: (_) => [
-                    if (term['is_current'] != true)
-                      PopupMenuItem(value: 'active', child: Text('Make active ${_label.toLowerCase()}')),
-                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    if (term['is_current'] != true) const PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
-                ),
-              ]),
-            ),
-        ]),
+    final lower = _label.toLowerCase();
+    final menuShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 6),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
       ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: cs.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(Icons.calendar_month_outlined, color: cs.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s['name'].toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 18)),
+              Text(_sessionRange(s),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ]),
+          ),
+          if (active) ...[const SizedBox(width: 8), _Badge('Active', Colors.green.shade600)],
+          PopupMenuButton<String>(
+            enabled: !_busy,
+            shape: menuShape,
+            color: cs.surface,
+            onSelected: (v) {
+              if (v == 'active') _makeActive(s);
+              if (v == 'add') _termForm(s);
+              if (v == 'delete') _delete('session', s);
+            },
+            itemBuilder: (_) => [
+              if (!active) _ssMenuItem('active', Icons.play_arrow_outlined, 'Make active', cs),
+              _ssMenuItem('add', Icons.add, 'Add $lower', cs),
+              if (!active) _ssMenuItem('delete', Icons.delete_outline, 'Delete session', cs, danger: true),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.6)),
+        if (terms.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 10, 10),
+            child: Text('No ${lower}s yet.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          ),
+        for (int i = 0; i < terms.length; i++) ...[
+          if (i > 0) Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.4)),
+          _termRow(s, terms[i], t, cs, menuShape),
+        ],
+      ]),
+    );
+  }
+
+  Widget _termRow(Map<String, dynamic> s, Map<String, dynamic> term, TextTheme t, ColorScheme cs, ShapeBorder menuShape) {
+    final lower = _label.toLowerCase();
+    final current = term['is_current'] == true;
+    final done = term['status'] == 'completed';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: cs.primary.withValues(alpha: 0.08),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(Icons.calendar_today_outlined, size: 17, color: cs.primary),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(term['name'].toString(),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            Text(_range(term['start_date']?.toString(), term['end_date']?.toString()),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          ]),
+        ),
+        if (current) ...[
+          _Badge('Active', Colors.green.shade600),
+          const SizedBox(width: 6),
+        ],
+        _Badge(done ? 'Completed' : 'Open', done ? Colors.blue.shade600 : Colors.orange.shade700),
+        PopupMenuButton<String>(
+          enabled: !_busy,
+          shape: menuShape,
+          color: cs.surface,
+          onSelected: (v) {
+            if (v == 'active') _makeActive(s, term);
+            if (v == 'edit') _termForm(s, term);
+            if (v == 'delete') _delete('term', term);
+          },
+          itemBuilder: (_) => [
+            if (!current) _ssMenuItem('active', Icons.play_arrow_outlined, 'Make active $lower', cs),
+            _ssMenuItem('edit', Icons.edit_outlined, 'Edit', cs),
+            if (!current) _ssMenuItem('delete', Icons.delete_outline, 'Delete', cs, danger: true),
+          ],
+        ),
+      ]),
     );
   }
 }
@@ -375,11 +557,11 @@ class _SessionFormState extends State<_SessionForm> {
   String get _hint {
     switch (widget.periodType) {
       case 'Hijri':
-        return 'The 12 Hijri months are created automatically.';
+        return 'Create a new academic session. The 12 Hijri months will be created automatically.';
       case 'Month':
-        return 'One period per month is created automatically.';
+        return 'Create a new academic session. One period per month will be created automatically.';
       default:
-        return 'First, Second and Third Term are created automatically. You can edit them after.';
+        return 'Create a new academic session. First, Second and Third Term will be created automatically.';
     }
   }
 
@@ -394,25 +576,34 @@ class _SessionFormState extends State<_SessionForm> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('New session', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 14),
+          _ssSheetTop(context, Icons.edit_calendar_outlined, 'New session', null),
+          const SizedBox(height: 12),
+          Text(_hint, style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+          const SizedBox(height: 16),
           TextField(
             controller: _name,
-            decoration: const InputDecoration(labelText: 'Session name', hintText: '2026/2027'),
+            decoration: InputDecoration(
+              labelText: 'Session name',
+              hintText: '2026/2027',
+              prefixIcon: Icon(Icons.edit_calendar_outlined, color: cs.primary),
+            ),
           ),
           const SizedBox(height: 12),
           _DateField(label: 'Start date', value: _start, onChanged: (d) => setState(() => _start = d)),
           const SizedBox(height: 12),
           _DateField(label: 'End date', value: _end, onChanged: (d) => setState(() => _end = d)),
-          const SizedBox(height: 8),
-          Text(_hint, style: t.bodySmall),
-          if (_problem != null) ...[const SizedBox(height: 10), ErrorBox(_problem!)],
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: const Text('Create session')),
+          if (_problem != null) ...[const SizedBox(height: 12), ErrorBox(_problem!)],
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _save,
+            icon: const Icon(Icons.check),
+            label: const Text('Create session'),
+          ),
         ]),
       ),
     );
@@ -467,38 +658,49 @@ class _TermFormState extends State<_TermForm> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final edit = widget.term != null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${edit ? 'Edit' : 'Add'} ${widget.label.toLowerCase()}',
-              style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          Text('Session ${widget.session['name']}', style: t.bodySmall),
-          const SizedBox(height: 14),
+          _ssSheetTop(
+            context,
+            edit ? Icons.edit_outlined : Icons.add,
+            '${edit ? 'Edit' : 'Add'} ${widget.label.toLowerCase()}',
+            'Session: ${widget.session['name']}',
+          ),
+          const SizedBox(height: 18),
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(labelText: '${widget.label} name'),
+            decoration: InputDecoration(
+              labelText: '${widget.label} name',
+              prefixIcon: Icon(Icons.layers_outlined, color: cs.primary),
+            ),
           ),
           const SizedBox(height: 12),
           _DateField(label: 'Start date', value: _start, onChanged: (d) => setState(() => _start = d)),
           const SizedBox(height: 12),
           _DateField(label: 'End date', value: _end, onChanged: (d) => setState(() => _end = d)),
           const SizedBox(height: 12),
-          PickField<String>(
+          PickCard<String>(
+            label: 'Status',
+            icon: Icons.flag_outlined,
             value: _status,
-            decoration: const InputDecoration(labelText: 'Status'),
             items: const [
               DropdownMenuItem(value: 'active', child: Text('Open')),
               DropdownMenuItem(value: 'completed', child: Text('Completed')),
             ],
             onChanged: (v) => setState(() => _status = v ?? _status),
           ),
-          if (_problem != null) ...[const SizedBox(height: 10), ErrorBox(_problem!)],
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: Text(edit ? 'Save changes' : 'Add')),
+          if (_problem != null) ...[const SizedBox(height: 12), ErrorBox(_problem!)],
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _save,
+            icon: const Icon(Icons.check),
+            label: Text(edit ? 'Save changes' : 'Add'),
+          ),
         ]),
       ),
     );
