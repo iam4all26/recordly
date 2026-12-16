@@ -60,9 +60,10 @@ mixin _Scope<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     return false;
   }
 
-  Widget sessionField({required VoidCallback onChange}) => PickField<int?>(
+  Widget sessionField({required VoidCallback onChange}) => PickCard<int?>(
         value: sessionId,
-        decoration: const InputDecoration(labelText: 'Session'),
+        label: 'Session',
+        icon: Icons.calendar_month_outlined,
         items: sessions.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
         onChanged: (v) {
           sessionId = v;
@@ -72,9 +73,10 @@ mixin _Scope<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         },
       );
 
-  Widget termField({required VoidCallback onChange}) => PickField<int?>(
+  Widget termField({required VoidCallback onChange}) => PickCard<int?>(
         value: termId,
-        decoration: const InputDecoration(labelText: 'Term'),
+        label: 'Term',
+        icon: Icons.layers_outlined,
         items: termsOfSession.map((t) => DropdownMenuItem<int?>(value: _i(t['id']), child: Text('${t['name']}'))).toList(),
         onChanged: (v) {
           termId = v;
@@ -82,6 +84,52 @@ mixin _Scope<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         },
       );
 }
+
+Widget _feHeader(BuildContext context, String title) => CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+          ]),
+        ),
+      ),
+    );
+
+BoxDecoration _feCard(ColorScheme cs) => BoxDecoration(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+    );
+
+Widget _fePill(ColorScheme cs, String label, bool on, VoidCallback onTap) => InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? cs.primary : cs.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: on ? cs.primary : cs.outlineVariant),
+        ),
+        child: Text(label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: on ? cs.onPrimary : cs.onSurface)),
+      ),
+    );
 
 // ───────────────────────── Set up fees ─────────────────────────
 
@@ -106,21 +154,30 @@ class _SetUpFeesScreenState extends ConsumerState<SetUpFeesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     // The bursar can set levies but not the school fee itself.
     return DefaultTabController(
       length: _isAdmin ? 2 : 1,
       initialIndex: (widget.levies && _isAdmin) ? 1 : 0,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.levies ? 'Set up levies' : 'Set up fees'),
-          bottom: TabBar(tabs: [
-            if (_isAdmin) const Tab(text: 'School fee'),
-            const Tab(text: 'Levies'),
-          ]),
-        ),
-        body: TabBarView(children: [
-          if (_isAdmin) const _SchoolFeeTab(),
-          const _LeviesTab(),
+        body: Column(children: [
+          _feHeader(context, widget.levies ? 'Set Up Levies' : 'Set Up Fees'),
+          TabBar(
+            indicatorColor: cs.primary,
+            labelColor: cs.primary,
+            unselectedLabelColor: cs.onSurfaceVariant,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+            tabs: [
+              if (_isAdmin) const Tab(text: 'School Fee'),
+              const Tab(text: 'Levies'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(children: [
+              if (_isAdmin) const _SchoolFeeTab(),
+              const _LeviesTab(),
+            ]),
+          ),
         ]),
       ),
     );
@@ -227,70 +284,100 @@ class _SchoolFeeTabState extends ConsumerState<_SchoolFeeTab> with _Scope<_Schoo
     if (mounted) setState(() => _busy = false);
   }
 
+  void _editFee(Map<String, dynamic> f) {
+    final sec = _sections.where((x) => '${x['name']}' == '${f['section']}').toList();
+    setState(() {
+      _pickSections
+        ..clear()
+        ..addAll(sec.map((x) => _i(x['id'])));
+      _amount.text = '${f['amount']}'.replaceAll(RegExp(r'\.0+$'), '');
+      _allTerms = false;
+    });
+    _say(context, 'Change the amount above and tap Save fee.');
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
         if (_error != null) ErrorBox(_error!),
         if (sessions.isNotEmpty) ...[
-          sessionField(onChange: () { setState(() {}); _load(); }),
-          const SizedBox(height: 12),
-          termField(onChange: () { setState(() {}); _load(); }),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Set a school fee', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 10),
-                Wrap(spacing: 8, runSpacing: 4, children: _sections.map((s) {
-                  final id = _i(s['id']);
-                  return FilterChip(
-                    label: Text('${s['name']}'),
-                    selected: _pickSections.contains(id),
-                    onSelected: (v) => setState(() => v ? _pickSections.add(id) : _pickSections.remove(id)),
-                  );
-                }).toList()),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _amount,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Fee amount (₦)'),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Apply to all terms in this session'),
-                  value: _allTerms,
-                  onChanged: (v) => setState(() => _allTerms = v),
-                ),
-                SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Save fee'))),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: Text('Fees already set', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-            if (_pickDelete.isNotEmpty)
-              TextButton.icon(onPressed: _busy ? null : _delete, icon: const Icon(Icons.delete_outline), label: Text('Delete (${_pickDelete.length})')),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: sessionField(onChange: () { setState(() {}); _load(); })),
+            const SizedBox(width: 10),
+            Expanded(child: termField(onChange: () { setState(() {}); _load(); })),
           ]),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: _feCard(cs),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Set a school fee', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: _sections.map((s) {
+                final id = _i(s['id']);
+                return _fePill(cs, '${s['name']}', _pickSections.contains(id), () => setState(() => _pickSections.contains(id) ? _pickSections.remove(id) : _pickSections.add(id)));
+              }).toList()),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _amount,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Fee amount', prefixText: '\u20A6 ', prefixIcon: Icon(Icons.payments_outlined)),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+                child: Row(children: [
+                  Icon(Icons.layers_outlined, size: 20, color: cs.primary),
+                  const SizedBox(width: 10),
+                  const Expanded(child: Text('Apply to all terms in this session', style: TextStyle(fontSize: 13.5))),
+                  Switch(value: _allTerms, onChanged: (v) => setState(() => _allTerms = v)),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(onPressed: _busy ? null : _save, icon: const Icon(Icons.check), label: const Text('Save fee')),
+            ]),
+          ),
+          const SizedBox(height: 18),
+          Row(children: [
+            const Expanded(child: Text('Fees already set', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+            if (_pickDelete.isNotEmpty)
+              TextButton.icon(onPressed: _busy ? null : _delete, style: TextButton.styleFrom(foregroundColor: cs.error), icon: const Icon(Icons.delete_outline), label: Text('Delete (${_pickDelete.length})')),
+          ]),
+          const SizedBox(height: 8),
         ],
         if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-        if (!_loading && _fees.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(16), child: Text('No school fees set for this term yet.')),
+        if (!_loading && _fees.isEmpty && _error == null) Padding(padding: const EdgeInsets.all(16), child: Text('No school fees set for this term yet.', style: TextStyle(color: cs.onSurfaceVariant))),
         for (final f in _fees)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              child: CheckboxListTile(
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
+            decoration: _feCard(cs),
+            child: Row(children: [
+              Checkbox(
                 value: _pickDelete.contains(_i(f['id'])),
                 onChanged: (v) => setState(() => v == true ? _pickDelete.add(_i(f['id'])) : _pickDelete.remove(_i(f['id']))),
-                title: Text('${f['section']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${f['term']}'),
-                secondary: Text(naira(f['amount'] as num), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
               ),
-            ),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: const Color(0xFF1E9E5A).withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.description_outlined, color: Color(0xFF1E9E5A), size: 21),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${f['section']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text('${f['term']}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                ]),
+              ),
+              Text(naira(f['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+              IconButton(onPressed: _busy ? null : () => _editFee(f), icon: Icon(Icons.edit_outlined, color: cs.primary, size: 20)),
+            ]),
           ),
       ]),
     );
@@ -429,96 +516,144 @@ class _LeviesTabState extends ConsumerState<_LeviesTab> with _Scope<_LeviesTab>,
     if (mounted) setState(() => _busy = false);
   }
 
+  static const _levyColors = [Color(0xFFE5484D), Color(0xFF2F6FED), Color(0xFF1E9E5A), Color(0xFFE08A00), Color(0xFF6C4DD8)];
+  static const _levyIcons = [Icons.favorite_outline, Icons.science_outlined, Icons.description_outlined, Icons.badge_outlined, Icons.star_outline];
+
+  Future<void> _addDialog() async {
+    _newName.clear();
+    final cs = Theme.of(context).colorScheme;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                child: Icon(Icons.add, color: cs.primary),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(child: Text('Add levy', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+            ]),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _newName,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Levy name', hintText: 'For example, Sports'),
+            ),
+            const SizedBox(height: 18),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel'))),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add'))),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (go == true) await _add();
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
         if (_error != null) ErrorBox(_error!),
         if (sessions.isNotEmpty) ...[
-          sessionField(onChange: () { setState(() {}); _load(); }),
-          const SizedBox(height: 12),
-          termField(onChange: () { setState(() {}); _load(); }),
-          const SizedBox(height: 12),
-          PickField<int?>(
-            value: _sectionId,
-            decoration: const InputDecoration(labelText: 'Section'),
-            items: _sections.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
-            onChanged: (v) { setState(() => _sectionId = v); _load(); },
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(children: [
-                Expanded(child: Text('School fee (set in the other tab)', style: t.bodyMedium)),
-                Text(naira(_tuition), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-              ]),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 4, child: sessionField(onChange: () { setState(() {}); _load(); })),
+            const SizedBox(width: 8),
+            Expanded(flex: 4, child: termField(onChange: () { setState(() {}); _load(); })),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 3,
+              child: PickCard<int?>(
+                value: _sectionId,
+                label: 'Section',
+                icon: Icons.account_tree_outlined,
+                items: _sections.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
+                onChanged: (v) { setState(() => _sectionId = v); _load(); },
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                Expanded(
-                  child: TextField(
-                    controller: _newName,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'New levy name', hintText: 'For example, Sports', isDense: true),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                FilledButton.icon(onPressed: _busy ? null : _add, icon: const Icon(Icons.add), label: const Text('Add')),
-              ]),
-            ),
+          ]),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: _feCard(cs),
+            child: Row(children: [
+              Icon(Icons.school_outlined, color: cs.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text('School fee (set in the other tab)', style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant))),
+              Text(naira(_tuition), style: const TextStyle(fontWeight: FontWeight.w800)),
+            ]),
           ),
           const SizedBox(height: 14),
+          Row(children: [
+            const Expanded(child: Text('Levies / Extra Fees', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
+              onPressed: _busy ? null : _addDialog,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add levy'),
+            ),
+          ]),
+          const SizedBox(height: 10),
         ],
         if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
         if (!_loading && _levies.isEmpty && _error == null && sessions.isNotEmpty)
-          const Padding(padding: EdgeInsets.all(16), child: Text('No levies yet. Add one above.')),
-        for (final l in _levies)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-                child: Row(children: [
-                  Expanded(child: Text('${l['name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                  SizedBox(
-                    width: 132,
-                    child: TextField(
-                      controller: _ctl[_i(l['id'])],
-                      onChanged: (_) => setState(() {}),
-                      textAlign: TextAlign.right,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(prefixText: '₦ ', hintText: '0', isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12)),
-                    ),
-                  ),
-                  IconButton(onPressed: _busy ? null : () => _remove(l), icon: const Icon(Icons.delete_outline)),
-                ]),
+          Padding(padding: const EdgeInsets.all(16), child: Text('No levies yet. Tap Add levy.', style: TextStyle(color: cs.onSurfaceVariant))),
+        for (var i = 0; i < _levies.length; i++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+            decoration: _feCard(cs),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: _levyColors[i % 5].withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
+                child: Icon(_levyIcons[i % 5], color: _levyColors[i % 5], size: 21),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(child: Text('${_levies[i]['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
+              SizedBox(
+                width: 112,
+                child: TextField(
+                  controller: _ctl[_i(_levies[i]['id'])],
+                  onChanged: (_) => setState(() {}),
+                  textAlign: TextAlign.right,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(prefixText: '\u20A6 ', hintText: '0', isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 11)),
+                ),
+              ),
+              IconButton(onPressed: _busy ? null : () => _remove(_levies[i]), icon: Icon(Icons.delete_outline, color: cs.onSurfaceVariant, size: 21)),
+            ]),
           ),
         if (_levies.isNotEmpty) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(children: [
-                Expanded(child: Text('Fresh student total', style: t.bodyMedium)),
-                Text(naira(_tuition + _levyTotal), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-              ]),
-            ),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+            child: Row(children: [
+              Icon(Icons.functions, color: cs.primary),
+              const SizedBox(width: 10),
+              const Expanded(child: Text('Fresh student total', style: TextStyle(fontWeight: FontWeight.w600))),
+              Text(naira(_tuition + _levyTotal), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            ]),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Apply to all sections'), subtitle: const Text('Use these prices for every section'), value: _allSections, onChanged: (v) => setState(() => _allSections = v)),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Apply to all terms'), subtitle: const Text('Every term in this session'), value: _allTerms, onChanged: (v) => setState(() => _allTerms = v)),
-          const SizedBox(height: 14),
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Save levy prices'))),
-          const SizedBox(height: 24),
+          const SizedBox(height: 10),
+          FilledButton.icon(onPressed: _busy ? null : _save, icon: const Icon(Icons.check), label: const Text('Save levy prices')),
         ],
       ]),
     );
@@ -676,95 +811,129 @@ class _AssignFeesScreenState extends ConsumerState<AssignFeesScreen> with _Scope
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Assign fees')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (_error != null) ErrorBox(_error!),
-          if (sessions.isNotEmpty) ...[
-            sessionField(onChange: () { setState(() {}); _load(); }),
-            const SizedBox(height: 12),
-            termField(onChange: () { setState(() {}); _load(); }),
-            const SizedBox(height: 12),
-            PickField<int?>(
-              value: _classId,
-              decoration: const InputDecoration(labelText: 'Class'),
-              items: classes.map((c) => DropdownMenuItem<int?>(value: _i(c['id']), child: Text('${c['name']}'))).toList(),
-              onChanged: (v) { setState(() => _classId = v); _load(); },
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('New extra fee', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  TextField(controller: _title, decoration: const InputDecoration(labelText: 'Fee name (e.g. Excursion)')),
-                  const SizedBox(height: 10),
-                  TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount (₦)')),
-                  const SizedBox(height: 8),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: true, label: Text('Whole class')),
-                      ButtonSegment(value: false, label: Text('Chosen students')),
-                    ],
-                    selected: {_wholeClass},
-                    onSelectionChanged: (s) => setState(() => _wholeClass = s.first),
-                  ),
-                  if (!_wholeClass) ...[
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      Expanded(child: Text('${_picked.length} of ${_students.length} selected', style: t.bodySmall)),
-                      TextButton(
-                        onPressed: () => setState(() {
-                          if (_picked.length == _students.length) { _picked.clear(); } else { _picked..clear()..addAll(_students.map((s) => _i(s['id']))); }
-                        }),
-                        child: Text(_picked.length == _students.length ? 'Clear all' : 'Select all'),
-                      ),
-                    ]),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 320),
-                      child: ListView(shrinkWrap: true, children: [
-                        for (final s in _students)
-                          CheckboxListTile(
-                            dense: true,
-                            value: _picked.contains(_i(s['id'])),
-                            onChanged: (v) => setState(() => v == true ? _picked.add(_i(s['id'])) : _picked.remove(_i(s['id']))),
-                            title: Text('${s['name']}'),
-                            subtitle: (s['reg_number'] ?? '').toString().isEmpty ? null : Text('${s['reg_number']}'),
-                          ),
-                      ]),
+      body: Column(children: [
+        _feHeader(context, 'Assign Fees'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              if (_error != null) ErrorBox(_error!),
+              if (sessions.isNotEmpty) ...[
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(flex: 4, child: sessionField(onChange: () { setState(() {}); _load(); })),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 4, child: termField(onChange: () { setState(() {}); _load(); })),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 3,
+                    child: PickCard<int?>(
+                      value: _classId,
+                      label: 'Class',
+                      icon: Icons.groups_outlined,
+                      items: classes.map((c) => DropdownMenuItem<int?>(value: _i(c['id']), child: Text('${c['name']}'))).toList(),
+                      onChanged: (v) { setState(() => _classId = v); _load(); },
                     ),
-                  ],
-                  const SizedBox(height: 10),
-                  SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _assign, child: const Text('Assign fee'))),
+                  ),
                 ]),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('Already assigned in this class', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-          ],
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _batches.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(16), child: Text('No extra fees assigned for this term yet.')),
-          for (final b in _batches)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: ListTile(
-                  title: Text('${b['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${naira(b['amount'] as num)} · ${b['count']} student(s)'),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    IconButton(onPressed: _busy ? null : () => _editBatch(b), icon: const Icon(Icons.edit_outlined)),
-                    IconButton(onPressed: _busy ? null : () => _deleteBatch(b), icon: const Icon(Icons.delete_outline)),
+                const SizedBox(height: 16),
+                const Text('New Extra Fee', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                TextField(controller: _title, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'Fee name (e.g. Excursion)', prefixIcon: Icon(Icons.description_outlined))),
+                const SizedBox(height: 10),
+                TextField(controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(hintText: 'Amount (\u20A6)', prefixIcon: Icon(Icons.functions))),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () => setState(() => _wholeClass = true),
+                      child: Container(
+                        height: 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: _wholeClass ? cs.primary : cs.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: _wholeClass ? cs.primary : cs.outlineVariant)),
+                        child: Text('Whole class', style: TextStyle(fontWeight: FontWeight.w800, color: _wholeClass ? cs.onPrimary : cs.onSurface)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () => setState(() => _wholeClass = false),
+                      child: Container(
+                        height: 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: !_wholeClass ? cs.primary : cs.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: !_wholeClass ? cs.primary : cs.outlineVariant)),
+                        child: Text('Chosen students', style: TextStyle(fontWeight: FontWeight.w800, color: !_wholeClass ? cs.onPrimary : cs.onSurface)),
+                      ),
+                    ),
+                  ),
+                ]),
+                if (!_wholeClass) ...[
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: Text('${_picked.length} of ${_students.length} selected', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        if (_picked.length == _students.length) { _picked.clear(); } else { _picked..clear()..addAll(_students.map((s) => _i(s['id']))); }
+                      }),
+                      child: Text(_picked.length == _students.length ? 'Clear all' : 'Select all'),
+                    ),
+                  ]),
+                  Container(
+                    constraints: const BoxConstraints(maxHeight: 320),
+                    decoration: _feCard(cs),
+                    child: ListView(shrinkWrap: true, children: [
+                      for (final s in _students)
+                        CheckboxListTile(
+                          dense: true,
+                          value: _picked.contains(_i(s['id'])),
+                          onChanged: (v) => setState(() => v == true ? _picked.add(_i(s['id'])) : _picked.remove(_i(s['id']))),
+                          title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: (s['reg_number'] ?? '').toString().isEmpty ? null : Text('${s['reg_number']}'),
+                        ),
+                    ]),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                FilledButton.icon(onPressed: _busy ? null : _assign, icon: const Icon(Icons.add), label: const Text('Assign Fee')),
+                const SizedBox(height: 22),
+                const Text('Already assigned in this class', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+              ],
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _batches.isEmpty && _error == null)
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+                  decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(20)),
+                  child: Column(children: [
+                    Icon(Icons.fact_check_outlined, size: 40, color: cs.primary),
+                    const SizedBox(height: 10),
+                    Text('No extra fees assigned for this term.', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
                   ]),
                 ),
-              ),
-            ),
-        ]),
-      ),
+              for (final b in _batches)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+                  decoration: _feCard(cs),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${b['title']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text('${naira(b['amount'] as num)} · ${b['count']} student(s)', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                      ]),
+                    ),
+                    IconButton(onPressed: _busy ? null : () => _editBatch(b), icon: Icon(Icons.edit_outlined, color: cs.primary, size: 20)),
+                    IconButton(onPressed: _busy ? null : () => _deleteBatch(b), icon: Icon(Icons.delete_outline, color: cs.error, size: 20)),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
