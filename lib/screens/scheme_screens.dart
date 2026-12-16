@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/downloads.dart';
 import '../core/state.dart';
+import 'rk_kit.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -100,19 +101,29 @@ class _SchemeScreenState extends ConsumerState<SchemeScreen> {
     final ctrl = TextEditingController();
     final text = await showDialog<String>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Paste a list'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('One line for each week:\nWeek | Topic | Objectives\n\nExample:\n1 | Fractions | Add and subtract fractions'),
-            const SizedBox(height: 10),
-            TextField(controller: ctrl, minLines: 6, maxLines: 10, decoration: const InputDecoration(labelText: 'Your list')),
-          ]),
+      builder: (c) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const RkTile(Icons.content_paste_go_outlined, size: 52),
+              const SizedBox(height: 12),
+              Text('Paste a list', style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text('One line for each week:\nWeek | Topic | Objectives\n\nExample:\n1 | Fractions | Add and subtract fractions',
+                  style: Theme.of(c).textTheme.bodyMedium?.copyWith(color: Theme.of(c).colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 12),
+              TextField(controller: ctrl, minLines: 6, maxLines: 10, decoration: const InputDecoration(labelText: 'Your list')),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel'))),
+                const SizedBox(width: 10),
+                Expanded(child: FilledButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Import'))),
+              ]),
+            ]),
+          ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Import')),
-        ],
       ),
     );
     ctrl.dispose();
@@ -135,102 +146,179 @@ class _SchemeScreenState extends ConsumerState<SchemeScreen> {
     if (mounted) _load();
   }
 
+  Widget _hbtn(IconData icon, VoidCallback? onTap) => Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: SizedBox(width: 44, height: 44, child: Icon(icon, color: Colors.white)),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Scheme of work'),
-        actions: [
-          if (_ready) IconButton(tooltip: 'Save as PDF', icon: const Icon(Icons.picture_as_pdf_outlined), onPressed: _busy ? null : _pdf),
-          if (_canEdit)
-            PopupMenuButton<String>(
-              onSelected: (v) => v == 'paste' ? (_ready ? _paste() : _say(context, 'Choose a class, subject and term first.')) : _library(),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'paste', child: Text('Paste a list')),
-                PopupMenuItem(value: 'library', child: Text('Import a ready-made pack')),
-              ],
-            ),
-        ],
-      ),
-      floatingActionButton: (_canEdit && _ready && !_loading) ? FloatingActionButton.extended(onPressed: _edit, icon: const Icon(Icons.edit), label: const Text('Edit')) : null,
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-          children: [
-            if (_busy) const LinearProgressIndicator(minHeight: 3),
-            if (_error != null) ErrorBox(_error!),
-            PickField<int>(
-              value: _classId,
-              decoration: const InputDecoration(labelText: 'Class'),
-              items: [for (final c in _classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))],
-              onChanged: (v) {
-                _classId = v;
-                _subjectId = null;
-                _load();
-              },
-            ),
-            PickField<int>(
-              value: _subjectId,
-              decoration: const InputDecoration(labelText: 'Subject'),
-              items: [for (final s in _subjects) DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
-              onChanged: _classId == null
-                  ? null
-                  : (v) {
-                      _subjectId = v;
-                      _load();
-                    },
-            ),
-            PickField<int>(
-              value: _term,
-              decoration: const InputDecoration(labelText: 'Term'),
-              items: [for (final t in _terms) DropdownMenuItem(value: (t['id'] as num).toInt(), child: Text('${t['name']}'))],
-              onChanged: (v) {
-                _term = v;
-                _load();
-              },
-            ),
-            const SizedBox(height: 8),
-            if (_loading)
-              const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: CircularProgressIndicator()))
-            else if (!_ready)
-              const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: Text('Choose a class, subject and term.')))
-            else ...[
-              if (_stats != null && (_stats!['total'] as num) > 0)
-                Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ListTile(
-                    leading: const Icon(Icons.insights_outlined),
-                    title: Text('${_stats!['total']} topics planned'),
-                    subtitle: Text('${_stats!['approved']} lesson notes approved, ${_stats!['pending']} pending'),
-                    trailing: Text('${_stats!['coverage']}%', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
+      floatingActionButton: (_canEdit && _ready && !_loading)
+          ? FloatingActionButton.extended(
+              onPressed: _edit,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              icon: const Icon(Icons.edit),
+              label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.w700)),
+            )
+          : null,
+      body: Column(children: [
+        RkHeader(
+          'Scheme of work',
+          subtitle: 'Weekly topics for each subject',
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (_ready) _hbtn(Icons.picture_as_pdf_outlined, _busy ? null : _pdf),
+            if (_canEdit)
+              PopupMenuButton<String>(
+                shape: rkMenuShape(),
+                onSelected: (v) => v == 'paste' ? (_ready ? _paste() : _say(context, 'Choose a class, subject and term first.')) : _library(),
+                itemBuilder: (_) => [
+                  rkMenuItem(context, 'paste', Icons.content_paste_go_outlined, 'Paste a list'),
+                  rkMenuItem(context, 'library', Icons.library_books_outlined, 'Import a ready-made pack'),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                    child: const Icon(Icons.more_vert, color: Colors.white),
                   ),
                 ),
-              for (final w in _weeks)
-                if (('${w['title']}').isNotEmpty || _canEdit)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Card(
-                      margin: EdgeInsets.zero,
-                      child: ListTile(
-                        leading: CircleAvatar(child: Text('${w['week']}')),
-                        title: Text(('${w['title']}').isEmpty ? 'Not planned yet' : '${w['title']}',
-                            style: TextStyle(fontWeight: FontWeight.w700, color: ('${w['title']}').isEmpty ? cs.onSurfaceVariant : null)),
-                        subtitle: ('${w['objectives']}').isEmpty ? null : Text('${w['objectives']}'),
-                        trailing: w['note_status'] == null
-                            ? null
-                            : Text(w['note_status'] == 'approved' ? 'Note approved' : 'Note ${w['note_status']}',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: w['note_status'] == 'approved' ? Colors.green.shade700 : Colors.orange.shade800)),
-                      ),
+              ),
+          ]),
+        ),
+        if (_busy) const LinearProgressIndicator(minHeight: 3),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+              children: [
+                if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 10)],
+                PickCard<int>(
+                  label: 'Class',
+                  icon: Icons.class_outlined,
+                  value: _classId,
+                  items: [for (final c in _classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))],
+                  onChanged: (v) {
+                    _classId = v;
+                    _subjectId = null;
+                    _load();
+                  },
+                ),
+                const SizedBox(height: 10),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: PickCard<int>(
+                      label: 'Subject',
+                      icon: Icons.menu_book_outlined,
+                      value: _subjectId,
+                      items: [for (final s in _subjects) DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
+                      onChanged: _classId == null
+                          ? null
+                          : (v) {
+                              _subjectId = v;
+                              _load();
+                            },
                     ),
                   ),
-            ],
-          ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PickCard<int>(
+                      label: 'Term',
+                      icon: Icons.layers_outlined,
+                      value: _term,
+                      items: [for (final t in _terms) DropdownMenuItem(value: (t['id'] as num).toInt(), child: Text('${t['name']}'))],
+                      onChanged: (v) {
+                        _term = v;
+                        _load();
+                      },
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                if (_loading)
+                  const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: CircularProgressIndicator()))
+                else if (!_ready)
+                  const RkEmpty('Choose a class, subject and term.', icon: Icons.checklist)
+                else ...[
+                  if (_stats != null && (_stats!['total'] as num) > 0)
+                    RkCard(
+                      accent: cs.primary,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          const RkTile(Icons.insights_outlined),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${_stats!['total']} topics planned', style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                              Text('${_stats!['approved']} lesson notes approved, ${_stats!['pending']} pending',
+                                  style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                            ]),
+                          ),
+                          Text('${_stats!['coverage']}%', style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
+                        ]),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            minHeight: 8,
+                            value: ((_stats!['coverage'] as num).toDouble().clamp(0, 100)) / 100,
+                            backgroundColor: cs.outlineVariant.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  for (final w in _weeks)
+                    if (('${w['title']}').isNotEmpty || _canEdit)
+                      RkCard(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
+                            child: Text('${w['week']}', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(('${w['title']}').isEmpty ? 'Not planned yet' : '${w['title']}',
+                                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: ('${w['title']}').isEmpty ? cs.onSurfaceVariant : null)),
+                              if (('${w['objectives']}').isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text('${w['objectives']}', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                                ),
+                              if (w['note_status'] != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: RkPill(w['note_status'] == 'approved' ? 'Note approved' : 'Note ${w['note_status']}',
+                                      w['note_status'] == 'approved' ? Colors.green.shade700 : Colors.orange.shade800),
+                                ),
+                            ]),
+                          ),
+                        ]),
+                      ),
+                ],
+              ],
+            ),
+          ),
         ),
-      ),
+      ]),
     );
   }
 }
@@ -292,40 +380,44 @@ class _SchemeEditScreenState extends ConsumerState<_SchemeEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit scheme of work')),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton(
-            onPressed: _busy ? null : _save,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save'),
-            ),
-          ),
+          child: RkButton('Save', icon: Icons.check, busy: _busy, onPressed: _save),
         ),
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
-        if (_error != null) ErrorBox(_error!),
-        const Text('Leave a week empty if nothing is planned. Clearing a topic removes that week.'),
-        const SizedBox(height: 10),
-        for (var i = 0; i < widget.weeks.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
+      body: Column(children: [
+        const RkHeader('Edit scheme of work', subtitle: 'One topic for each week'),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), children: [
+            if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 10)],
+            const RkInfo('Leave a week empty if nothing is planned. Clearing a topic removes that week.'),
+            const SizedBox(height: 14),
+            for (var i = 0; i < widget.weeks.length; i++)
+              RkCard(
+                margin: const EdgeInsets.only(bottom: 10),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Week ${widget.weeks[i]['week']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  TextField(controller: _titles[i], maxLength: 255, decoration: const InputDecoration(labelText: 'Topic', counterText: '')),
-                  const SizedBox(height: 8),
-                  TextField(controller: _objs[i], minLines: 1, maxLines: 4, decoration: const InputDecoration(labelText: 'Objectives or notes')),
+                  Row(children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
+                      child: Text('${widget.weeks[i]['week']}', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+                    ),
+                    const SizedBox(width: 10),
+                    Text('Week ${widget.weeks[i]['week']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ]),
+                  const SizedBox(height: 10),
+                  TextField(controller: _titles[i], maxLength: 255, decoration: rkDeco(context, 'Topic', Icons.title).copyWith(counterText: '')),
+                  const SizedBox(height: 10),
+                  TextField(controller: _objs[i], minLines: 1, maxLines: 4, decoration: rkDeco(context, 'Objectives or notes', Icons.notes_outlined)),
                 ]),
               ),
-            ),
-          ),
+          ]),
+        ),
       ]),
     );
   }
@@ -368,46 +460,55 @@ class _SchemeLibraryScreenState extends ConsumerState<SchemeLibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Scheme packs')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            if (_loading)
-              const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: CircularProgressIndicator()))
-            else if (_error != null)
-              ErrorBox(_error!)
-            else if (_packs.isEmpty)
-              const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: Text('No packs are available yet.')))
-            else
-              for (final p in _packs)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    child: ListTile(
-                      leading: Icon(p['locked'] == true ? Icons.lock_outline : Icons.library_books_outlined),
-                      title: Text('${p['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text([
-                        if (('${p['source']}').isNotEmpty) '${p['source']}',
-                        if (p['premium'] == true) 'Premium',
-                      ].join('  |  ')),
-                      trailing: const Icon(Icons.chevron_right),
+      body: Column(children: [
+        const RkHeader('Scheme packs', subtitle: 'Ready-made schemes of work'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: [
+                if (_loading)
+                  const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: CircularProgressIndicator()))
+                else if (_error != null)
+                  ErrorBox(_error!)
+                else if (_packs.isEmpty)
+                  const RkEmpty('No packs are available yet.', icon: Icons.library_books_outlined)
+                else
+                  for (final p in _packs)
+                    RkCard(
+                      margin: const EdgeInsets.only(bottom: 10),
                       onTap: p['locked'] == true
                           ? () => _say(context, 'This is a Premium pack. Upgrade the school plan to import it.')
                           : () async {
                               final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _SchemeMapScreen(packId: (p['id'] as num).toInt())));
                               if (done == true && context.mounted) Navigator.of(context).pop();
                             },
+                      child: Row(children: [
+                        RkTile(p['locked'] == true ? Icons.lock_outline : Icons.library_books_outlined,
+                            color: p['locked'] == true ? Colors.orange.shade700 : null),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${p['title']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                            const SizedBox(height: 4),
+                            Wrap(spacing: 6, runSpacing: 4, children: [
+                              if (('${p['source']}').isNotEmpty) RkPill('${p['source']}', cs.primary),
+                              if (p['premium'] == true) RkPill('Premium', Colors.orange.shade700),
+                            ]),
+                          ]),
+                        ),
+                        Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                      ]),
                     ),
-                  ),
-                ),
-          ],
+              ],
+            ),
+          ),
         ),
-      ),
+      ]),
     );
   }
 }
@@ -489,52 +590,59 @@ class _SchemeMapScreenState extends ConsumerState<_SchemeMapScreen> {
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final matched = [for (var i = 0; i < _pairs.length; i++) if (_cls[i] != null && _sub[i] != null) i].length;
     return Scaffold(
-      appBar: AppBar(title: Text(_title.isEmpty ? 'Import pack' : _title)),
       bottomNavigationBar: _loading || _pairs.isEmpty
           ? null
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: FilledButton(
-                  onPressed: _busy ? null : _import,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text('Import $matched matched'),
-                  ),
-                ),
+                child: RkButton('Import $matched matched', icon: Icons.download_done, busy: _busy, onPressed: _import),
               ),
             ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
-        if (_loading)
-          const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: CircularProgressIndicator()))
-        else ...[
-          if (_error != null) ErrorBox(_error!),
-          if (_pairs.isNotEmpty) const Text('Match each part of the pack to a class and subject in your school. Only matched rows are imported. Existing weeks with the same number are replaced.'),
-          const SizedBox(height: 10),
-          for (var i = 0; i < _pairs.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
+      body: Column(children: [
+        RkHeader(_title.isEmpty ? 'Import pack' : _title, subtitle: 'Match the pack to your classes'),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), children: [
+            if (_loading)
+              const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: CircularProgressIndicator()))
+            else ...[
+              if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 10)],
+              if (_pairs.isNotEmpty) ...[
+                const RkInfo('Match each part of the pack to a class and subject in your school. Only matched rows are imported. Existing weeks with the same number are replaced.'),
+                const SizedBox(height: 14),
+              ],
+              for (var i = 0; i < _pairs.length; i++)
+                RkCard(
+                  margin: const EdgeInsets.only(bottom: 10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${_pairs[i]['class_label']}  |  ${_pairs[i]['subject_label']}', style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                    Text('${_pairs[i]['topics']} topics', style: tt.bodySmall),
-                    PickField<int>(
+                    Row(children: [
+                      RkTile(Icons.menu_book_outlined, size: 40, color: (_cls[i] != null && _sub[i] != null) ? Colors.green.shade600 : cs.primary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${_pairs[i]['class_label']}  |  ${_pairs[i]['subject_label']}', style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                          RkFact(Icons.list_alt_outlined, '${_pairs[i]['topics']} topics'),
+                        ]),
+                      ),
+                    ]),
+                    const SizedBox(height: 12),
+                    PickCard<int>(
+                      label: 'Your class',
+                      icon: Icons.class_outlined,
                       value: _cls[i],
-                      decoration: const InputDecoration(labelText: 'Your class'),
                       items: [for (final c in _classes) DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))],
                       onChanged: (v) => setState(() {
                         _cls[i] = v;
                         _sub[i] = null;
                       }),
                     ),
-                    PickField<int>(
+                    const SizedBox(height: 8),
+                    PickCard<int>(
+                      label: 'Your subject',
+                      icon: Icons.menu_book_outlined,
                       value: _sub[i],
-                      decoration: const InputDecoration(labelText: 'Your subject'),
                       items: [
                         for (final s in _subjects)
                           if ((s['class_id'] as num).toInt() == _cls[i]) DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}')),
@@ -543,9 +651,9 @@ class _SchemeMapScreenState extends ConsumerState<_SchemeMapScreen> {
                     ),
                   ]),
                 ),
-              ),
-            ),
-        ],
+            ],
+          ]),
+        ),
       ]),
     );
   }

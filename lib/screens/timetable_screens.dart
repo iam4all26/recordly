@@ -5,6 +5,7 @@ import '../core/api.dart';
 import '../core/downloads.dart';
 import '../core/state.dart';
 import 'timetable_build_screens.dart';
+import 'rk_kit.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -36,13 +37,20 @@ class TimetableScreen extends ConsumerWidget {
     };
     return DefaultTabController(
       length: tabs.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Timetable'),
-          bottom: tabs.length > 1 ? TabBar(tabs: [for (final k in tabs.keys) Tab(text: k)]) : null,
-        ),
-        body: TabBarView(children: tabs.values.toList()),
-      ),
+      child: Builder(builder: (ctx) {
+        final c = DefaultTabController.of(ctx);
+        return Scaffold(
+          body: Column(children: [
+            const RkHeader('Timetable', subtitle: 'Lessons, clashes and settings'),
+            if (tabs.length > 1)
+              AnimatedBuilder(
+                animation: c,
+                builder: (_, __) => RkPillTabs(labels: tabs.keys.toList(), index: c.index, onChanged: c.animateTo),
+              ),
+            Expanded(child: TabBarView(children: tabs.values.toList())),
+          ]),
+        );
+      }),
     );
   }
 }
@@ -53,7 +61,25 @@ class _TimetableSection extends StatelessWidget {
   final Widget body;
   const _TimetableSection(this.title, this.body);
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)), body: body);
+  Widget build(BuildContext context) => Scaffold(
+        body: Column(children: [
+          RkHeader(title, subtitle: _subtitleFor(title)),
+          Expanded(child: body),
+        ]),
+      );
+
+  static String _subtitleFor(String t) {
+    switch (t) {
+      case 'View timetable':
+        return 'See the school timetable';
+      case 'Build timetable':
+        return 'Set up the lessons of the timetable';
+      case 'Check timetable':
+        return 'Clashes, shortfalls and a health score';
+      default:
+        return 'Periods, days and breaks';
+    }
+  }
 }
 
 class TimetableViewScreen extends StatelessWidget {
@@ -90,19 +116,25 @@ class _SessionTermPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      PickField<int>(
-        value: sid,
-        decoration: const InputDecoration(labelText: 'Session'),
-        items: [for (final s in sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-        onChanged: (v) => onChanged(v, null),
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: PickCard<int>(
+          label: 'Session',
+          icon: Icons.calendar_month_outlined,
+          value: sid,
+          items: [for (final s in sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+          onChanged: (v) => onChanged(v, null),
+        ),
       ),
-      const SizedBox(height: 10),
-      PickField<int>(
-        value: tid,
-        decoration: const InputDecoration(labelText: 'Term'),
-        items: [for (final s in terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-        onChanged: (v) => onChanged(sid, v),
+      const SizedBox(width: 10),
+      Expanded(
+        child: PickCard<int>(
+          label: 'Term',
+          icon: Icons.layers_outlined,
+          value: tid,
+          items: [for (final s in terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+          onChanged: (v) => onChanged(sid, v),
+        ),
       ),
     ]);
   }
@@ -190,7 +222,7 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
     final timings = Map<String, dynamic>.from((_d['timings'] as Map?) ?? const {});
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
+      child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
         _SessionTermPicker(
           sessions: _maps(_d['sessions']),
           terms: _maps(_d['terms']),
@@ -203,9 +235,10 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
           },
         ),
         const SizedBox(height: 10),
-        PickField<int>(
+        PickCard<int>(
+          label: 'Teacher',
+          icon: Icons.person_outline,
           value: _teacherId ?? 0,
-          decoration: const InputDecoration(labelText: 'Teacher'),
           items: [
             const DropdownMenuItem(value: 0, child: Text('All classes (master view)')),
             for (final t in _maps(_d['teachers'])) DropdownMenuItem(value: _i(t['id']), child: Text('${t['name']}')),
@@ -218,9 +251,10 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
         ),
         if (!teacherMode) ...[
           const SizedBox(height: 10),
-          PickField<int>(
+          PickCard<int>(
+            label: 'Class',
+            icon: Icons.class_outlined,
             value: _classId ?? 0,
-            decoration: const InputDecoration(labelText: 'Class'),
             items: [
               const DropdownMenuItem(value: 0, child: Text('All classes')),
               for (final c in _maps(_d['classes'])) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}')),
@@ -238,7 +272,7 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
             child: OutlinedButton.icon(
               onPressed: _saving ? null : _savePdf,
               icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
-              label: const Text('Save as PDF'),
+              label: const Text('Save as PDF', maxLines: 1),
             ),
           ),
         if (_error != null) ErrorBox(_error!),
@@ -247,7 +281,7 @@ class _ViewTabState extends ConsumerState<_ViewTab> {
           if (teacherMode)
             _GridCard(title: 'Personal schedule', days: days, ppd: ppd, timings: timings, entries: _maps(_d['entries']), teacher: true)
           else if (_maps(_d['timetables']).isEmpty)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No timetable found for this term.')))
+            const RkEmpty('No timetable found for this term.', icon: Icons.table_chart_outlined)
           else
             for (final t in _maps(_d['timetables']))
               _GridCard(title: '${t['name']}', days: days, ppd: ppd, timings: const {}, entries: _maps(t['entries']), teacher: false),
@@ -293,6 +327,20 @@ class _GridCard extends StatelessWidget {
       }
     }
 
+    Color? tint(Map<String, dynamic>? e) {
+      if (e == null) return null;
+      switch ('${e['kind']}') {
+        case 'break':
+          return Colors.green.withValues(alpha: 0.10);
+        case 'short_break':
+          return Colors.orange.withValues(alpha: 0.10);
+        case 'activity':
+          return Colors.purple.withValues(alpha: 0.10);
+        default:
+          return cs.primary.withValues(alpha: 0.07);
+      }
+    }
+
     Widget box(Widget child, {double width = w, Color? color}) => Container(
           width: width,
           height: h,
@@ -302,12 +350,17 @@ class _GridCard extends StatelessWidget {
           child: child,
         );
 
-    return Card(
+    return RkCard(
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
+          Row(children: [
+            RkTile(teacher ? Icons.person_pin_outlined : Icons.class_outlined, size: 38),
+            const SizedBox(width: 10),
+            Expanded(child: Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+          ]),
+          const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Column(children: [
@@ -317,12 +370,12 @@ class _GridCard extends StatelessWidget {
                   box(Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Text('Period $p', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11)),
                     if (timings['$p'] != null) Text('${timings['$p']}', style: TextStyle(fontSize: 9, color: cs.onSurfaceVariant)),
-                  ]), color: cs.surfaceContainerHighest.withValues(alpha: 0.4)),
+                  ]), color: cs.primary.withValues(alpha: 0.10)),
               ]),
               for (final d in days)
                 Row(children: [
-                  box(Text(d.length > 3 ? d.substring(0, 3) : d, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)), width: dayW, color: cs.surfaceContainerHighest.withValues(alpha: 0.4)),
-                  for (var p = 1; p <= ppd; p++) box(content(cell['$d|$p'])),
+                  box(Text(d.length > 3 ? d.substring(0, 3) : d, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)), width: dayW, color: cs.primary.withValues(alpha: 0.10)),
+                  for (var p = 1; p <= ppd; p++) box(content(cell['$d|$p']), color: tint(cell['$d|$p'])),
                 ]),
             ]),
           ),
@@ -373,63 +426,92 @@ class _CheckTabState extends ConsumerState<_CheckTab> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Widget _section(String title, List<Map<String, dynamic>> rows, String Function(Map<String, dynamic>) line) {
+  Widget _section(String title, IconData icon, Color color, List<Map<String, dynamic>> rows, String Function(Map<String, dynamic>) line) {
     if (rows.isEmpty) return const SizedBox.shrink();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('$title (${rows.length})', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          for (final r in rows) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text(line(r), style: Theme.of(context).textTheme.bodySmall)),
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return RkCard(
+      accent: color,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          RkTile(icon, color: color, size: 38),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+          RkPill('${rows.length}', color),
         ]),
-      ),
+        const SizedBox(height: 8),
+        for (final r in rows)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(line(r), style: t.bodySmall?.copyWith(color: cs.onSurface))),
+      ]),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final score = (_d['score'] as num?)?.toDouble() ?? 100;
     final counts = Map<String, dynamic>.from((_d['counts'] as Map?) ?? const {});
     final clean = (counts['shortfalls'] ?? 0) == 0 && (counts['teacher_clashes'] ?? 0) == 0 && (counts['class_clashes'] ?? 0) == 0;
+    final sc = score >= 100 ? Colors.green.shade700 : (score > 80 ? Colors.orange.shade800 : Colors.red.shade700);
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
+      child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
         _SessionTermPicker(
           sessions: _maps(_d['sessions']),
           terms: _maps(_d['terms']),
           sid: _sid,
           tid: _tid,
-          onChanged: (s, t) {
+          onChanged: (s, tt) {
             _sid = s;
-            _tid = t;
+            _tid = tt;
             _load();
           },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         if (_error != null) ErrorBox(_error!),
         if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
         if (!_loading && _error == null) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                Text('${score.toStringAsFixed(score == score.roundToDouble() ? 0 : 1)}%',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: score >= 100 ? Colors.green.shade700 : (score > 80 ? Colors.orange.shade800 : Colors.red.shade700))),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    'Health score of ${_d['required_lessons']} required lessons.\n${counts['shortfalls']} shortfall(s), ${counts['teacher_clashes']} teacher clash(es), ${counts['class_clashes']} class double-booking(s).',
-                    style: Theme.of(context).textTheme.bodySmall,
+          RkCard(
+            accent: sc,
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              SizedBox(
+                width: 74,
+                height: 74,
+                child: Stack(alignment: Alignment.center, children: [
+                  SizedBox.expand(
+                    child: CircularProgressIndicator(
+                      value: (score.clamp(0, 100)) / 100,
+                      strokeWidth: 7,
+                      color: sc,
+                      backgroundColor: cs.outlineVariant.withValues(alpha: 0.5),
+                    ),
                   ),
-                ),
-              ]),
-            ),
+                  Text('${score.toStringAsFixed(score == score.roundToDouble() ? 0 : 1)}%',
+                      style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: sc)),
+                ]),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Health score', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Of ${_d['required_lessons']} required lessons.\n${counts['shortfalls']} shortfall(s), ${counts['teacher_clashes']} teacher clash(es), ${counts['class_clashes']} class double-booking(s).',
+                    style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ]),
+              ),
+            ]),
           ),
-          if (clean) const Padding(padding: EdgeInsets.all(16), child: Center(child: Text('Nothing to fix. Combined classes sharing a fixed session are ignored.'))),
-          _section('Lessons not placed', _maps(_d['shortfalls']), (r) => '${r['class']} - ${r['subject']}: ${r['actual']} of ${r['required']} placed (${r['missing']} missing)'),
-          _section('Teacher clashes', _maps(_d['teacher_clashes']), (r) => '${r['teacher']} on ${r['day']} period ${r['period']}: ${r['classes']}'),
-          _section('Class double-bookings', _maps(_d['class_clashes']), (r) => '${r['class']} on ${r['day']} period ${r['period']} has ${r['count']} lessons'),
+          if (clean) const RkInfo('Nothing to fix. Combined classes sharing a fixed session are ignored.', icon: Icons.check_circle_outline, color: Color(0xFF12A150)),
+          _section('Lessons not placed', Icons.event_busy_outlined, Colors.orange.shade700, _maps(_d['shortfalls']),
+              (r) => '${r['class']} - ${r['subject']}: ${r['actual']} of ${r['required']} placed (${r['missing']} missing)'),
+          _section('Teacher clashes', Icons.person_off_outlined, Colors.red.shade600, _maps(_d['teacher_clashes']),
+              (r) => '${r['teacher']} on ${r['day']} period ${r['period']}: ${r['classes']}'),
+          _section('Class double-bookings', Icons.layers_clear_outlined, Colors.red.shade600, _maps(_d['class_clashes']),
+              (r) => '${r['class']} on ${r['day']} period ${r['period']} has ${r['count']} lessons'),
         ],
       ]),
     );
@@ -560,27 +642,27 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
     await showAppSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      useSafeArea: true,
       builder: (_) => StatefulBuilder(
         builder: (ctx, setS) => DraggableScrollableSheet(
           expand: false,
-          initialChildSize: 0.8,
+          initialChildSize: 0.85,
           builder: (_, scroll) => Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Period times', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
+              const RkSheetTop(Icons.schedule, 'Period times', subtitle: 'When each period starts and ends'),
               Expanded(
                 child: ListView(controller: scroll, children: [
                   for (var p = 1; p <= n; p++)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('Period $p'),
-                      subtitle: Row(children: [
+                    RkCard(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                      child: Row(children: [
+                        Expanded(child: Text('Period $p', style: const TextStyle(fontWeight: FontWeight.w800))),
                         for (var k = 0; k < 2; k++) ...[
                           if (k == 1) const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('to')),
                           OutlinedButton(
-                            style: OutlinedButton.styleFrom(minimumSize: const Size(96, 40)),
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(84, 40), padding: const EdgeInsets.symmetric(horizontal: 10)),
                             onPressed: () async {
                               final cur = _timings[p] ?? ['08:00', '08:40'];
                               final t = await showTimePicker(context: ctx, initialTime: _parse(cur[k]));
@@ -597,7 +679,7 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
                     ),
                 ]),
               ),
-              FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+              RkButton('Done', icon: Icons.check, onPressed: () => Navigator.pop(ctx)),
             ]),
           ),
         ),
@@ -610,25 +692,16 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
     final done = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      useSafeArea: true,
       builder: (_) => _PracticalSheet(tid: _tid!, teachers: _maps(_d['teachers']), classes: _maps(_d['classes'])),
     );
     if (done == true) _load();
   }
 
   Future<void> _delPractical(Map<String, dynamic> p) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Delete fixed session?'),
-        content: Text('Remove "${p['name']}"? This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final ok = await rkConfirm(context,
+        title: 'Delete fixed session?', text: 'Remove "${p['name']}"? This cannot be undone.', action: 'Delete', icon: Icons.delete_outline, danger: true);
+    if (!ok) return;
     try {
       await _ctrl.authed('POST', 'timetable/practical/delete', body: {'id': _i(p['id'])});
       await _load(quiet: true);
@@ -639,7 +712,7 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
     }
   }
 
-  Widget _num(TextEditingController c, String label) => TextField(controller: c, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: label));
+  Widget _num(TextEditingController c, String label) => TextField(controller: c, keyboardType: TextInputType.number, decoration: rkDeco(context, label, Icons.timer_outlined));
 
   Widget _classChips(Set<int> set) => Wrap(spacing: 6, runSpacing: 0, children: [
         for (final c in _maps(_d['classes']))
@@ -654,14 +727,20 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
         for (final d in _allDays) FilterChip(label: Text(d), selected: set.contains(d), onSelected: (v) => setState(() => v ? set.add(d) : set.remove(d))),
       ]);
 
-  Widget _head(String t) => Padding(padding: const EdgeInsets.only(top: 16, bottom: 6), child: Text(t, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)));
+  Widget _head(String t) => Padding(padding: const EdgeInsets.only(top: 10), child: RkSection(t));
+
+  Widget _group(List<Widget> children) => RkCard(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      );
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+      child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
         _SessionTermPicker(
           sessions: _maps(_d['sessions']),
           terms: _maps(_d['terms']),
@@ -673,49 +752,80 @@ class _SettingsTabState extends ConsumerState<_SettingsTab> {
             _load();
           },
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         if (_error != null) ErrorBox(_error!),
         if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
         if (!_loading && _error == null) ...[
-          if (!_saved) Text('No settings saved for this term yet. These are the school\'s latest settings; save to keep them for this term.', style: t.bodySmall),
+          if (!_saved) ...[
+            const RkInfo("No settings saved for this term yet. These are the school's latest settings; save to keep them for this term.", icon: Icons.info_outline),
+            const SizedBox(height: 4),
+          ],
           _head('School days'),
-          _dayChips(_days),
+          _group([_dayChips(_days)]),
           _head('Periods'),
-          _num(_ppd, 'Periods per day (1 to 15)'),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(onPressed: _timingsSheet, icon: const Icon(Icons.schedule), label: Text(_timings.isEmpty ? 'Set period times' : 'Edit period times (${_timings.length} set)')),
-          _head('Long break'),
-          Row(children: [Expanded(child: _num(_breakAfter, 'After period')), const SizedBox(width: 10), Expanded(child: _num(_breakDur, 'Minutes'))]),
-          _head('Short break'),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Include a short break'), value: _short, onChanged: (v) => setState(() => _short = v)),
-          if (_short) Row(children: [Expanded(child: _num(_shortAfter, 'After period')), const SizedBox(width: 10), Expanded(child: _num(_shortDur, 'Minutes'))]),
-          _head('Single-teacher classes'),
-          Text('Classes such as Nursery that have one teacher all day. They can be generated separately.', style: t.bodySmall),
-          const SizedBox(height: 6),
-          _classChips(_single),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Use single-class generator for these classes'), value: _excl, onChanged: (v) => setState(() => _excl = v)),
-          _head('Activities (assembly, sports)'),
-          TextField(controller: _actPeriods, decoration: const InputDecoration(labelText: 'Periods', hintText: 'e.g. 1 or 7,8')),
-          const SizedBox(height: 8),
-          Text('Active days', style: t.labelLarge),
-          _dayChips(_actDays),
-          const SizedBox(height: 8),
-          Text('Classes taking part (none selected means the whole school)', style: t.labelLarge),
-          _classChips(_actClasses),
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _saving ? null : _save, child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save settings')),
-          _head('Fixed sessions for this term'),
-          if (_maps(_d['practicals']).isEmpty) Text('No fixed sessions added.', style: t.bodySmall),
-          for (final p in _maps(_d['practicals']))
-            Card(
-              child: ListTile(
-                title: Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${p['day']}, period ${p['periods']}  ·  ${p['teacher']}\n${p['classes'] ?? ''}'),
-                isThreeLine: true,
-                trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _delPractical(p)),
-              ),
+          _group([
+            _num(_ppd, 'Periods per day (1 to 15)'),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _timingsSheet,
+              icon: const Icon(Icons.schedule),
+              label: Text(_timings.isEmpty ? 'Set period times' : 'Edit period times (${_timings.length} set)', maxLines: 1),
             ),
+          ]),
+          _head('Breaks'),
+          _group([
+            Text('Long break', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Row(children: [Expanded(child: _num(_breakAfter, 'After period')), const SizedBox(width: 10), Expanded(child: _num(_breakDur, 'Minutes'))]),
+            const SizedBox(height: 6),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Include a short break', style: TextStyle(fontWeight: FontWeight.w700)), value: _short, onChanged: (v) => setState(() => _short = v)),
+            if (_short) Row(children: [Expanded(child: _num(_shortAfter, 'After period')), const SizedBox(width: 10), Expanded(child: _num(_shortDur, 'Minutes'))]),
+          ]),
+          _head('Single-teacher classes'),
+          _group([
+            Text('Classes such as Nursery that have one teacher all day. They can be generated separately.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            _classChips(_single),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Use single-class generator for these classes'), value: _excl, onChanged: (v) => setState(() => _excl = v)),
+          ]),
+          _head('Activities (assembly, sports)'),
+          _group([
+            TextField(controller: _actPeriods, decoration: rkDeco(context, 'Periods', Icons.sports_outlined, hint: 'e.g. 1 or 7,8')),
+            const SizedBox(height: 10),
+            Text('Active days', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            _dayChips(_actDays),
+            const SizedBox(height: 10),
+            Text('Classes taking part (none selected means the whole school)', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            _classChips(_actClasses),
+          ]),
+          RkButton('Save settings', icon: Icons.check, busy: _saving, onPressed: _save),
           const SizedBox(height: 8),
+          _head('Fixed sessions for this term'),
+          if (_maps(_d['practicals']).isEmpty) const RkEmpty('No fixed sessions added.', icon: Icons.push_pin_outlined),
+          for (final p in _maps(_d['practicals']))
+            RkCard(
+              padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+              child: Row(children: [
+                const RkTile(Icons.push_pin_outlined),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    const SizedBox(height: 4),
+                    Wrap(spacing: 14, runSpacing: 4, children: [
+                      RkFact(Icons.event_outlined, '${p['day']}, period ${p['periods']}'),
+                      RkFact(Icons.person_outline, '${p['teacher']}'),
+                    ]),
+                    if (('${p['classes'] ?? ''}').isNotEmpty)
+                      Padding(padding: const EdgeInsets.only(top: 4), child: RkFact(Icons.class_outlined, '${p['classes']}')),
+                  ]),
+                ),
+                IconButton(icon: Icon(Icons.delete_outline, color: cs.error), onPressed: () => _delPractical(p)),
+              ]),
+            ),
+          const SizedBox(height: 4),
           OutlinedButton.icon(onPressed: _addPractical, icon: const Icon(Icons.add), label: const Text('Add fixed session')),
         ],
       ]),
@@ -775,39 +885,38 @@ class _PracticalSheetState extends ConsumerState<_PracticalSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Add fixed session', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text('A lesson that always sits at the same time, such as a practical or a combined class.', style: Theme.of(context).textTheme.bodySmall),
+          const RkSheetTop(Icons.push_pin_outlined, 'Add fixed session', subtitle: 'A lesson that always sits at the same time, such as a practical or a combined class.'),
+          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: rkDeco(context, 'Name', Icons.edit_outlined, hint: 'e.g. Computer practical')),
           const SizedBox(height: 12),
-          TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name', hintText: 'e.g. Computer practical')),
-          const SizedBox(height: 10),
-          PickField<String>(
+          PickCard<String>(
+            label: 'Day',
+            icon: Icons.event_outlined,
             value: _day,
-            decoration: const InputDecoration(labelText: 'Day'),
             items: [for (final d in _allDays) DropdownMenuItem(value: d, child: Text(d))],
             onChanged: (v) => setState(() => _day = v),
           ),
-          const SizedBox(height: 10),
-          TextField(controller: _periods, decoration: const InputDecoration(labelText: 'Periods', hintText: 'e.g. 3 or 3,4')),
-          const SizedBox(height: 10),
-          PickField<int>(
+          const SizedBox(height: 12),
+          TextField(controller: _periods, decoration: rkDeco(context, 'Periods', Icons.timer_outlined, hint: 'e.g. 3 or 3,4')),
+          const SizedBox(height: 12),
+          PickCard<int>(
+            label: 'Teacher',
+            icon: Icons.person_outline,
             value: _teacher,
-            decoration: const InputDecoration(labelText: 'Teacher'),
             items: [for (final t in widget.teachers) DropdownMenuItem(value: _i(t['id']), child: Text('${t['name']}'))],
             onChanged: (v) => setState(() => _teacher = v),
           ),
-          const SizedBox(height: 10),
-          Text('Classes', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 14),
+          const RkSection('Classes'),
           Wrap(spacing: 6, runSpacing: 0, children: [
             for (final c in widget.classes)
               FilterChip(label: Text('${c['name']}'), selected: _classes.contains(_i(c['id'])), onSelected: (v) => setState(() => v ? _classes.add(_i(c['id'])) : _classes.remove(_i(c['id'])))),
           ]),
-          if (_error != null) ...[const SizedBox(height: 8), ErrorBox(_error!)],
-          const SizedBox(height: 12),
-          FilledButton(onPressed: _busy ? null : _save, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Add')),
+          if (_error != null) ...[const SizedBox(height: 10), ErrorBox(_error!)],
+          const SizedBox(height: 16),
+          RkButton('Add', icon: Icons.check, busy: _busy, onPressed: _save),
         ]),
       ),
     );

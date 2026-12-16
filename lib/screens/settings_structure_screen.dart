@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'rk_kit.dart';
 import 'widgets.dart';
 
 /// Sections, classes and subjects in one screen with three tabs. Admin only.
@@ -127,20 +128,8 @@ class _SettingsStructureScreenState extends ConsumerState<SettingsStructureScree
     }
   }
 
-  Future<bool> _confirm(String title, String text, String action) async {
-    final r = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(text),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
-        ],
-      ),
-    );
-    return r == true;
-  }
+  Future<bool> _confirm(String title, String text, String action) => rkConfirm(context,
+      title: title, text: text, action: action, icon: Icons.delete_outline, danger: true);
 
   Future<T?> _sheet<T>(Widget child) => showAppSheet<T>(
         context: context,
@@ -255,80 +244,78 @@ class _SettingsStructureScreenState extends ConsumerState<SettingsStructureScree
   Widget build(BuildContext context) {
     final action = _fabAction;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Classes and subjects'),
-        bottom: TabBar(controller: _tabs, tabs: const [
-          Tab(text: 'Sections'),
-          Tab(text: 'Classes'),
-          Tab(text: 'Subjects'),
-        ]),
-      ),
       floatingActionButton: (_loading || _error != null || action == null)
           ? null
           : FloatingActionButton.extended(
               onPressed: _busy ? null : action,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
               icon: const Icon(Icons.add),
-              label: Text(_fabLabel),
+              label: Text(_fabLabel, style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(children: [
-                    ErrorBox(_error!),
-                    const SizedBox(height: 12),
-                    OutlinedButton(onPressed: _load, child: const Text('Try again')),
-                  ]),
-                )
-              : Column(children: [
-                  if (_busy) const LinearProgressIndicator(minHeight: 3),
-                  Expanded(
-                    child: TabBarView(
+      body: Column(children: [
+        const RkHeader('Classes and subjects', subtitle: 'Sections, classes and what each class studies'),
+        if (!_loading && _error == null)
+          RkPillTabs(labels: const ['Sections', 'Classes', 'Subjects'], index: _tabs.index, onChanged: (i) => _tabs.animateTo(i)),
+        if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 3)),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? ListView(padding: const EdgeInsets.all(16), children: [
+                      ErrorBox(_error!),
+                      const SizedBox(height: 12),
+                      OutlinedButton(onPressed: _load, child: const Text('Try again')),
+                    ])
+                  : TabBarView(
                       controller: _tabs,
                       children: [_sectionsTab(), _classesTab(), _subjectsTab()],
                     ),
-                  ),
-                ]),
+        ),
+      ]),
     );
   }
 
-  Widget _empty(String text) => ListView(children: [
-        Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(text, textAlign: TextAlign.center)))
-      ]);
+  Widget _empty(IconData icon, String text) => ListView(children: [RkEmpty(text, icon: icon)]);
+
+  Widget _menuBtn(List<PopupMenuItem<String>> items, ValueChanged<String> onSelected) => PopupMenuButton<String>(
+        enabled: !_busy,
+        shape: rkMenuShape(),
+        onSelected: onSelected,
+        itemBuilder: (_) => items,
+      );
 
   Widget _sectionsTab() {
     final t = Theme.of(context).textTheme;
-    if (_sections.isEmpty) return _empty('No sections yet. Sections are school levels such as Nursery, Primary or JSS.');
+    final cs = Theme.of(context).colorScheme;
+    if (_sections.isEmpty) {
+      return _empty(Icons.layers_outlined, 'No sections yet. Sections are school levels such as Nursery, Primary or JSS.');
+    }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
         children: [
           for (var i = 0; i < _sections.length; i++)
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-                leading: AccentIcon(Icons.layers, color: accentAt(i)),
-                title: Text(_sections[i]['name'].toString(),
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(
-                  [
-                    '${_sections[i]['class_count']} class(es)',
+            RkCard(
+              padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+              child: Row(children: [
+                RkTile(Icons.layers_outlined, color: accentAt(i)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(_sections[i]['name'].toString(), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
                     if ((_sections[i]['description'] ?? '').toString().isNotEmpty)
-                      _sections[i]['description'].toString(),
-                  ].join(' - '),
-                  style: t.bodySmall,
+                      Text(_sections[i]['description'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    const SizedBox(height: 4),
+                    RkFact(Icons.class_outlined, '${_sections[i]['class_count']} class(es)', color: accentAt(i)),
+                  ]),
                 ),
-                trailing: PopupMenuButton<String>(
-                  enabled: !_busy,
-                  onSelected: (v) => v == 'edit' ? _sectionForm(_sections[i]) : _remove('section', _sections[i]),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
-                ),
-              ),
+                _menuBtn([
+                  rkMenuItem(context, 'edit', Icons.edit_outlined, 'Edit'),
+                  rkMenuItem(context, 'delete', Icons.delete_outline, 'Delete', danger: true),
+                ], (v) => v == 'edit' ? _sectionForm(_sections[i]) : _remove('section', _sections[i])),
+              ]),
             ),
         ],
       ),
@@ -342,52 +329,60 @@ class _SettingsStructureScreenState extends ConsumerState<SettingsStructureScree
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
         children: [
-          PickField<int>(
+          PickCard<int>(
+            label: 'Section',
+            icon: Icons.layers_outlined,
             value: _filterSection ?? 0,
-            decoration: const InputDecoration(labelText: 'Section'),
             items: [
               const DropdownMenuItem(value: 0, child: Text('All sections')),
               for (final s in _sections) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString())),
             ],
             onChanged: (v) => setState(() => _filterSection = (v == null || v == 0) ? null : v),
           ),
-          const SizedBox(height: 8),
-          if (shown.isEmpty)
-            const Padding(padding: EdgeInsets.all(32), child: Center(child: Text('No classes here yet.'))),
+          const SizedBox(height: 12),
+          if (shown.isEmpty) const RkEmpty('No classes here yet.', icon: Icons.class_outlined),
           for (var i = 0; i < shown.length; i++)
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-                leading: AccentIcon(Icons.class_, color: accentAt(i + 1)),
-                title: Text(shown[i]['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(
-                  '${_sectionName(shown[i]['section_id'])} - ${shown[i]['student_count']} students - ${shown[i]['subject_count']} subjects\n'
-                  '${shown[i]['teacher_name'] ?? 'No class teacher'}',
-                  style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            RkCard(
+              padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+              child: Row(children: [
+                RkTile(Icons.class_outlined, color: accentAt(i + 1)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Flexible(child: Text(shown[i]['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16))),
+                      const SizedBox(width: 8),
+                      RkPill(_sectionName(shown[i]['section_id']), accentAt(i + 1)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 14, runSpacing: 4, children: [
+                      RkFact(Icons.people_outline, '${shown[i]['student_count']} students'),
+                      RkFact(Icons.menu_book_outlined, '${shown[i]['subject_count']} subjects'),
+                    ]),
+                    const SizedBox(height: 4),
+                    RkFact(Icons.person_outline, '${shown[i]['teacher_name'] ?? 'No class teacher'}',
+                        color: shown[i]['teacher_name'] == null ? cs.onSurfaceVariant : cs.primary),
+                  ]),
                 ),
-                isThreeLine: true,
-                trailing: PopupMenuButton<String>(
-                  enabled: !_busy,
-                  onSelected: (v) {
-                    if (v == 'edit') _classForm(shown[i]);
-                    if (v == 'subjects') {
-                      setState(() {
-                        _subjectClass = shown[i]['id'] as int;
-                        _tabs.animateTo(2);
-                      });
-                      _loadSubjects();
-                    }
-                    if (v == 'delete') _remove('class', shown[i]);
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'subjects', child: Text('View subjects')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
-                ),
-              ),
+                _menuBtn([
+                  rkMenuItem(context, 'edit', Icons.edit_outlined, 'Edit'),
+                  rkMenuItem(context, 'subjects', Icons.menu_book_outlined, 'View subjects'),
+                  rkMenuItem(context, 'delete', Icons.delete_outline, 'Delete', danger: true),
+                ], (v) {
+                  if (v == 'edit') _classForm(shown[i]);
+                  if (v == 'subjects') {
+                    setState(() {
+                      _subjectClass = shown[i]['id'] as int;
+                      _tabs.animateTo(2);
+                    });
+                    _loadSubjects();
+                  }
+                  if (v == 'delete') _remove('class', shown[i]);
+                }),
+              ]),
             ),
         ],
       ),
@@ -401,11 +396,14 @@ class _SettingsStructureScreenState extends ConsumerState<SettingsStructureScree
         await _loadSubjects();
       },
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
         children: [
-          PickField<int>(
+          PickCard<int>(
+            label: 'Class',
+            icon: Icons.class_outlined,
+            hint: 'Choose a class',
             value: _subjectClass,
-            decoration: const InputDecoration(labelText: 'Class'),
             items: [
               for (final c in _classes)
                 DropdownMenuItem(value: c['id'] as int, child: Text('${_sectionName(c['section_id'])} - ${c['name']}')),
@@ -418,32 +416,31 @@ class _SettingsStructureScreenState extends ConsumerState<SettingsStructureScree
               _loadSubjects();
             },
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           if (_subjectClass == null)
-            const Padding(padding: EdgeInsets.all(32), child: Center(child: Text('Choose a class to see its subjects.')))
+            const RkEmpty('Choose a class to see its subjects.', icon: Icons.menu_book_outlined)
           else if (_loadingSubjects)
             const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
           else if (_subjects.isEmpty)
-            const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: Text('No subjects yet. Tap Add subjects.', textAlign: TextAlign.center)))
-          else
+            const RkEmpty('No subjects yet. Tap Add subjects.', icon: Icons.menu_book_outlined)
+          else ...[
+            RkInfo('${_subjects.length} subject${_subjects.length == 1 ? '' : 's'} in this class', icon: Icons.menu_book_outlined),
+            const SizedBox(height: 12),
             for (var i = 0; i < _subjects.length; i++)
-              Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.fromLTRB(14, 0, 4, 0),
-                  leading: AccentIcon(Icons.menu_book, color: accentAt(i + 2), size: 38),
-                  title: Text(_subjects[i]['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: PopupMenuButton<String>(
-                    enabled: !_busy,
-                    onSelected: (v) => v == 'rename' ? _renameSubject(_subjects[i]) : _remove('subject', _subjects[i]),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'rename', child: Text('Rename')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
-                    ],
-                  ),
-                ),
+              RkCard(
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Row(children: [
+                  RkTile(Icons.menu_book_outlined, color: accentAt(i + 2), size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(_subjects[i]['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                  _menuBtn([
+                    rkMenuItem(context, 'rename', Icons.edit_outlined, 'Rename'),
+                    rkMenuItem(context, 'delete', Icons.delete_outline, 'Delete', danger: true),
+                  ], (v) => v == 'rename' ? _renameSubject(_subjects[i]) : _remove('subject', _subjects[i])),
+                ]),
               ),
+          ],
         ],
       ),
     );
@@ -484,31 +481,29 @@ class _SectionFormState extends State<_SectionForm> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final edit = widget.section != null;
     final what = widget.subject ? 'subject' : 'section';
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(widget.subject ? 'Rename subject' : (edit ? 'Edit section' : 'Add section'),
-              style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 14),
+          RkSheetTop(widget.subject ? Icons.menu_book_outlined : Icons.layers_outlined,
+              widget.subject ? 'Rename subject' : (edit ? 'Edit section' : 'Add section')),
           TextField(
             controller: _name,
             autofocus: true,
             textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-                labelText: '${widget.subject ? 'Subject' : 'Section'} name',
-                hintText: widget.subject ? null : 'Nursery, Primary, JSS'),
+            decoration: rkDeco(context, '${widget.subject ? 'Subject' : 'Section'} name',
+                widget.subject ? Icons.menu_book_outlined : Icons.layers_outlined,
+                hint: widget.subject ? null : 'Nursery, Primary, JSS'),
           ),
           if (!widget.subject) ...[
             const SizedBox(height: 12),
-            TextField(controller: _desc, decoration: const InputDecoration(labelText: 'Description (optional)')),
+            TextField(controller: _desc, decoration: rkDeco(context, 'Description (optional)', Icons.notes_outlined)),
           ],
-          if (_problem != null) ...[const SizedBox(height: 10), ErrorBox(_problem!)],
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: Text(edit || widget.subject ? 'Save $what' : 'Add section')),
+          if (_problem != null) ...[const SizedBox(height: 12), ErrorBox(_problem!)],
+          const SizedBox(height: 20),
+          RkButton(edit || widget.subject ? 'Save $what' : 'Add section', icon: Icons.check, onPressed: _save),
         ]),
       ),
     );
@@ -569,14 +564,14 @@ class _ClassFormState extends State<_ClassForm> {
     final edit = widget.cls != null;
     final arms = _arms.text.split(RegExp(r'[,\s]+')).where((e) => e.isNotEmpty).toList();
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(edit ? 'Edit class' : 'Add class', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 14),
-          PickField<int>(
+          RkSheetTop(Icons.class_outlined, edit ? 'Edit class' : 'Add class'),
+          PickCard<int>(
+            label: 'Section',
+            icon: Icons.layers_outlined,
             value: _section,
-            decoration: const InputDecoration(labelText: 'Section'),
             items: [for (final s in widget.sections) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
             onChanged: (v) => setState(() => _section = v),
           ),
@@ -584,14 +579,14 @@ class _ClassFormState extends State<_ClassForm> {
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-                labelText: 'Class name', hintText: _several ? 'Primary 1' : 'Primary 1A'),
+            decoration: rkDeco(context, 'Class name', Icons.class_outlined, hint: _several ? 'Primary 1' : 'Primary 1A'),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
-          PickField<int>(
+          PickCard<int>(
+            label: 'Class teacher (optional)',
+            icon: Icons.person_outline,
             value: _teacher,
-            decoration: const InputDecoration(labelText: 'Class teacher (optional)'),
             items: [
               const DropdownMenuItem(value: 0, child: Text('No class teacher')),
               for (final tc in widget.teachers) DropdownMenuItem(value: tc['id'] as int, child: Text(tc['name'].toString())),
@@ -611,7 +606,7 @@ class _ClassFormState extends State<_ClassForm> {
               TextField(
                 controller: _arms,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(labelText: 'Arms', hintText: 'A, B, C'),
+                decoration: rkDeco(context, 'Arms', Icons.call_split, hint: 'A, B, C'),
                 onChanged: (_) => setState(() {}),
               ),
               if (arms.isNotEmpty && _name.text.trim().isNotEmpty)
@@ -622,9 +617,9 @@ class _ClassFormState extends State<_ClassForm> {
                 ),
             ],
           ],
-          if (_problem != null) ...[const SizedBox(height: 10), ErrorBox(_problem!)],
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: Text(edit ? 'Save changes' : 'Add')),
+          if (_problem != null) ...[const SizedBox(height: 12), ErrorBox(_problem!)],
+          const SizedBox(height: 20),
+          RkButton(edit ? 'Save changes' : 'Add class', icon: Icons.check, onPressed: _save),
         ]),
       ),
     );
@@ -697,8 +692,8 @@ class _SubjectsFormState extends State<_SubjectsForm> {
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: Text('Add subjects', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: const RkSheetTop(Icons.menu_book_outlined, 'Add subjects'),
           ),
           Expanded(
             child: ListView(padding: const EdgeInsets.symmetric(horizontal: 20), children: [
@@ -707,12 +702,9 @@ class _SubjectsFormState extends State<_SubjectsForm> {
                 minLines: 3,
                 maxLines: 6,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Subjects',
-                  hintText: 'Mathematics, English, Science',
-                  helperText: 'Separate with commas or new lines. A subject a class already has is skipped.',
-                  helperMaxLines: 2,
-                ),
+                decoration: rkDeco(context, 'Subjects', Icons.menu_book_outlined,
+                    hint: 'Mathematics, English, Science',
+                    helper: 'Separate with commas or new lines. A subject a class already has is skipped.'),
               ),
               const SizedBox(height: 16),
               Text('Add to these classes (${_picked.length} chosen)',
@@ -735,13 +727,13 @@ class _SubjectsFormState extends State<_SubjectsForm> {
                     ),
                 ]),
               ],
-              if (_problem != null) ...[const SizedBox(height: 10), ErrorBox(_problem!)],
+              if (_problem != null) ...[const SizedBox(height: 12), ErrorBox(_problem!)],
               const SizedBox(height: 12),
             ]),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-            child: FilledButton(onPressed: _save, child: const Text('Add subjects')),
+            child: RkButton('Add subjects', icon: Icons.check, onPressed: _save),
           ),
         ]),
       ),

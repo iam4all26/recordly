@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'rk_kit.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -81,26 +82,14 @@ class _AssignTeachersScreenState extends ConsumerState<AssignTeachersScreen> {
     }
   }
 
-  Future<bool> _confirm(String title, String body) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Remove')),
-        ],
-      ),
-    );
-    return ok == true;
-  }
+  Future<bool> _confirm(String title, String body) =>
+      rkConfirm(context, title: title, text: body, action: 'Remove', icon: Icons.person_remove_outlined, danger: true);
 
   Future<void> _assign() async {
     final done = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      useSafeArea: true,
       builder: (_) => _AssignSheet(teachers: _teachers, free: _free, sid: _sid!, tid: _tid!),
     );
     if (done == true) _load();
@@ -109,91 +98,149 @@ class _AssignTeachersScreenState extends ConsumerState<AssignTeachersScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final missing = _free.fold<int>(0, (a, c) => a + ((c['subjects'] as List).length));
     return Scaffold(
-      appBar: AppBar(title: const Text('Assign teachers')),
-      floatingActionButton: _loading || _tid == null ? null : FloatingActionButton.extended(onPressed: _assign, icon: const Icon(Icons.person_add_alt), label: const Text('Assign subjects')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
-          PickField<int>(
-            value: _sid,
-            decoration: const InputDecoration(labelText: 'Session'),
-            items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              _sid = v;
-              _tid = null;
-              _load();
-            },
-          ),
-          const SizedBox(height: 10),
-          PickField<int>(
-            value: _tid,
-            decoration: const InputDecoration(labelText: 'Term'),
-            items: [for (final s in _terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              _tid = v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 8),
-          Text('Assigning a teacher also updates this term\'s timetable.', style: t.bodySmall),
-          const SizedBox(height: 8),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _error == null) ...[
-            if (_idle.isNotEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Teachers with no subjects this term (${_idle.length})', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text(_idle.map((e) => '${e['name']}').join(', '), style: t.bodySmall),
-                  ]),
+      floatingActionButton: _loading || _tid == null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _assign,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              icon: const Icon(Icons.person_add_alt),
+              label: const Text('Assign subjects', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+      body: Column(children: [
+        const RkHeader('Assign teachers', subtitle: 'Who teaches which subject each term'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: PickCard<int>(
+                    label: 'Session',
+                    icon: Icons.calendar_month_outlined,
+                    value: _sid,
+                    items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                    onChanged: (v) {
+                      _sid = v;
+                      _tid = null;
+                      _load();
+                    },
+                  ),
                 ),
-              ),
-            if (_free.isNotEmpty)
-              Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${_free.fold<int>(0, (a, c) => a + ((c['subjects'] as List).length))} subject(s) still have no teacher.', style: t.bodySmall)),
-            if (_assigned.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No assignments for this term yet.'))),
-            for (final a in _assigned)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${a['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                          Text('${a['total']} subject(s)', style: t.bodySmall),
-                        ]),
-                      ),
-                      PopupMenuButton<String>(
-                        onSelected: (_) async {
-                          if (await _confirm('Remove all?', 'Remove all of ${a['name']}\'s subjects for this term?')) _remove(_i(a['teacher_id']));
-                        },
-                        itemBuilder: (_) => const [PopupMenuItem(value: 'all', child: Text('Remove all subjects'))],
-                      ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PickCard<int>(
+                    label: 'Term',
+                    icon: Icons.layers_outlined,
+                    value: _tid,
+                    items: [for (final s in _terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                    onChanged: (v) {
+                      _tid = v;
+                      _load();
+                    },
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              const RkInfo("Assigning a teacher also updates this term's timetable."),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _error == null) ...[
+                Row(children: [
+                  _count(Icons.person_pin_outlined, '${_assigned.length}', 'Teachers busy', cs.primary),
+                  const SizedBox(width: 10),
+                  _count(Icons.person_off_outlined, '${_idle.length}', 'No subjects', Colors.orange.shade700),
+                  const SizedBox(width: 10),
+                  _count(Icons.help_outline, '$missing', 'No teacher', missing > 0 ? Colors.red.shade600 : Colors.green.shade600),
+                ]),
+                const SizedBox(height: 14),
+                if (_idle.isNotEmpty)
+                  RkCard(
+                    accent: Colors.orange.shade600,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Teachers with no subjects this term (${_idle.length})', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      Text(_idle.map((e) => '${e['name']}').join(', '), style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                     ]),
-                    for (final c in _maps(a['classes'])) ...[
-                      const SizedBox(height: 8),
-                      Text('${c['class']}', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-                      Wrap(spacing: 6, runSpacing: 0, children: [
-                        for (final s in _maps(c['subjects']))
-                          InputChip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text('${s['name']}'),
-                            onDeleted: () async {
-                              if (await _confirm('Unassign subject?', 'Remove ${s['name']} (${c['class']}) from ${a['name']}?')) _remove(_i(a['teacher_id']), subjectId: _i(s['id']));
-                            },
-                          ),
-                      ]),
-                    ],
-                  ]),
-                ),
-              ),
-          ],
+                  ),
+                if (_assigned.isEmpty) const RkEmpty('No assignments for this term yet.', icon: Icons.person_pin_outlined),
+                for (var n = 0; n < _assigned.length; n++) _teacherCard(_assigned[n], n, t, cs),
+              ],
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _count(IconData icon, String value, String label, Color c) {
+    final t = Theme.of(context).textTheme;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        decoration: BoxDecoration(color: c.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Icon(icon, color: c, size: 22),
+          const SizedBox(height: 4),
+          Text(value, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: c)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: t.labelSmall)),
         ]),
       ),
+    );
+  }
+
+  Widget _teacherCard(Map<String, dynamic> a, int n, TextTheme t, ColorScheme cs) {
+    return RkCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          PersonAvatar(name: '${a['name']}', radius: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${a['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
+              RkFact(Icons.menu_book_outlined, '${a['total']} subject(s)'),
+            ]),
+          ),
+          PopupMenuButton<String>(
+            shape: rkMenuShape(),
+            onSelected: (_) async {
+              if (await _confirm('Remove all?', 'Remove all of ${a['name']}\'s subjects for this term?')) _remove(_i(a['teacher_id']));
+            },
+            itemBuilder: (_) => [rkMenuItem(context, 'all', Icons.delete_outline, 'Remove all subjects', danger: true)],
+          ),
+        ]),
+        for (final c in _maps(a['classes'])) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Icon(Icons.class_outlined, size: 16, color: cs.primary),
+            const SizedBox(width: 6),
+            Text('${c['class']}', style: t.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+          ]),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: Wrap(spacing: 6, runSpacing: 4, children: [
+              for (final s in _maps(c['subjects']))
+                InputChip(
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: cs.primary.withValues(alpha: 0.08),
+                  side: BorderSide.none,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  label: Text('${s['name']}'),
+                  onDeleted: () async {
+                    if (await _confirm('Unassign subject?', 'Remove ${s['name']} (${c['class']}) from ${a['name']}?')) {
+                      _remove(_i(a['teacher_id']), subjectId: _i(s['id']));
+                    }
+                  },
+                ),
+            ]),
+          ),
+        ],
+      ]),
     );
   }
 }
@@ -241,49 +288,60 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.85,
+      initialChildSize: 0.9,
       maxChildSize: 0.95,
       builder: (_, scroll) => Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(20, 8, 20, 12 + MediaQuery.of(context).viewInsets.bottom),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Assign subjects', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          PickField<int>(
+          const RkSheetTop(Icons.person_add_alt, 'Assign subjects', subtitle: 'Pick a teacher, then the subjects'),
+          PickCard<int>(
+            label: 'Teacher',
+            icon: Icons.person_outline,
+            hint: 'Choose a teacher',
             value: _teacher,
-            decoration: const InputDecoration(labelText: 'Teacher'),
             items: [for (final t in widget.teachers) DropdownMenuItem(value: _i(t['id']), child: Text('${t['name']}'))],
             onChanged: (v) => setState(() => _teacher = v),
           ),
-          const SizedBox(height: 8),
-          Text('Subjects without a teacher this term', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 14),
+          const RkSection('Subjects without a teacher this term'),
           Expanded(
             child: widget.free.isEmpty
                 ? const Center(child: Text('Every subject already has a teacher.'))
                 : ListView(controller: scroll, children: [
                     for (final c in widget.free)
-                      ExpansionTile(
-                        tilePadding: EdgeInsets.zero,
-                        title: Text('${c['class']}  (${(c['subjects'] as List).length})', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        children: [
-                          for (final s in _maps(c['subjects']))
-                            CheckboxListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text('${s['name']}'),
-                              value: _picked.contains(_i(s['id'])),
-                              onChanged: (v) => setState(() => v == true ? _picked.add(_i(s['id'])) : _picked.remove(_i(s['id']))),
-                            ),
-                        ],
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: cs.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                        ),
+                        child: Theme(
+                          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                          child: ExpansionTile(
+                            tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+                            leading: const RkTile(Icons.class_outlined, size: 38),
+                            title: Text('${c['class']}  (${(c['subjects'] as List).length})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            children: [
+                              for (final s in _maps(c['subjects']))
+                                CheckboxListTile(
+                                  dense: true,
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                                  title: Text('${s['name']}'),
+                                  value: _picked.contains(_i(s['id'])),
+                                  onChanged: (v) => setState(() => v == true ? _picked.add(_i(s['id'])) : _picked.remove(_i(s['id']))),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                   ]),
           ),
           if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8)],
-          FilledButton(
-            onPressed: _busy ? null : _save,
-            child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text('Assign ${_picked.length} subject(s)'),
-          ),
+          RkButton('Assign ${_picked.length} subject(s)', icon: Icons.check, busy: _busy, onPressed: _save),
         ]),
       ),
     );
