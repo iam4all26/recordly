@@ -221,74 +221,170 @@ class _ManualReceiptsScreenState extends ConsumerState<ManualReceiptsScreen> {
     }
   }
 
-  Widget _amount(String label, TextEditingController c) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: TextField(
-          controller: c,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(labelText: label, helperText: 'Optional. Printed as the amount in words.'),
+  Widget _field(ColorScheme cs, IconData icon, String label, TextEditingController c, {String? prefix, bool optional = false}) => Container(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: cs.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
         ),
+        child: Row(children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: cs.primary, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+              if (optional) TextSpan(text: ' (optional)', style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+            ])),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 104,
+            child: TextField(
+              controller: c,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(prefixText: prefix, isDense: true, hintText: '0', contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11)),
+            ),
+          ),
+        ]),
       );
 
   Widget _button(String kind, String label, IconData icon) {
     final busy = _busyKind == kind;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: FilledButton.icon(
+    return FilledButton.icon(
+      onPressed: _busyKind != null ? null : () => _make(kind),
+      icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(icon),
+      label: Text(busy ? 'Making PDF...' : label),
+    );
+  }
+
+  Widget _sectionButton(String kind, String label) {
+    final busy = _busyKind == kind;
+    return Expanded(
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 6)),
         onPressed: _busyKind != null ? null : () => _make(kind),
-        icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(icon),
-        label: Text(busy ? 'Making PDF...' : label),
+        child: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Text(label, maxLines: 1),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Manual receipts')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Print numbered receipt books to fill in by hand. Put an amount for a section to have it printed on every receipt.', style: t.bodyMedium),
-        const SizedBox(height: 14),
-        _amount('Nursery fees amount', _nursery),
-        _amount('Primary fees amount', _primary),
-        _amount('JSS fees amount', _jss),
-        TextField(
-          controller: _total,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(labelText: 'Total number of receipts'),
-        ),
-        const SizedBox(height: 12),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Print receipt numbers'),
-          subtitle: const Text('Turn off to leave the number blank for writing by hand.'),
-          value: _auto,
-          onChanged: (v) => setState(() => _auto = v),
-        ),
-        if (_auto) ...[
-          TextField(
-            controller: _start,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'Starting receipt number'),
+      body: Column(children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(child: Text('Manual Receipts', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+              ]),
+            ),
           ),
-          const SizedBox(height: 12),
-        ],
-        PickField<int>(
-          value: _perPage,
-          decoration: const InputDecoration(labelText: 'Receipt rows per A4 page (two receipts per row)'),
-          items: [for (final n in [1, 2, 3, 4]) DropdownMenuItem<int>(value: n, child: Text('$n'))],
-          onChanged: (v) => setState(() => _perPage = v ?? 3),
         ),
-        const SizedBox(height: 16),
-        if (_error != null) ErrorBox(_error!),
-        _button('blank', 'Blank receipts PDF', Icons.receipt_long),
-        _button('nursery', 'Nursery PDF', Icons.child_care),
-        _button('primary', 'Primary PDF', Icons.school),
-        _button('jss', 'JSS PDF', Icons.menu_book),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+            Row(children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(18)),
+                child: Icon(Icons.receipt_long_outlined, color: cs.primary, size: 30),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(child: Text('Print numbered receipt books to fill in by hand. Set fee amounts per section.', style: TextStyle(fontSize: 13.5, height: 1.35))),
+            ]),
+            const SizedBox(height: 16),
+            _field(cs, Icons.functions, 'Nursery fees amount', _nursery, prefix: '\u20A6 ', optional: true),
+            _field(cs, Icons.functions, 'Primary fees amount', _primary, prefix: '\u20A6 ', optional: true),
+            _field(cs, Icons.functions, 'JSS fees amount', _jss, prefix: '\u20A6 ', optional: true),
+            const SizedBox(height: 4),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: TextField(
+                  controller: _total,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'Total number of receipts', prefixIcon: Icon(Icons.layers_outlined)),
+                ),
+              ),
+              if (_auto) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _start,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(labelText: 'Starting number', prefixIcon: Icon(Icons.tag)),
+                  ),
+                ),
+              ],
+            ]),
+            const SizedBox(height: 12),
+            PickCard<int>(
+              value: _perPage,
+              label: 'Receipt rows per A4 page',
+              icon: Icons.view_agenda_outlined,
+              items: [for (final n in [1, 2, 3, 4]) DropdownMenuItem<int>(value: n, child: Text(n == 1 ? '1 (two receipts per row)' : '$n (two receipts per row)'))],
+              onChanged: (v) => setState(() => _perPage = v ?? 3),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+              ),
+              child: Row(children: [
+                Icon(Icons.description_outlined, color: cs.primary),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Print receipt numbers', style: TextStyle(fontWeight: FontWeight.w800)),
+                    Text('Turn off to leave the number blank', style: TextStyle(fontSize: 12)),
+                  ]),
+                ),
+                Switch(value: _auto, onChanged: (v) => setState(() => _auto = v)),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            if (_error != null) ErrorBox(_error!),
+            _button('blank', 'Generate Blank Receipts (PDF)', Icons.picture_as_pdf_outlined),
+            const SizedBox(height: 14),
+            Text('Or print for one section', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Row(children: [
+              _sectionButton('nursery', 'Nursery PDF'),
+              const SizedBox(width: 8),
+              _sectionButton('primary', 'Primary PDF'),
+              const SizedBox(width: 8),
+              _sectionButton('jss', 'JSS PDF'),
+            ]),
+          ]),
+        ),
       ]),
     );
   }
