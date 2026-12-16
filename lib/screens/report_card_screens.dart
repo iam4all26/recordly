@@ -57,6 +57,67 @@ Future<String?> _savePdf(WidgetRef ref, Map<String, dynamic> body, String dialog
   }
 }
 
+Widget _rcHeader(BuildContext context, String title, String subtitle, {Widget? trailing}) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          if (trailing != null) trailing,
+        ]),
+      ),
+    ),
+  );
+}
+
+BoxDecoration _rcCard(ColorScheme cs) => BoxDecoration(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+    );
+
+Widget _rcSection(BuildContext context, IconData icon, String title, Widget child) {
+  final cs = Theme.of(context).colorScheme;
+  return Container(
+    margin: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.all(16),
+    decoration: _rcCard(cs),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: cs.primary, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+      ]),
+      const SizedBox(height: 12),
+      child,
+    ]),
+  );
+}
+
 // ------------------------------------------------------------------ Report settings
 
 class ReportSettingsScreen extends ConsumerStatefulWidget {
@@ -257,10 +318,8 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
     final pages = _previews[_previewKeyNow];
     final name = '${_designs.firstWhere((d) => '${d['key']}' == _design, orElse: () => <String, dynamic>{'name': _design})['name']}';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Report sheet design', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-      const SizedBox(height: 4),
-      Text('Tap a design to see a real sample made with your school logo and colour.', style: t.bodySmall),
-      const SizedBox(height: 8),
+      Text('Tap a design to see a real sample made with your school logo and colour.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+      const SizedBox(height: 10),
       LayoutBuilder(builder: (context, c) {
         final w = (c.maxWidth - 10) / 2;
         return Wrap(spacing: 10, runSpacing: 10, children: [
@@ -268,14 +327,15 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
             SizedBox(
               width: w,
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
                 onTap: () => _pickDesign('${d['key']}'),
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: _design == '${d['key']}' ? cs.primary.withValues(alpha: 0.06) : null,
-                    border: Border.all(color: _design == '${d['key']}' ? cs.primary : Theme.of(context).dividerColor, width: _design == '${d['key']}' ? 2.5 : 1),
+                    borderRadius: BorderRadius.circular(16),
+                    color: _design == '${d['key']}' ? cs.primary.withValues(alpha: 0.08) : null,
+                    border: Border.all(
+                        color: _design == '${d['key']}' ? cs.primary : cs.outlineVariant.withValues(alpha: 0.8), width: _design == '${d['key']}' ? 2 : 1),
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Container(
@@ -290,13 +350,13 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
                       Expanded(child: Text('${d['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
                       if ('${d['key']}' == _savedDesign)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: Colors.green.shade100, borderRadius: BorderRadius.circular(20)),
-                          child: Text('In use', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.green.shade800)),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+                          child: const Text('In use', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.green)),
                         ),
                     ]),
                     const SizedBox(height: 4),
-                    Text('${d['desc']}', style: t.bodySmall, maxLines: 4, overflow: TextOverflow.ellipsis),
+                    Text('${d['desc']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 4, overflow: TextOverflow.ellipsis),
                   ]),
                 ),
               ),
@@ -323,9 +383,9 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
         constraints: const BoxConstraints(minHeight: 220),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: cs.primary, width: 2),
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: cs.primary.withValues(alpha: 0.5), width: 1.5),
         ),
         child: _previewLoading
             ? const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
@@ -346,7 +406,7 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
                         ]),
                       ),
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 12),
       FilledButton.icon(
         onPressed: _saving || (_design == _savedDesign && _configured) ? null : _save,
         icon: const Icon(Icons.check),
@@ -394,72 +454,107 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Report settings')),
-      body: RefreshIndicator(
-        onRefresh: () => _load(sessionId: _sid, termId: _tid),
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _error == null) ...[
-            PickField<int>(
-              value: _sid,
-              decoration: const InputDecoration(labelText: 'Session'),
-              items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-              onChanged: (v) => _load(sessionId: v),
-            ),
-            const SizedBox(height: 10),
-            PickField<int>(
-              value: _tid,
-              decoration: const InputDecoration(labelText: 'Term'),
-              items: [for (final s in _terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-              onChanged: (v) => _load(sessionId: _sid, termId: v),
-            ),
-            const SizedBox(height: 12),
-            if (!_configured) const ErrorBox('Not set for this term yet. Fill this in and save before printing report cards.'),
-            if (!_configured) const SizedBox(height: 12),
-            TextField(controller: _days, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Days school open', helperText: 'Used when the term dates cannot give the number')),
-            const SizedBox(height: 10),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Resumption date'),
-              subtitle: Text(_resumption ?? 'Not set'),
-              trailing: const Icon(Icons.calendar_today),
-              onTap: _pickDate,
-            ),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show position'), value: _pos, onChanged: (v) => setState(() => _pos = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show attendance'), value: _att, onChanged: (v) => setState(() => _att = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show practical skills'), value: _psy, onChanged: (v) => setState(() => _psy = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show character traits'), value: _aff, onChanged: (v) => setState(() => _aff = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show passport photo'), value: _pp, onChanged: (v) => setState(() => _pp = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text("Show head teacher's / principal's remark"), value: _head, onChanged: (v) => setState(() => _head = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show next term fees'), value: _fee, onChanged: (v) => setState(() => _fee = v)),
-            const SizedBox(height: 6),
-            PickField<String>(
-              value: _feesPos,
-              decoration: const InputDecoration(labelText: 'Fees and resumption line', helperText: 'Signatures are always the last thing on the page'),
-              items: const [
-                DropdownMenuItem(value: 'bottom', child: Text('At the bottom, above the signatures')),
-                DropdownMenuItem(value: 'top', child: Text('At the top, under the student details')),
+      body: Column(children: [
+        _rcHeader(context, 'Report settings', 'Choose what shows on report sheets for each term.'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _load(sessionId: _sid, termId: _tid),
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _error == null) ...[
+                Row(children: [
+                  Expanded(
+                    child: PickCard<int>(
+                      label: 'Session',
+                      icon: Icons.event_note_outlined,
+                      value: _sid,
+                      items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                      onChanged: (v) => _load(sessionId: v),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PickCard<int>(
+                      label: 'Term',
+                      icon: Icons.calendar_view_week_outlined,
+                      value: _tid,
+                      items: [for (final s in _terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                      onChanged: (v) => _load(sessionId: _sid, termId: v),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                if (!_configured) const ErrorBox('Not set for this term yet. Fill this in and save before printing report cards.'),
+                if (!_configured) const SizedBox(height: 12),
+                _rcSection(
+                  context,
+                  Icons.tune,
+                  'General settings',
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    TextField(
+                        controller: _days,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Days school open', helperText: 'Used when the term dates cannot give the number')),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: _pickDate,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(labelText: 'Resumption date', suffixIcon: Icon(Icons.calendar_today_outlined, size: 20)),
+                        child: Text(_resumption ?? 'Not set'),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show position'), value: _pos, onChanged: (v) => setState(() => _pos = v)),
+                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show attendance'), value: _att, onChanged: (v) => setState(() => _att = v)),
+                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show practical skills'), value: _psy, onChanged: (v) => setState(() => _psy = v)),
+                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show character traits'), value: _aff, onChanged: (v) => setState(() => _aff = v)),
+                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show passport photo'), value: _pp, onChanged: (v) => setState(() => _pp = v)),
+                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text("Show head teacher's / principal's remark"), value: _head, onChanged: (v) => setState(() => _head = v)),
+                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show next term fees'), value: _fee, onChanged: (v) => setState(() => _fee = v)),
+                    const SizedBox(height: 6),
+                    PickCard<String>(
+                      label: 'Fees and resumption line',
+                      icon: Icons.vertical_align_bottom,
+                      value: _feesPos,
+                      items: const [
+                        DropdownMenuItem(value: 'bottom', child: Text('At the bottom, above the signatures')),
+                        DropdownMenuItem(value: 'top', child: Text('At the top, under the student details')),
+                      ],
+                      onChanged: (v) => setState(() => _feesPos = v ?? 'bottom'),
+                    ),
+                    const SizedBox(height: 6),
+                    Text('Signatures are always the last thing on the page.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ]),
+                ),
+                _rcSection(context, Icons.palette_outlined, 'Report sheet design', _designPicker(t)),
+                _rcSection(
+                  context,
+                  Icons.payments_outlined,
+                  'Next term fees by section',
+                  Column(children: [
+                    if (_sections.isEmpty) const Align(alignment: Alignment.centerLeft, child: Text('No sections have been set up yet.')),
+                    for (final s in _sections)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: TextField(
+                            controller: _fees[_i(s['id'])],
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(labelText: '${s['name']}', prefixText: 'NGN ')),
+                      ),
+                  ]),
+                ),
+                FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save settings')),
               ],
-              onChanged: (v) => setState(() => _feesPos = v ?? 'bottom'),
-            ),
-            const SizedBox(height: 16),
-            _designPicker(t),
-            const SizedBox(height: 16),
-            Text('Next term fees by section', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            if (_sections.isEmpty) const Text('No sections have been set up yet.'),
-            for (final s in _sections)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TextField(controller: _fees[_i(s['id'])], keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: '${s['name']}', prefixText: 'NGN ')),
-              ),
-            const SizedBox(height: 8),
-            FilledButton(onPressed: _saving ? null : _save, child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save settings')),
-          ],
-        ]),
-      ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -553,125 +648,197 @@ class _ReportCardsScreenState extends ConsumerState<ReportCardsScreen> {
     if (err != null) _say(context, err);
   }
 
+  String _ini(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReportSettingsScreen()));
+    _fetch();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final problem = _info?['problem'] as String?;
     return Scaffold(
-      appBar: AppBar(title: const Text('Report sheets'), actions: [
-        IconButton(
-          tooltip: 'Report settings',
-          icon: const Icon(Icons.tune),
-          onPressed: () async {
-            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReportSettingsScreen()));
-            _fetch();
-          },
+      body: Column(children: [
+        _rcHeader(
+          context,
+          'Report sheets',
+          'Generate report sheets for a class or one student.',
+          trailing: Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _openSettings,
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.tune, color: Colors.white)),
+            ),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _init(sessionId: _sid),
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              Row(children: [
+                Expanded(
+                  child: PickCard<int>(
+                    label: 'Session',
+                    icon: Icons.event_note_outlined,
+                    value: _sid,
+                    items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                    onChanged: (v) {
+                      _tid = null;
+                      _info = null;
+                      _students = [];
+                      _init(sessionId: v);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PickCard<int>(
+                    label: 'Term',
+                    icon: Icons.calendar_view_week_outlined,
+                    value: _tid,
+                    items: [for (final s in _terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                    onChanged: (v) {
+                      setState(() {
+                        _tid = v;
+                        _info = null;
+                        _students = [];
+                      });
+                      _fetch();
+                    },
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              PickCard<int>(
+                label: 'Class',
+                icon: Icons.class_outlined,
+                value: _cid,
+                items: [for (final c in _classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
+                onChanged: (v) {
+                  setState(() {
+                    _cid = v;
+                    _info = null;
+                    _students = [];
+                  });
+                  _fetch();
+                },
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading || _loadingClass) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && !_loadingClass && _cid == null && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Choose a session, term and class.'))),
+              if (problem != null) ...[
+                ErrorBox(problem),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _openSettings,
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Open report settings'),
+                ),
+              ],
+              if (_info != null && !_loadingClass) ...[
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${(_info!['class'] as Map)['name']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
+                    const SizedBox(height: 4),
+                    Text('${_students.length} students  ·  ${_info!['subject_count']} subjects'),
+                    if (_info!['show_fees'] != false) Text('Next term fee: ${_naira(_info!['next_term_fee'] as num)}'),
+                    Text('Resumption: ${_info!['resumption_date'] ?? 'Not set'}'),
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                if (problem == null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: _rcCard(cs),
+                    child: Column(children: [
+                      SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Leave out students with no scores'),
+                          value: _exclude,
+                          onChanged: (v) => setState(() => _exclude = v)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _mock,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                            labelText: 'Extra students to add to the class size (optional)',
+                            helperText: 'Only changes the "out of" number shown next to positions'),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _busy || _students.isEmpty ? null : _printClass,
+                    icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf),
+                    label: const Text('Save report cards for the whole class (PDF)'),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (_students.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Center(child: Text('No students in this class for this session.'))),
+                for (final s in _students)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: problem != null
+                            ? null
+                            : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                                  builder: (_) => ReportCardPreviewScreen(
+                                      sessionId: _sid!, termId: _tid!, classId: _cid!, studentId: _i(s['id']), exclude: _exclude, mock: int.tryParse(_mock.text.trim()) ?? 0),
+                                )),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                          ),
+                          child: Row(children: [
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundColor: cs.primary.withValues(alpha: 0.12),
+                              child: Text(_ini('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 2),
+                                Text(s['has_scores'] == true ? 'Total ${_n(s['total'])}  ·  Average ${_n(s['average'], 2)}' : 'No scores',
+                                    style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                              ]),
+                            ),
+                            if (s['position'] != null && s['has_scores'] == true)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                                child: Text(_ord(_i(s['position'])), style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary)),
+                              ),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ]),
+          ),
         ),
       ]),
-      body: RefreshIndicator(
-        onRefresh: () => _init(sessionId: _sid),
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          PickField<int>(
-            value: _sid,
-            decoration: const InputDecoration(labelText: 'Session'),
-            items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              _tid = null;
-              _info = null;
-              _students = [];
-              _init(sessionId: v);
-            },
-          ),
-          const SizedBox(height: 10),
-          PickField<int>(
-            value: _tid,
-            decoration: const InputDecoration(labelText: 'Term'),
-            items: [for (final s in _terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              setState(() {
-                _tid = v;
-                _info = null;
-                _students = [];
-              });
-              _fetch();
-            },
-          ),
-          const SizedBox(height: 10),
-          PickField<int>(
-            value: _cid,
-            decoration: const InputDecoration(labelText: 'Class'),
-            items: [for (final c in _classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
-            onChanged: (v) {
-              setState(() {
-                _cid = v;
-                _info = null;
-                _students = [];
-              });
-              _fetch();
-            },
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading || _loadingClass) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && !_loadingClass && _cid == null && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Choose a session, term and class.'))),
-          if (problem != null) ...[
-            ErrorBox(problem),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReportSettingsScreen()));
-                _fetch();
-              },
-              icon: const Icon(Icons.tune),
-              label: const Text('Open report settings'),
-            ),
-          ],
-          if (_info != null && !_loadingClass) ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${(_info!['class'] as Map)['name']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text('${_students.length} students · ${_info!['subject_count']} subjects'),
-                  if (_info!['show_fees'] != false) Text('Next term fee: ${_naira(_info!['next_term_fee'] as num)}'),
-                  Text('Resumption: ${_info!['resumption_date'] ?? 'Not set'}'),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (problem == null) ...[
-              SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Leave out students with no scores'), value: _exclude, onChanged: (v) => setState(() => _exclude = v)),
-              TextField(
-                controller: _mock,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Extra students to add to the class size (optional)', helperText: 'Only changes the "out of" number shown next to positions'),
-              ),
-              const SizedBox(height: 10),
-              FilledButton.icon(
-                onPressed: _busy || _students.isEmpty ? null : _printClass,
-                icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf),
-                label: const Text('Save report cards for the whole class (PDF)'),
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (_students.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Center(child: Text('No students in this class for this session.'))),
-            for (final s in _students)
-              Card(
-                child: ListTile(
-                  onTap: problem != null
-                      ? null
-                      : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                            builder: (_) => ReportCardPreviewScreen(sessionId: _sid!, termId: _tid!, classId: _cid!, studentId: _i(s['id']), exclude: _exclude, mock: int.tryParse(_mock.text.trim()) ?? 0),
-                          )),
-                  title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(s['has_scores'] == true ? 'Total ${_n(s['total'])} · Average ${_n(s['average'], 2)}' : 'No scores'),
-                  trailing: s['position'] != null && s['has_scores'] == true ? Text(_ord(_i(s['position'])), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)) : null,
-                ),
-              ),
-          ],
-        ]),
-      ),
     );
   }
 }
