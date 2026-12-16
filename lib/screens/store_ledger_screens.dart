@@ -29,6 +29,44 @@ Widget _stat(BuildContext context, IconData icon, int accent, String value, Stri
   );
 }
 
+Widget _ldHeader(BuildContext context, String title, String subtitle) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
+String _ldIni(String n) {
+  final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+  if (p.isEmpty) return '?';
+  if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+  return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Student ledger
 // ---------------------------------------------------------------------------------------------------------------
@@ -97,9 +135,10 @@ class _StudentLedgerScreenState extends ConsumerState<StudentLedgerScreen> {
             const SizedBox(height: 4),
             Text(naira(r['amount'] as num), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 12),
-            PickField<String>(
+            PickCard<String>(
+              label: 'Paid by',
+              icon: Icons.payments_outlined,
               value: method,
-              decoration: const InputDecoration(labelText: 'Paid by'),
               items: const [
                 DropdownMenuItem(value: 'cash', child: Text('Cash')),
                 DropdownMenuItem(value: 'transfer', child: Text('Transfer')),
@@ -108,7 +147,11 @@ class _StudentLedgerScreenState extends ConsumerState<StudentLedgerScreen> {
               onChanged: (v) => setS(() => method = v ?? 'cash'),
             ),
             const SizedBox(height: 14),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mark as paid')),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel'))),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mark as paid'))),
+            ]),
           ]),
         ),
       ),
@@ -133,88 +176,145 @@ class _StudentLedgerScreenState extends ConsumerState<StudentLedgerScreen> {
     final rows = _shown;
     final terms = _sessionId == null ? _terms : _terms.where((x) => x['session_id'] == _sessionId).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Student ledger')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
-          Text('What students owe the school outside fees: store credit, hostel, transport and library fines.', style: t.bodyMedium),
-          const SizedBox(height: 12),
-          PickField<String>(
-            value: _status,
-            decoration: const InputDecoration(labelText: 'Show'),
-            items: const [
-              DropdownMenuItem(value: 'unpaid', child: Text('Unpaid debts')),
-              DropdownMenuItem(value: 'paid', child: Text('Paid or settled history')),
-              DropdownMenuItem(value: 'all', child: Text('Everything')),
-            ],
-            onChanged: (v) {
-              _status = v ?? 'unpaid';
-              _load();
-            },
-          ),
-          const SizedBox(height: 12),
-          PickField<int?>(
-            value: _sessionId,
-            decoration: const InputDecoration(labelText: 'Session'),
-            onClear: () {
-              _sessionId = null;
-              _termId = null;
-              _load();
-            },
-            items: [for (final s in _sessions) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              _sessionId = v;
-              _termId = null;
-              _load();
-            },
-          ),
-          const SizedBox(height: 12),
-          PickField<int?>(
-            value: _termId,
-            decoration: const InputDecoration(labelText: 'Term'),
-            onClear: () {
-              _termId = null;
-              _load();
-            },
-            items: [for (final s in terms) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              _termId = v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            decoration: const InputDecoration(labelText: 'Search student, class or type', prefixIcon: Icon(Icons.search)),
-            onChanged: (v) => setState(() => _search = v),
-          ),
-          const SizedBox(height: 14),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading)
-            const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
-          else ...[
-            if (_status != 'paid') _stat(context, Icons.account_balance_wallet, 3, naira(_total), 'Total outstanding (filtered)'),
-            const SizedBox(height: 10),
-            if (rows.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(child: Text(_status == 'unpaid' ? 'No outstanding debts. All accounts are clear.' : 'No records for these filters.', textAlign: TextAlign.center)),
+      body: Column(children: [
+        _ldHeader(context, 'Student ledger', 'What students owe outside fees: store, hostel, transport, library.'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              PickCard<String>(
+                label: 'Show',
+                icon: Icons.filter_list,
+                value: _status,
+                items: const [
+                  DropdownMenuItem(value: 'unpaid', child: Text('Unpaid debts')),
+                  DropdownMenuItem(value: 'paid', child: Text('Paid or settled history')),
+                  DropdownMenuItem(value: 'all', child: Text('Everything')),
+                ],
+                onChanged: (v) {
+                  _status = v ?? 'unpaid';
+                  _load();
+                },
               ),
-            for (final r in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
-                  child: ListTile(
-                    title: Text('${r['student_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(['${r['class_name']}', '${r['type']}: ${r['description']}', '${r['date']}'].where((e) => e.trim().isNotEmpty).join('  |  ')),
-                    trailing: Text(naira(r['amount'] as num), style: TextStyle(fontWeight: FontWeight.w800, color: _status == 'paid' ? cs.primary : cs.error)),
-                    onTap: r['settleable'] == true ? () => _settle(r) : null,
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: PickCard<int?>(
+                    label: 'Session',
+                    icon: Icons.event_note_outlined,
+                    value: _sessionId,
+                    hint: 'All sessions',
+                    items: [
+                      const DropdownMenuItem<int?>(value: null, child: Text('All sessions')),
+                      for (final s in _sessions) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}')),
+                    ],
+                    onChanged: (v) {
+                      _sessionId = v;
+                      _termId = null;
+                      _load();
+                    },
                   ),
                 ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PickCard<int?>(
+                    label: 'Term',
+                    icon: Icons.calendar_view_week_outlined,
+                    value: _termId,
+                    hint: 'All terms',
+                    items: [
+                      const DropdownMenuItem<int?>(value: null, child: Text('All terms')),
+                      for (final s in terms) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}')),
+                    ],
+                    onChanged: (v) {
+                      _termId = v;
+                      _load();
+                    },
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              TextField(
+                decoration: const InputDecoration(labelText: 'Search student, class or type', prefixIcon: Icon(Icons.search)),
+                onChanged: (v) => setState(() => _search = v),
               ),
-            if (rows.any((r) => r['settleable'] == true)) Text('Tap a store or library debt to mark it as paid.', style: t.bodySmall),
-          ],
-        ]),
-      ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading)
+                const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+              else ...[
+                if (_status != 'paid')
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: cs.error.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+                    child: Row(children: [
+                      Icon(Icons.account_balance_wallet_outlined, color: cs.error, size: 26),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(naira(_total), style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.error)),
+                          ),
+                          Text('Total outstanding (filtered)', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                const SizedBox(height: 12),
+                if (rows.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(child: Text(_status == 'unpaid' ? 'No outstanding debts. All accounts are clear.' : 'No records for these filters.', textAlign: TextAlign.center)),
+                  ),
+                for (final r in rows)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: r['settleable'] == true ? () => _settle(r) : null,
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                          ),
+                          child: Row(children: [
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundColor: cs.primary.withValues(alpha: 0.12),
+                              child: Text(_ldIni('${r['student_name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('${r['student_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 2),
+                                Text('${r['class_name']}  ·  ${r['date']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                                Text('${r['type']}: ${r['description']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                              ]),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(naira(r['amount'] as num), style: TextStyle(fontWeight: FontWeight.w800, color: _status == 'paid' ? Colors.green : cs.error)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (rows.any((r) => r['settleable'] == true))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Tap a store or library debt to mark it as paid.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ),
+              ],
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }

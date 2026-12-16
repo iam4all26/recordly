@@ -400,66 +400,99 @@ class _PinFeesScreenState extends ConsumerState<PinFeesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
+    BoxDecoration card() => BoxDecoration(
+          color: cs.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+        );
     return Scaffold(
-      appBar: AppBar(title: const Text('Result PIN fees')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (_error != null) ErrorBox(_error!),
-          if (_sessions.isNotEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Set a PIN fee', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  PickField<int?>(
-                    value: _sessionId,
-                    decoration: const InputDecoration(labelText: 'Session'),
-                    items: _sessions.map((s) => DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
-                    onChanged: (v) => setState(() {
-                      _sessionId = v;
-                      final ts = _termsOfSession;
-                      _termId = ts.isNotEmpty ? (ts.first['id'] as num).toInt() : null;
-                    }),
-                  ),
-                  const SizedBox(height: 12),
-                  PickField<int?>(
-                    value: _termId,
-                    decoration: const InputDecoration(labelText: 'Term'),
-                    items: _termsOfSession.map((s) => DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
-                    onChanged: (v) => setState(() => _termId = v),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _amount,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Fee amount (₦)'),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Save fee'))),
-                ]),
-              ),
-            ),
-          const SizedBox(height: 16),
-          Text('Current fees', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _fees.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(16), child: Text('No PIN fees have been set yet.')),
-          for (final f in _fees)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: ListTile(
-                  title: Text('${f['session']} · ${f['term']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(naira(f['amount'] as num)),
-                  trailing: IconButton(onPressed: _busy ? null : () => _delete(f), icon: const Icon(Icons.delete_outline)),
+      body: Column(children: [
+        _bpHeader(context, 'Result PIN fees', 'Set what parents pay to buy a result PIN for each term.'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              if (_error != null) ErrorBox(_error!),
+              if (_sessions.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: card(),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                        child: Icon(Icons.vpn_key_outlined, color: cs.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      Text('Set a PIN fee', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                    ]),
+                    const SizedBox(height: 14),
+                    PickCard<int?>(
+                      label: 'Session',
+                      icon: Icons.event_note_outlined,
+                      value: _sessionId,
+                      items: _sessions.map((s) => DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
+                      onChanged: (v) => setState(() {
+                        _sessionId = v;
+                        final ts = _termsOfSession;
+                        _termId = ts.isNotEmpty ? (ts.first['id'] as num).toInt() : null;
+                      }),
+                    ),
+                    const SizedBox(height: 10),
+                    PickCard<int?>(
+                      label: 'Term',
+                      icon: Icons.calendar_view_week_outlined,
+                      value: _termId,
+                      items: _termsOfSession.map((s) => DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))).toList(),
+                      onChanged: (v) => setState(() => _termId = v),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _amount,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'Fee amount (₦)'),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Save fee'))),
+                  ]),
                 ),
+              const SizedBox(height: 18),
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 8),
+                child: Text('Current fees', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
               ),
-            ),
-        ]),
-      ),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _fees.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(16), child: Text('No PIN fees have been set yet.')),
+              for (final f in _fees)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+                  decoration: card(),
+                  child: Row(children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                      child: const Icon(Icons.payments_outlined, color: Colors.green),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${f['session']} · ${f['term']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text(naira(f['amount'] as num), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                    IconButton(onPressed: _busy ? null : () => _delete(f), icon: Icon(Icons.delete_outline, color: cs.error)),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
