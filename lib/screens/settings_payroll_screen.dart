@@ -247,21 +247,26 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
         if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        floatingActionButton: addLevel,
         body: Column(children: [
           _header(onDeductions ? 'Deduction rules' : 'Salary levels', onDeductions ? 'Automated payroll deductions' : 'Create and manage salary levels',
               onDeductions ? Icons.rule : Icons.layers_outlined),
           Expanded(child: content),
         ]),
-        bottomNavigationBar: (_loading || _error != null || !onDeductions)
+        bottomNavigationBar: (_loading || _error != null)
             ? null
             : SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: FilledButton(
-                    onPressed: (dirty && !_busy) ? _saveDeductions : null,
-                    child: Text(dirty ? 'Save deductions' : 'No changes'),
-                  ),
+                  child: onDeductions
+                      ? FilledButton(
+                          onPressed: (dirty && !_busy) ? _saveDeductions : null,
+                          child: Text(dirty ? 'Save deductions' : 'No changes'),
+                        )
+                      : FilledButton.icon(
+                          onPressed: _busy ? null : _levelForm,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add salary level'),
+                        ),
                 ),
               ),
       ),
@@ -435,7 +440,7 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, widget.embedded ? 96 : 24),
         children: [
           for (var i = 0; i < _levels.length; i++)
             Container(
