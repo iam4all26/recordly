@@ -581,37 +581,118 @@ class _PrefectsScreenState extends ConsumerState<PrefectsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Prefects')),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _assign, icon: const Icon(Icons.add), label: const Text('Assign prefect')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
-          PickField<int>(
-            value: _sid,
-            decoration: const InputDecoration(labelText: 'Session'),
-            items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}${_i(s['id']) == _currentSid ? ' (current)' : ''}'))],
-            onChanged: (v) {
-              _sid = v;
-              _load();
-            },
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _prefects.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No prefects for this session yet.'))),
-          for (final p in _prefects)
-            Card(
-              child: ListTile(
-                leading: _photo(p['photo_url'] as String?, 44, Icons.person),
-                title: Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${p['role']}  ·  ${p['class'] ?? ''}', style: t.bodySmall),
-                trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _remove(p)),
-              ),
+      body: Column(children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(child: Text('Prefects', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.workspace_premium_outlined, color: Colors.white),
+                ),
+              ]),
             ),
-        ]),
-      ),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), children: [
+              PickCard<int>(
+                value: _sid,
+                label: 'Session',
+                icon: Icons.calendar_month_outlined,
+                items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}${_i(s['id']) == _currentSid ? ' (current)' : ''}'))],
+                onChanged: (v) {
+                  _sid = v;
+                  _load();
+                },
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _prefects.isEmpty && _error == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 36, 16, 16),
+                  child: Column(children: [
+                    Container(
+                      width: 110,
+                      height: 110,
+                      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), shape: BoxShape.circle),
+                      child: Icon(Icons.workspace_premium, size: 58, color: cs.primary),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text('No prefects for this session yet.', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    Text('Assign student leadership roles such as Head Boy, Head Girl and other prefects.', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                  ]),
+                ),
+              for (final p in _prefects)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                  ),
+                  child: Row(children: [
+                    _photo(p['photo_url'] as String?, 48, Icons.person),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${p['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Row(children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                              child: Text('${p['role']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: cs.primary)),
+                            ),
+                          ),
+                          if ('${p['class'] ?? ''}'.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Flexible(child: Text('${p['class']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))),
+                          ],
+                        ]),
+                      ]),
+                    ),
+                    IconButton(icon: Icon(Icons.delete_outline, color: cs.error), onPressed: () => _remove(p)),
+                  ]),
+                ),
+            ]),
+          ),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(onPressed: _assign, icon: const Icon(Icons.add), label: const Text('Assign prefect')),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -679,39 +760,88 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Assign prefect', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text('Roles are added to the current session.', style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 12),
-          PickField<int>(
-            value: _classId,
-            decoration: const InputDecoration(labelText: 'Class'),
-            items: [for (final c in widget.classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
-            onChanged: (v) {
-              setState(() => _classId = v);
-              if (v != null) _loadStudents(v);
-            },
-          ),
-          const SizedBox(height: 10),
-          PickField<int>(
-            value: _studentId,
-            decoration: InputDecoration(labelText: _loadingStudents ? 'Loading students...' : 'Student'),
-            items: [for (final s in _students) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-            onChanged: (v) => setState(() => _studentId = v),
-          ),
-          const SizedBox(height: 10),
-          TextField(controller: _role, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Role', hintText: 'e.g. Head Boy')),
-          const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 0, children: [
-            for (final r in _suggested) ActionChip(label: Text(r), visualDensity: VisualDensity.compact, onPressed: () => setState(() => _role.text = r)),
+          Row(children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+              child: Icon(Icons.groups_outlined, color: cs.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Assign Prefect', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Roles are added to the current session.', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+              ]),
+            ),
           ]),
-          if (_error != null) ...[const SizedBox(height: 8), ErrorBox(_error!)],
+          const SizedBox(height: 16),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: PickCard<int>(
+                value: _classId,
+                label: 'Class',
+                icon: Icons.groups_outlined,
+                hint: 'Class',
+                items: [for (final c in widget.classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
+                onChanged: (v) {
+                  setState(() => _classId = v);
+                  if (v != null) _loadStudents(v);
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PickCard<int>(
+                value: _studentId,
+                label: _loadingStudents ? 'Loading...' : 'Student',
+                icon: Icons.school_outlined,
+                hint: 'Student',
+                items: [for (final s in _students) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                onChanged: (v) => setState(() => _studentId = v),
+              ),
+            ),
+          ]),
           const SizedBox(height: 12),
-          FilledButton(onPressed: _busy ? null : _save, child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Assign')),
+          TextField(
+            controller: _role,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Role', hintText: 'e.g. Head Boy', prefixIcon: Icon(Icons.workspace_premium_outlined)),
+          ),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final r in _suggested)
+              InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setState(() => _role.text = r),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: _role.text == r ? cs.primary.withValues(alpha: 0.14) : cs.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _role.text == r ? cs.primary : cs.outlineVariant),
+                  ),
+                  child: Text(r, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _role.text == r ? cs.primary : cs.onSurface)),
+                ),
+              ),
+          ]),
+          if (_error != null) ...[const SizedBox(height: 10), ErrorBox(_error!)],
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                onPressed: _busy ? null : _save,
+                child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Assign'),
+              ),
+            ),
+          ]),
         ]),
       ),
     );

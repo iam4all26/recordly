@@ -116,7 +116,6 @@ final List<Hub> adminHubs = [
     HubCard('Student logins', 'Rename, move class or reset passwords', Icons.key, () => const StudentLoginsScreen()),
     HubCard('Prefects', 'Appoint and manage prefects', Icons.star, () => const PrefectsScreen()),
     HubCard('Student ID cards', 'Print student ID cards', Icons.badge, () => const StudentIdCardsScreen()),
-    HubCard('Document factory', 'Letter and form templates, printed as PDF', Icons.description_outlined, () => const DocumentsScreen()),
     HubCard('Smart gender sync', 'Fill in student gender from first names', Icons.auto_fix_high, () => const GenderSyncScreen()),
   ]),
   Hub('Staff and payroll', 'Staff accounts, salaries, loans and leave', Icons.badge, [
@@ -162,6 +161,7 @@ final List<Hub> adminHubs = [
   Hub('Academic', 'Sessions, terms, the school calendar and holidays', Icons.calendar_month, [
     HubCard('Session and term', 'Create sessions and set the current term', Icons.calendar_month, () => const SettingsSessionsScreen()),
     HubCard('School calendar and holidays', 'Term dates on a calendar, and school holidays', Icons.event, () => const SettingsCalendarScreen()),
+    HubCard('Document factory', 'Letter and form templates, printed as PDF', Icons.description_outlined, () => const DocumentsScreen()),
   ]),
   Hub('Classes and timetable', 'Classes, subjects, teachers, lessons and timetable', Icons.class_, [
     HubCard('Sections, classes and subjects', 'Set up how the school is organised', Icons.account_tree, () => const SettingsStructureScreen()),
