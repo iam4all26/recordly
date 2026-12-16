@@ -22,6 +22,50 @@ const _starter = '''<p><strong>Ref:</strong> {REG_NO}</p>
 <p>Yours faithfully,</p>
 <p><strong>The Proprietor</strong><br>{SCHOOL_NAME}</p>''';
 
+Widget _dfHeader(BuildContext context, String title, {Widget? trailing}) => CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+            if (trailing != null) trailing,
+          ]),
+        ),
+      ),
+    );
+
+Widget _dfPill(ColorScheme cs, String label, IconData icon, bool on, VoidCallback onTap) => InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: onTap,
+      child: Container(
+        height: 42,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(
+          color: on ? cs.primary : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 17, color: on ? cs.onPrimary : cs.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: on ? cs.onPrimary : cs.onSurface))),
+        ]),
+      ),
+    );
+
 /// Document Factory: build letter and form templates, then print them as PDF for one person, a class or numbered forms.
 class DocumentsScreen extends ConsumerStatefulWidget {
   const DocumentsScreen({super.key});
@@ -30,7 +74,8 @@ class DocumentsScreen extends ConsumerStatefulWidget {
   ConsumerState<DocumentsScreen> createState() => _DocumentsScreenState();
 }
 
-class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
+class _DocumentsScreenState extends ConsumerState<DocumentsScreen> with SingleTickerProviderStateMixin {
+  late final TabController _tab = TabController(length: 2, vsync: this);
   List<Map<String, dynamic>> _templates = [], _classes = [];
   List<String> _tags = [];
   bool _loading = true;
@@ -40,6 +85,12 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -65,36 +116,125 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     if (saved == true) _load();
   }
 
+  Future<void> _deleteTemplate(Map<String, dynamic> t) async {
+    final cs = Theme.of(context).colorScheme;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(color: cs.error.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Icon(Icons.delete_outline, color: cs.error, size: 30),
+            ),
+            const SizedBox(height: 14),
+            const Text('Delete template?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text('Delete "${t['title']}"? This cannot be undone.', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 20),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel'))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Delete'),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (yes != true) return;
+    try {
+      await ref.read(appProvider.notifier).authed('POST', 'documents/templates/delete', body: {'id': t['id']});
+      _load();
+    } on ApiException catch (e) {
+      if (mounted) _say(context, e.message);
+    } catch (_) {
+      if (mounted) _say(context, 'Could not delete. Check your connection.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Document factory'), bottom: const TabBar(tabs: [Tab(text: 'Generate'), Tab(text: 'Templates')])),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : TabBarView(children: [
-                _GenerateTab(templates: _templates, classes: _classes, error: _error),
-                RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
-                    if (_error != null) ErrorBox(_error!),
-                    FilledButton(onPressed: () => _edit(), child: const Text('New template')),
-                    const SizedBox(height: 12),
-                    if (_templates.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No templates yet.'))),
-                    for (final t in _templates)
-                      Card(
-                        child: ListTile(
-                          title: Text('${t['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text(_catNames['${t['category']}'] ?? '${t['category']}'),
-                          trailing: const Icon(Icons.edit),
-                          onTap: () => _edit((t['id'] as num).toInt()),
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: Column(children: [
+        _dfHeader(context, 'Document Factory'),
+        TabBar(
+          controller: _tab,
+          indicatorColor: cs.primary,
+          labelColor: cs.primary,
+          unselectedLabelColor: cs.onSurfaceVariant,
+          labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+          tabs: const [
+            Tab(icon: Icon(Icons.description_outlined, size: 20), text: 'Generate', iconMargin: EdgeInsets.only(bottom: 2)),
+            Tab(icon: Icon(Icons.school_outlined, size: 20), text: 'Templates', iconMargin: EdgeInsets.only(bottom: 2)),
+          ],
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : TabBarView(controller: _tab, children: [
+                  _GenerateTab(templates: _templates, classes: _classes, error: _error),
+                  RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+                      if (_error != null) ErrorBox(_error!),
+                      FilledButton.icon(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('New template')),
+                      const SizedBox(height: 14),
+                      if (_templates.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('No templates yet.', style: TextStyle(color: cs.onSurfaceVariant)))),
+                      for (final t in _templates)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          decoration: BoxDecoration(
+                            color: cs.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () => _edit((t['id'] as num).toInt()),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+                              child: Row(children: [
+                                Container(
+                                  width: 46,
+                                  height: 46,
+                                  decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                                  child: Icon(Icons.description_outlined, color: cs.primary),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text('${t['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                    Text(_catNames['${t['category']}'] ?? '${t['category']}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                                  ]),
+                                ),
+                                Icon(Icons.edit_outlined, color: cs.primary, size: 20),
+                                PopupMenuButton<String>(
+                                  onSelected: (v) => v == 'edit' ? _edit((t['id'] as num).toInt()) : _deleteTemplate(t),
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                                  ],
+                                ),
+                              ]),
+                            ),
+                          ),
                         ),
-                      ),
-                  ]),
-                ),
-              ]),
-      ),
+                    ]),
+                  ),
+                ]),
+        ),
+      ]),
     );
   }
 }
@@ -185,12 +325,14 @@ class _GenerateTabState extends ConsumerState<_GenerateTab> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    final cs = Theme.of(context).colorScheme;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
       if (widget.error != null) ErrorBox(widget.error!),
-      PickField<int?>(
+      PickCard<int?>(
         value: _templateId,
-        decoration: const InputDecoration(labelText: 'Template'),
+        label: 'Template',
+        icon: Icons.description_outlined,
+        hint: 'Choose a template',
         items: [
           for (final x in widget.templates)
             DropdownMenuItem<int?>(value: (x['id'] as num).toInt(), child: Text('${x['title']}  (${_catNames['${x['category']}'] ?? x['category']})', overflow: TextOverflow.ellipsis)),
@@ -210,71 +352,110 @@ class _GenerateTabState extends ConsumerState<_GenerateTab> {
         }),
       ),
       const SizedBox(height: 14),
-      SegmentedButton<String>(
-        segments: const [
-          ButtonSegment(value: 'single', label: Text('Person')),
-          ButtonSegment(value: 'class', label: Text('Class')),
-          ButtonSegment(value: 'sequence', label: Text('Forms')),
-        ],
-        selected: {_mode},
-        onSelectionChanged: (s) => setState(() => _mode = s.first),
-      ),
-      const SizedBox(height: 14),
+      Row(children: [
+        Expanded(child: _dfPill(cs, 'Person', Icons.person_outline, _mode == 'single', () => setState(() => _mode = 'single'))),
+        const SizedBox(width: 8),
+        Expanded(child: _dfPill(cs, 'Class', Icons.groups_outlined, _mode == 'class', () => setState(() => _mode = 'class'))),
+        const SizedBox(width: 8),
+        Expanded(child: _dfPill(cs, 'Forms', Icons.assignment_outlined, _mode == 'sequence', () => setState(() => _mode = 'sequence'))),
+      ]),
+      const SizedBox(height: 12),
       if (_mode == 'single') ...[
-        SegmentedButton<String>(
-          segments: const [ButtonSegment(value: 'student', label: Text('Student')), ButtonSegment(value: 'staff', label: Text('Staff'))],
-          selected: {_type},
-          onSelectionChanged: (s) => setState(() {
-            _type = s.first;
-            _targetId = null;
-            _found = [];
-          }),
-        ),
-        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: _dfPill(cs, 'Student', Icons.school_outlined, _type == 'student', () => setState(() {
+                  _type = 'student';
+                  _targetId = null;
+                  _found = [];
+                })),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _dfPill(cs, 'Staff', Icons.badge_outlined, _type == 'staff', () => setState(() {
+                  _type = 'staff';
+                  _targetId = null;
+                  _found = [];
+                })),
+          ),
+        ]),
+        const SizedBox(height: 12),
         if (_targetId != null)
-          Card(child: ListTile(title: Text(_targetName, style: const TextStyle(fontWeight: FontWeight.w700)), trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _targetId = null)))),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+            decoration: BoxDecoration(
+              color: cs.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
+            ),
+            child: Row(children: [
+              Icon(Icons.check_circle, color: cs.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text(_targetName, style: const TextStyle(fontWeight: FontWeight.w800))),
+              IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _targetId = null)),
+            ]),
+          ),
         if (_targetId == null) ...[
           TextField(
             controller: _find,
-            decoration: InputDecoration(labelText: _type == 'student' ? 'Find student by name or reg number' : 'Find staff by name', suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _search)),
+            decoration: InputDecoration(
+              hintText: _type == 'student' ? 'Find student by name or reg no...' : 'Find staff by name...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _search),
+            ),
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _search(),
           ),
           for (final p in _found)
-            ListTile(
-              dense: true,
-              title: Text('${p['name']}'),
-              subtitle: Text('${p['extra']}  ${p['sub']}'.trim()),
-              onTap: () => setState(() {
-                _targetId = (p['id'] as num).toInt();
-                _targetName = '${p['name']}';
-                _found = [];
-              }),
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+              ),
+              child: ListTile(
+                dense: true,
+                title: Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${p['extra']}  ${p['sub']}'.trim()),
+                onTap: () => setState(() {
+                  _targetId = (p['id'] as num).toInt();
+                  _targetName = '${p['name']}';
+                  _found = [];
+                }),
+              ),
             ),
         ],
       ] else if (_mode == 'class') ...[
-        PickField<int?>(
+        PickCard<int?>(
           value: _classId,
-          decoration: const InputDecoration(labelText: 'Class'),
+          label: 'Class',
+          icon: Icons.groups_outlined,
+          hint: 'Choose a class',
           items: [for (final c in widget.classes) DropdownMenuItem<int?>(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))],
           onChanged: (v) => setState(() => _classId = v),
         ),
-        const SizedBox(height: 6),
-        Text('One page for every active student in the class (up to 200).', style: t.bodySmall),
+        const SizedBox(height: 8),
+        Text('One page for every active student in the class (up to 200).', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
       ] else ...[
         TextField(controller: _prefix, decoration: const InputDecoration(labelText: 'Number prefix, for example ADM/26/')),
         const SizedBox(height: 10),
-        TextField(controller: _start, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'First number')),
-        const SizedBox(height: 10),
-        TextField(controller: _end, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Last number (100 forms at most)')),
+        Row(children: [
+          Expanded(child: TextField(controller: _start, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'First number'))),
+          const SizedBox(width: 10),
+          Expanded(child: TextField(controller: _end, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Last number'))),
+        ]),
         const SizedBox(height: 10),
         TextField(controller: _pad, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Digits (4 gives 0001)')),
-        const SizedBox(height: 6),
-        Text('Blank forms with a number on each, to be filled in by hand.', style: t.bodySmall),
+        const SizedBox(height: 8),
+        Text('Blank forms with a number on each, to be filled in by hand. 100 forms at most.', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
       ],
       const SizedBox(height: 16),
       if (_error != null) ErrorBox(_error!),
-      FilledButton(onPressed: _busy ? null : _go, child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Create PDF')),
+      FilledButton.icon(
+        onPressed: _busy ? null : _go,
+        icon: _busy ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf_outlined),
+        label: const Text('Create PDF'),
+      ),
     ]);
   }
 }
@@ -351,15 +532,38 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
   }
 
   Future<void> _delete() async {
+    final cs = Theme.of(context).colorScheme;
     final yes = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete template?'),
-        content: Text('Delete "${_title.text}"? This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(color: cs.error.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Icon(Icons.delete_outline, color: cs.error, size: 30),
+            ),
+            const SizedBox(height: 14),
+            const Text('Delete template?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text('Delete "${_title.text}"? This cannot be undone.', textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 20),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel'))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Delete'),
+                ),
+              ),
+            ]),
+          ]),
+        ),
       ),
     );
     if (yes != true) return;
@@ -375,44 +579,83 @@ class _TemplateEditorState extends ConsumerState<_TemplateEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.id == null ? 'New template' : 'Edit template')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title')),
-              const SizedBox(height: 12),
-              PickField<String>(
-                value: _cat,
-                decoration: const InputDecoration(labelText: 'Made for'),
-                items: [for (final e in _catNames.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-                onChanged: (v) => setState(() => _cat = v ?? 'student'),
-              ),
-              const SizedBox(height: 12),
-              Text('Tap a tag to put it where the cursor is. It is replaced with the real value when the PDF is made.', style: t.bodySmall),
-              const SizedBox(height: 6),
-              Wrap(spacing: 6, runSpacing: 4, children: [for (final tag in widget.tags) ActionChip(label: Text(tag), onPressed: () => _insert(tag))]),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _body,
-                minLines: 12,
-                maxLines: 30,
-                keyboardType: TextInputType.multiline,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                decoration: const InputDecoration(labelText: 'Document text (simple HTML: p, strong, br, table, h3)', alignLabelWithHint: true),
-              ),
-              const SizedBox(height: 8),
-              if (_body.text.trim().isEmpty)
-                OutlinedButton(onPressed: () => setState(() => _body.text = _starter), child: const Text('Start from a simple letter')),
-              const SizedBox(height: 12),
-              if (_error != null) ErrorBox(_error!),
-              FilledButton(onPressed: _busy ? null : _save, child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save template')),
-              if (widget.id != null) ...[
-                const SizedBox(height: 8),
-                OutlinedButton(onPressed: _busy ? null : _delete, child: const Text('Delete template')),
-              ],
-            ]),
+      body: Column(children: [
+        _dfHeader(context, widget.id == null ? 'New Template' : 'Edit Template'),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+                  TextField(
+                    controller: _title,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Title', prefixIcon: Icon(Icons.description_outlined)),
+                  ),
+                  const SizedBox(height: 12),
+                  PickCard<String>(
+                    value: _cat,
+                    label: 'Made for',
+                    icon: Icons.groups_outlined,
+                    items: [for (final e in _catNames.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+                    onChanged: (v) => setState(() => _cat = v ?? 'student'),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    Text('Available tags', style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary)),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text('(tap to insert)', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant))),
+                  ]),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final tag in widget.tags)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => _insert(tag),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: cs.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: cs.primary.withValues(alpha: 0.3)),
+                          ),
+                          child: Text(tag, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cs.primary)),
+                        ),
+                      ),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text('A tag is replaced with the real value when the PDF is made.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _body,
+                    minLines: 12,
+                    maxLines: 30,
+                    keyboardType: TextInputType.multiline,
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                    decoration: const InputDecoration(labelText: 'Document text (HTML)', helperText: 'Simple HTML: p, strong, br, table, h3', alignLabelWithHint: true),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_body.text.trim().isEmpty)
+                    OutlinedButton(onPressed: () => setState(() => _body.text = _starter), child: const Text('Start from a simple letter')),
+                  const SizedBox(height: 12),
+                  if (_error != null) ErrorBox(_error!),
+                  FilledButton.icon(
+                    onPressed: _busy ? null : _save,
+                    icon: _busy ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined),
+                    label: const Text('Save changes'),
+                  ),
+                  if (widget.id != null) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: _busy ? null : _delete,
+                      style: TextButton.styleFrom(foregroundColor: cs.error),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Delete template'),
+                    ),
+                  ],
+                ]),
+        ),
+      ]),
     );
   }
 }
