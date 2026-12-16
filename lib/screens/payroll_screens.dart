@@ -57,6 +57,104 @@ Color _statusColor(String s) => s == 'paid' ? Colors.green.shade700 : (s == 'pro
 
 // ───────────────────── Run payroll and Payroll details ─────────────────────
 
+String _pIni(String n) {
+  final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+  if (p.isEmpty) return '?';
+  if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+  return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+}
+
+Widget _pHeader(BuildContext context, String title, String subtitle, {Widget? trailing}) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          if (trailing != null) trailing,
+        ]),
+      ),
+    ),
+  );
+}
+
+BoxDecoration _pCard(ColorScheme cs) => BoxDecoration(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+    );
+
+Widget _pTile(ColorScheme cs, IconData icon, Color c, String value, String label) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+        decoration: BoxDecoration(color: c.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Icon(icon, color: c, size: 22),
+          const SizedBox(height: 6),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+          const SizedBox(height: 2),
+          Text(label, textAlign: TextAlign.center, maxLines: 1, style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant)),
+        ]),
+      ),
+    );
+
+Future<bool> _confirmRounded(BuildContext context, {required IconData icon, required String title, required String body, String yes = 'Yes, continue', bool danger = false}) async {
+  final cs = Theme.of(context).colorScheme;
+  final c = danger ? cs.error : cs.primary;
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (d) => Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(color: c.withValues(alpha: 0.12), shape: BoxShape.circle),
+            child: Icon(icon, color: c, size: 30),
+          ),
+          const SizedBox(height: 14),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text(body, textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13.5)),
+          const SizedBox(height: 20),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                style: danger ? FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError) : null,
+                onPressed: () => Navigator.pop(d, true),
+                child: Text(yes),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    ),
+  );
+  return r == true;
+}
+
 /// One screen, two modes. [runMode] adds Generate, Mark paid and Delete. Without it the list is read-only and opens pay slips.
 class PayrollScreen extends ConsumerStatefulWidget {
   final bool runMode;
@@ -70,7 +168,6 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   List<Map<String, dynamic>> _sessions = [], _terms = [], _records = [], _months = [], _staff = [];
   int? _sessionId, _termId, _month = 1, _staffId;
   DateTime _start = DateTime.now(), _end = DateTime.now();
-  final Set<int> _picked = {};
   bool _loading = true, _busy = false, _first = true;
   String? _error;
 
@@ -111,7 +208,6 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
         final ts = _termsOfSession;
         _termId = ts.isNotEmpty ? _i(ts.first['id']) : null;
       }
-      _picked.removeWhere((id) => !_records.any((r) => _i(r['id']) == id));
     } on ApiException catch (e) {
       _error = e.message;
     } catch (_) {
@@ -138,8 +234,12 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     if (_sessionId == null || _termId == null || _month == null) return _say(context, 'Choose a term and a month.');
     if (_end.isBefore(_start)) return _say(context, 'The end date is before the start date.');
     final who = _staffId == null ? 'everyone with a salary' : '${_staff.firstWhere((s) => _i(s['id']) == _staffId)['name']}';
-    final ok = await _confirm(context, 'Generate payroll',
-        'Calculate month $_month pay for $who from ${_iso(_start)} to ${_iso(_end)}? Existing unpaid records for those staff are replaced. Loan repayments due and pending deductions will be taken.');
+    final ok = await _confirmRounded(
+      context,
+      icon: Icons.calculate_outlined,
+      title: 'Generate payroll?',
+      body: 'Calculate Month $_month pay for $who from ${_iso(_start)} to ${_iso(_end)}?\n\nExisting unpaid records will be replaced. Loan repayments and pending deductions will be taken.',
+    );
     if (!ok) return;
     await _post('payroll/generate', {
       'session_id': _sessionId,
@@ -151,149 +251,331 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     });
   }
 
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final run = widget.runMode;
+    return Scaffold(
+      body: Column(children: [
+        _pHeader(
+          context,
+          run ? 'Run payroll' : 'Payroll details',
+          run ? 'Generate salaries for a term and month' : 'Review each staff pay slip',
+          trailing: run
+              ? null
+              : Container(
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+                  child: PdfButton(
+                    path: 'payroll/pdf',
+                    dialogTitle: 'Save payroll schedule',
+                    enabled: _sessionId != null && _termId != null,
+                    query: () => {'session_id': _sessionId, 'term_id': _termId},
+                  ),
+                ),
+        ),
+        if (_busy) const LinearProgressIndicator(minHeight: 3),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              if (_error != null) ErrorBox(_error!),
+              if (_sessions.isNotEmpty) ...[
+                PickCard<int?>(
+                  value: _sessionId,
+                  label: 'Session',
+                  icon: Icons.calendar_month_outlined,
+                  items: _sessions.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
+                  onChanged: (v) {
+                    _sessionId = v;
+                    final ts = _termsOfSession;
+                    _termId = ts.isNotEmpty ? _i(ts.first['id']) : null;
+                    setState(() {});
+                    _load();
+                  },
+                ),
+                const SizedBox(height: 10),
+                PickCard<int?>(
+                  value: _termId,
+                  label: 'Term',
+                  icon: Icons.layers_outlined,
+                  items: _termsOfSession.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
+                  onChanged: (v) {
+                    setState(() => _termId = v);
+                    _load();
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (run && _sessions.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: _pCard(cs),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Generate payroll', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 12),
+                    PickCard<int?>(
+                      value: _month,
+                      label: 'Month',
+                      icon: Icons.event_outlined,
+                      items: [1, 2, 3].map((m) => DropdownMenuItem<int?>(value: m, child: Text('Month $m'))).toList(),
+                      onChanged: (v) => setState(() => _month = v),
+                    ),
+                    const SizedBox(height: 10),
+                    _DateField(label: 'Pay period starts', value: _start, onChanged: (d) => setState(() => _start = d)),
+                    const SizedBox(height: 10),
+                    _DateField(label: 'Pay period ends', value: _end, onChanged: (d) => setState(() => _end = d)),
+                    const SizedBox(height: 10),
+                    PickCard<int?>(
+                      value: _staffId,
+                      label: 'Staff',
+                      icon: Icons.groups_outlined,
+                      items: [
+                        const DropdownMenuItem<int?>(value: null, child: Text('Everyone with a salary')),
+                        ..._staff.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))),
+                      ],
+                      onChanged: (v) => setState(() => _staffId = v),
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _generate,
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Generate payroll'),
+                    ),
+                  ]),
+                ),
+              const SizedBox(height: 18),
+              if (_months.isNotEmpty)
+                Text('Payroll records', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: cs.onSurface)),
+              const SizedBox(height: 8),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _records.isEmpty && _error == null)
+                Padding(padding: const EdgeInsets.all(20), child: Center(child: Text('No payroll for this term yet.', style: TextStyle(color: cs.onSurfaceVariant)))),
+              for (final m in _months)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(
+                          builder: (_) => PayrollMonthScreen(
+                            sessionId: _sessionId,
+                            termId: _termId,
+                            month: _i(m['month']),
+                            subtitle: '${_sessions.where((s) => _i(s['id']) == _sessionId).map((s) => s['name']).join()} · ${_termsOfSession.where((s) => _i(s['id']) == _termId).map((s) => s['name']).join()}',
+                            runMode: run,
+                          ),
+                        ))
+                        .then((_) => _load(quiet: true)),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: _pCard(cs),
+                      child: Row(children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                          child: Icon(Icons.receipt_long_outlined, color: cs.primary),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Month ${m['month']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                            Text('${m['count']} staff · ${m['paid']} paid', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                          ]),
+                        ),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text(naira(m['net'] as num), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1E9E5A))),
+                          Text('Net payable', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                        ]),
+                        Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                      ]),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+// ───────────────────────── Payroll - Month ─────────────────────────
+
+/// One month of payroll: totals, Mark month paid, Delete month and a row for each staff member.
+class PayrollMonthScreen extends ConsumerStatefulWidget {
+  final int? sessionId, termId;
+  final int month;
+  final String subtitle;
+  final bool runMode;
+  const PayrollMonthScreen({super.key, required this.sessionId, required this.termId, required this.month, required this.subtitle, required this.runMode});
+
+  @override
+  ConsumerState<PayrollMonthScreen> createState() => _PayrollMonthScreenState();
+}
+
+class _PayrollMonthScreenState extends ConsumerState<PayrollMonthScreen> {
+  List<Map<String, dynamic>> _records = [];
+  Map<String, dynamic>? _m;
+  bool _loading = true, _busy = false;
+  String? _error;
+
+  AppController get _ctrl => ref.read(appProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load({bool quiet = false}) async {
+    setState(() {
+      if (!quiet) _loading = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'payroll', query: {
+        if (widget.sessionId != null) 'session_id': widget.sessionId,
+        if (widget.termId != null) 'term_id': widget.termId,
+      }) as Map);
+      _records = _maps(d['records']).where((r) => _i(r['month']) == widget.month).toList();
+      final ms = _maps(d['months']).where((x) => _i(x['month']) == widget.month).toList();
+      _m = ms.isEmpty ? null : ms.first;
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'Could not load. Check your connection.';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _post(String path, Map<String, dynamic> body) async {
+    setState(() => _busy = true);
+    try {
+      final r = Map<String, dynamic>.from(await _ctrl.authed('POST', path, body: body) as Map);
+      if (mounted) _say(context, '${r['message'] ?? 'Done.'}');
+      await _load(quiet: true);
+    } on ApiException catch (e) {
+      if (mounted) _say(context, e.message);
+    } catch (_) {
+      if (mounted) _say(context, 'Could not complete. Check your connection.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _markMonthPaid() async {
+    final ok = await _confirmRounded(context,
+        icon: Icons.check_circle_outline,
+        title: 'Mark month ${widget.month} paid?',
+        body: 'Every processed record for month ${widget.month} will be marked as paid. Do this after you have transferred the money.');
+    if (ok) await _post('payroll/mark-paid', {'all': true, 'session_id': widget.sessionId, 'term_id': widget.termId, 'month': widget.month});
+  }
+
+  Future<void> _deleteMonth() async {
+    final ok = await _confirmRounded(context,
+        icon: Icons.delete_outline,
+        danger: true,
+        yes: 'Delete',
+        title: 'Delete month ${widget.month}?',
+        body: 'All unpaid payroll records for month ${widget.month} will be deleted. Loans and deductions they used go back to pending. Paid records are kept.');
+    if (ok) await _post('payroll/delete', {'all': true, 'session_id': widget.sessionId, 'term_id': widget.termId, 'month': widget.month});
+  }
+
   Future<void> _markPaid(Map<String, dynamic> r) async {
-    final ok = await _confirm(context, 'Mark as paid', 'Mark ${r['staff']}\'s pay (${naira(r['net'] as num)}) as paid? Do this after you have transferred the money.');
+    final ok = await _confirmRounded(context,
+        icon: Icons.check_circle_outline,
+        title: 'Mark as paid?',
+        body: '${r['staff']}\'s pay (${naira(r['net'] as num)}) will be marked as paid. Do this after you have transferred the money.');
     if (ok) await _post('payroll/mark-paid', {'id': r['id']});
-  }
-
-  Future<void> _markMonthPaid(int month) async {
-    final ok = await _confirm(context, 'Mark month $month paid', 'Mark every processed record for month $month as paid? Do this after you have transferred the money.');
-    if (ok) await _post('payroll/mark-paid', {'all': true, 'session_id': _sessionId, 'term_id': _termId, 'month': month});
-  }
-
-  Future<void> _deleteSelected() async {
-    final ok = await _confirm(context, 'Delete records', 'Delete ${_picked.length} record(s)? Loan repayments and deductions they used go back to pending. Paid records are kept.');
-    if (ok) await _post('payroll/delete', {'ids': _picked.toList()});
-  }
-
-  Future<void> _deleteMonth(int month) async {
-    final ok = await _confirm(context, 'Delete month $month', 'Delete ALL unpaid payroll records for month $month? Loans and deductions they used go back to pending. Paid records are kept.');
-    if (ok) await _post('payroll/delete', {'all': true, 'session_id': _sessionId, 'term_id': _termId, 'month': month});
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final run = widget.runMode;
+    final m = _m;
+    num v(String k) => (m?[k] as num?) ?? 0;
     return Scaffold(
-      appBar: AppBar(title: Text(run ? 'Run payroll' : 'Payroll details'), actions: [
-        if (!run)
-          PdfButton(
-            path: 'payroll/pdf',
-            dialogTitle: 'Save payroll schedule',
-            enabled: _sessionId != null && _termId != null,
-            query: () => {'session_id': _sessionId, 'term_id': _termId},
-          ),
-        if (run && _picked.isNotEmpty) IconButton(tooltip: 'Delete selected', onPressed: _busy ? null : _deleteSelected, icon: const Icon(Icons.delete_outline)),
-      ]),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (_error != null) ErrorBox(_error!),
-          if (_sessions.isNotEmpty) ...[
-            PickField<int?>(
-              value: _sessionId,
-              decoration: const InputDecoration(labelText: 'Session'),
-              items: _sessions.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
-              onChanged: (v) {
-                _sessionId = v;
-                final ts = _termsOfSession;
-                _termId = ts.isNotEmpty ? _i(ts.first['id']) : null;
-                setState(() {});
-                _load();
-              },
-            ),
-            const SizedBox(height: 12),
-            PickField<int?>(
-              value: _termId,
-              decoration: const InputDecoration(labelText: 'Term'),
-              items: _termsOfSession.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))).toList(),
-              onChanged: (v) {
-                setState(() => _termId = v);
-                _load();
-              },
-            ),
-            const SizedBox(height: 16),
-          ],
-          if (run && _sessions.isNotEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Generate payroll', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  PickField<int?>(
-                    value: _month,
-                    decoration: const InputDecoration(labelText: 'Month'),
-                    items: [1, 2, 3].map((m) => DropdownMenuItem<int?>(value: m, child: Text('Month $m'))).toList(),
-                    onChanged: (v) => setState(() => _month = v),
-                  ),
-                  const SizedBox(height: 12),
-                  _DateField(label: 'Pay period starts', value: _start, onChanged: (d) => setState(() => _start = d)),
-                  const SizedBox(height: 12),
-                  _DateField(label: 'Pay period ends', value: _end, onChanged: (d) => setState(() => _end = d)),
-                  const SizedBox(height: 12),
-                  PickField<int?>(
-                    value: _staffId,
-                    decoration: const InputDecoration(labelText: 'Staff'),
-                    items: [
-                      const DropdownMenuItem<int?>(value: null, child: Text('Everyone with a salary')),
-                      ..._staff.map((s) => DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))),
-                    ],
-                    onChanged: (v) => setState(() => _staffId = v),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _generate, child: const Text('Generate payroll'))),
+      body: Column(children: [
+        _pHeader(context, 'Payroll - Month ${widget.month}', widget.subtitle),
+        if (_busy) const LinearProgressIndicator(minHeight: 3),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (m != null) ...[
+                Row(children: [
+                  _pTile(cs, Icons.groups_outlined, const Color(0xFF1E9E5A), '${v('count').toInt()}', 'Staff'),
+                  const SizedBox(width: 8),
+                  _pTile(cs, Icons.check_circle_outline, const Color(0xFF1E9E5A), '${v('paid').toInt()}', 'Paid'),
+                  const SizedBox(width: 8),
+                  _pTile(cs, Icons.receipt_long_outlined, const Color(0xFF6C4DD8), naira(v('deductions')), 'Deductions'),
+                  const SizedBox(width: 8),
+                  _pTile(cs, Icons.account_balance_wallet_outlined, const Color(0xFFE08A00), naira(v('net')), 'Net payable'),
                 ]),
-              ),
-            ),
-          const SizedBox(height: 8),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _records.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No payroll for this term yet.'))),
-          for (final m in _months) ...[
-            const SizedBox(height: 8),
-            Card(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Month ${m['month']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  Text('${m['count']} staff · ${m['paid']} paid', style: t.bodySmall),
-                  const SizedBox(height: 4),
-                  Text('Deductions ${naira(m['deductions'] as num)}   ·   Net ${naira(m['net'] as num)}', style: t.bodyMedium),
-                  if (run) ...[
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 8, children: [
-                      OutlinedButton(onPressed: _busy ? null : () => _markMonthPaid(_i(m['month'])), child: const Text('Mark month paid')),
-                      TextButton(onPressed: _busy ? null : () => _deleteMonth(_i(m['month'])), child: const Text('Delete month')),
-                    ]),
-                  ],
-                ]),
-              ),
-            ),
-            for (final r in _records.where((r) => _i(r['month']) == _i(m['month'])))
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Card(
-                  child: ListTile(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PayrollSlipScreen(id: _i(r['id'])))).then((_) => _load()),
-                    leading: run && r['status'] != 'paid'
-                        ? Checkbox(value: _picked.contains(_i(r['id'])), onChanged: (v) => setState(() => v == true ? _picked.add(_i(r['id'])) : _picked.remove(_i(r['id']))))
-                        : null,
-                    title: Text('${r['staff']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('Base ${naira(r['base'] as num)} · Deductions ${naira(r['deductions'] as num)}\n${r['status']}${(r['bank'] ?? '').toString().isEmpty ? '' : ' · ${r['bank']}'}'),
-                    isThreeLine: true,
-                    trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Text(naira(r['net'] as num), style: TextStyle(fontWeight: FontWeight.w800, color: _statusColor('${r['status']}'))),
-                      if (run && r['status'] == 'processed')
-                        InkWell(onTap: _busy ? null : () => _markPaid(r), child: const Padding(padding: EdgeInsets.all(4), child: Text('Mark paid', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)))),
-                    ]),
+                if (run) ...[
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _markMonthPaid,
+                    icon: const Icon(Icons.check),
+                    label: const Text('Mark month paid'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _busy ? null : _deleteMonth,
+                    style: TextButton.styleFrom(foregroundColor: cs.error),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete month'),
+                  ),
+                ],
+                const SizedBox(height: 10),
+              ],
+              if (!_loading && _records.isEmpty && _error == null)
+                Padding(padding: const EdgeInsets.all(20), child: Center(child: Text('No payroll for this month.', style: TextStyle(color: cs.onSurfaceVariant)))),
+              for (final r in _records)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PayrollSlipScreen(id: _i(r['id'])))).then((_) => _load(quiet: true)),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: _pCard(cs),
+                      child: Row(children: [
+                        CircleAvatar(
+                          radius: 22,
+                          backgroundColor: cs.primary.withValues(alpha: 0.12),
+                          child: Text(_pIni('${r['staff']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${r['staff']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 2),
+                            Text('${naira(r['base'] as num)} - ${naira(r['deductions'] as num)}', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                          ]),
+                        ),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text(naira(r['net'] as num), style: TextStyle(fontWeight: FontWeight.w800, color: _statusColor('${r['status']}'))),
+                          if (run && r['status'] == 'processed')
+                            InkWell(
+                              onTap: _busy ? null : () => _markPaid(r),
+                              child: const Padding(padding: EdgeInsets.only(top: 4), child: Text('Mark paid', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                            )
+                          else
+                            Text('${r['status']}', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                        ]),
+                        Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                      ]),
+                    ),
                   ),
                 ),
-              ),
-          ],
-        ]),
-      ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
