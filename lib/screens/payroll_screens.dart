@@ -582,6 +582,40 @@ class _PayrollMonthScreenState extends ConsumerState<PayrollMonthScreen> {
 
 // ───────────────────────── One pay slip ─────────────────────────
 
+const _dedNames = {
+  'absenteeism': 'Absenteeism',
+  'late_arrival': 'Late arrival',
+  'misconduct': 'Misconduct',
+  'loan_repayment': 'Loan',
+  'manual_deduction': 'Manual deduction',
+};
+
+IconData _dedIcon(String t) {
+  switch (t) {
+    case 'absenteeism':
+      return Icons.event_busy_outlined;
+    case 'late_arrival':
+      return Icons.timer_outlined;
+    case 'misconduct':
+      return Icons.warning_amber_rounded;
+    case 'loan_repayment':
+      return Icons.account_balance_wallet_outlined;
+    default:
+      return Icons.remove_circle_outline;
+  }
+}
+
+Color _dedColor(String t) {
+  switch (t) {
+    case 'late_arrival':
+      return const Color(0xFFE08A00);
+    case 'loan_repayment':
+      return const Color(0xFF1E9E5A);
+    default:
+      return const Color(0xFFE5484D);
+  }
+}
+
 class PayrollSlipScreen extends ConsumerStatefulWidget {
   final int id;
   const PayrollSlipScreen({super.key, required this.id});
@@ -594,14 +628,6 @@ class _PayrollSlipScreenState extends ConsumerState<PayrollSlipScreen> {
   Map<String, dynamic>? _p, _att;
   List<Map<String, dynamic>> _deds = [];
   String? _error;
-
-  static const _names = {
-    'absenteeism': 'Absenteeism',
-    'late_arrival': 'Late arrival',
-    'misconduct': 'Misconduct',
-    'loan_repayment': 'Loan repayment',
-    'manual_deduction': 'Manual deduction',
-  };
 
   @override
   void initState() {
@@ -623,85 +649,237 @@ class _PayrollSlipScreenState extends ConsumerState<PayrollSlipScreen> {
     if (mounted) setState(() {});
   }
 
+  void _attendance() {
+    final a = _att;
+    if (a == null) return;
+    final cs = Theme.of(context).colorScheme;
+    showAppSheet<void>(
+      context: context,
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Attendance in this period', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          Row(children: [
+            _pTile(cs, Icons.calendar_today_outlined, cs.primary, '${a['working_days']}', 'Working days'),
+            const SizedBox(width: 8),
+            _pTile(cs, Icons.check_circle_outline, const Color(0xFF1E9E5A), '${a['present']}', 'Present'),
+            const SizedBox(width: 8),
+            _pTile(cs, Icons.cancel_outlined, const Color(0xFFE5484D), '${a['absent']}', 'Absent'),
+            const SizedBox(width: 8),
+            _pTile(cs, Icons.beach_access_outlined, const Color(0xFFE08A00), '${a['leave']}', 'On leave'),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _nav(ColorScheme cs, IconData icon, String title, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: _pCard(cs),
+            child: Row(children: [
+              Icon(icon, color: cs.primary),
+              const SizedBox(width: 12),
+              Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700))),
+              Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+            ]),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final p = _p;
+    const green = Color(0xFF1E9E5A);
     return Scaffold(
-      appBar: AppBar(title: const Text('Pay slip'), actions: [
-        PdfButton(path: 'payroll/payslip/pdf', query: () => {'id': widget.id}, dialogTitle: 'Save pay slip', enabled: _p != null),
-      ]),
-      body: _error != null
-          ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
-          : p == null
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(padding: const EdgeInsets.all(16), children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${p['staff']}', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                        Text('${p['session']} · ${p['term']} · Month ${p['month']}', style: t.bodyMedium),
-                        Text('${p['start_date']} to ${p['end_date']}', style: t.bodySmall),
-                        const SizedBox(height: 12),
-                        _line('Base salary', naira(p['base'] as num)),
-                        _line('Deductions', '- ${naira(p['deductions_total'] as num)}'),
-                        const Divider(),
-                        _line('Net salary', naira(p['net'] as num), bold: true),
-                        const SizedBox(height: 6),
-                        Text('Status: ${p['status']}', style: TextStyle(fontWeight: FontWeight.w700, color: _statusColor('${p['status']}'))),
-                      ]),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (_att != null)
-                    Card(
-                      child: Padding(
+      body: Column(children: [
+        _pHeader(
+          context,
+          'Pay slip',
+          '',
+          trailing: Container(
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+            child: PdfButton(path: 'payroll/payslip/pdf', query: () => {'id': widget.id}, dialogTitle: 'Save pay slip', enabled: _p != null),
+          ),
+        ),
+        Expanded(
+          child: _error != null
+              ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
+              : p == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+                      Container(
                         padding: const EdgeInsets.all(16),
+                        decoration: _pCard(cs),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Attendance in this period', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 8),
-                          _line('Working days', '${_att!['working_days']}'),
-                          _line('Present', '${_att!['present']}'),
-                          _line('Absent', '${_att!['absent']}'),
-                          _line('On leave', '${_att!['leave']}'),
+                          Row(children: [
+                            CircleAvatar(
+                              radius: 28,
+                              backgroundColor: cs.primary.withValues(alpha: 0.12),
+                              child: Text(_pIni('${p['staff']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 18)),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(child: Text('${p['staff']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+                          ]),
+                          const SizedBox(height: 14),
+                          Row(children: [
+                            Icon(Icons.calendar_today_outlined, size: 16, color: cs.onSurfaceVariant),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text('${p['session']} · ${p['term']} · Month ${p['month']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
+                          ]),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 24, top: 2),
+                            child: Text('Pay period: ${p['start_date']} to ${p['end_date']}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                          ),
                         ]),
                       ),
-                    ),
-                  const SizedBox(height: 10),
-                  Text('Deductions', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  if (_deds.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No deductions. Full pay.')),
-                  for (final d in _deds)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Card(
-                        child: ExpansionTile(
-                          title: Text('${_names[d['type']] ?? d['type']} (x${d['count']})', style: const TextStyle(fontWeight: FontWeight.w700)),
-                          trailing: Text('- ${naira(d['amount'] as num)}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                          children: [
-                            for (final e in _maps(d['events']))
-                              ListTile(
-                                dense: true,
-                                title: Text('${e['description'] ?? ''}'),
-                                subtitle: Text('${e['date'] ?? ''}${e['time'] != null ? ' · ${e['time']}' : ''}'),
-                                trailing: e['amount'] != null ? Text(naira(num.tryParse('${e['amount']}') ?? 0)) : null,
-                              ),
-                          ],
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(color: green.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(20)),
+                        child: Column(children: [
+                          _line('Base salary', naira(p['base'] as num)),
+                          _line('Total deductions', '- ${naira(p['deductions_total'] as num)}'),
+                          const Divider(height: 18),
+                          Row(children: [
+                            const Expanded(child: Text('Net salary', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+                            Text(naira(p['net'] as num), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, color: green)),
+                          ]),
+                        ]),
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(color: _statusColor('${p['status']}').withValues(alpha: 0.13), borderRadius: BorderRadius.circular(20)),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(p['status'] == 'paid' ? Icons.check_circle_outline : Icons.schedule, size: 16, color: _statusColor('${p['status']}')),
+                            const SizedBox(width: 6),
+                            Text('Status: ${'${p['status']}'.isEmpty ? '' : '${p['status']}'[0].toUpperCase() + '${p['status']}'.substring(1)}',
+                                style: TextStyle(fontWeight: FontWeight.w800, color: _statusColor('${p['status']}'))),
+                          ]),
                         ),
                       ),
-                    ),
-                ]),
+                      const SizedBox(height: 16),
+                      if (_att != null) _nav(cs, Icons.calendar_month_outlined, 'Attendance in this period', _attendance),
+                      _nav(
+                        cs,
+                        Icons.receipt_long_outlined,
+                        'Deduction details',
+                        () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PayrollDeductionDetailsScreen(deductions: _deds))),
+                      ),
+                    ]),
+        ),
+      ]),
     );
   }
 
   Widget _line(String a, String b, {bool bold = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
           Expanded(child: Text(a, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500))),
-          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
+          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w700)),
         ]),
       );
+}
+
+// ───────────────────────── Deduction details ─────────────────────────
+
+class PayrollDeductionDetailsScreen extends StatefulWidget {
+  final List<Map<String, dynamic>> deductions;
+  const PayrollDeductionDetailsScreen({super.key, required this.deductions});
+
+  @override
+  State<PayrollDeductionDetailsScreen> createState() => _PayrollDeductionDetailsScreenState();
+}
+
+class _PayrollDeductionDetailsScreenState extends State<PayrollDeductionDetailsScreen> {
+  final Set<int> _all = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: Column(children: [
+        _pHeader(context, 'Deduction details', ''),
+        Expanded(
+          child: widget.deductions.isEmpty
+              ? Center(child: Text('No deductions. Full pay.', style: TextStyle(color: cs.onSurfaceVariant)))
+              : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+                  for (var i = 0; i < widget.deductions.length; i++) _card(cs, i, widget.deductions[i]),
+                ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _card(ColorScheme cs, int i, Map<String, dynamic> d) {
+    final type = '${d['type']}';
+    final c = _dedColor(type);
+    final events = _maps(d['events']);
+    final showAll = _all.contains(i);
+    final shown = showAll || events.length <= 5 ? events : events.sublist(0, 5);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: _pCard(cs),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+            child: Icon(_dedIcon(type), color: c),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text('${_dedNames[type] ?? type} (x${d['count']})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          ),
+          Text('- ${naira(d['amount'] as num)}', style: TextStyle(fontWeight: FontWeight.w800, color: cs.error)),
+        ]),
+        if (events.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(color: c.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              for (final e in shown)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(
+                        [if ((e['description'] ?? '').toString().isNotEmpty) '${e['description']}', if (e['date'] != null) '${e['date']}', if (e['time'] != null) '${e['time']}'].join(' · '),
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                    if (e['amount'] != null) Text(naira(num.tryParse('${e['amount']}') ?? 0), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              if (events.length > 5)
+                InkWell(
+                  onTap: () => setState(() => showAll ? _all.remove(i) : _all.add(i)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(children: [
+                      Expanded(child: Text(showAll ? 'Show less' : '+${events.length - 5} more', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: cs.primary))),
+                      Icon(showAll ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, color: cs.primary),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
 }
 
 // ───────────────────────── Payroll calculator ─────────────────────────
