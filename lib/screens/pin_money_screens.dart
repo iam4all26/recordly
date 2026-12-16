@@ -267,27 +267,29 @@ class _BankPaymentsScreenState extends ConsumerState<BankPaymentsScreen> {
                     const SizedBox(height: 12),
                     Row(children: [
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), padding: const EdgeInsets.symmetric(horizontal: 6)),
                           onPressed: () => _receipt(p),
-                          icon: const Icon(Icons.receipt_long, size: 18),
-                          label: const Text('Receipt'),
+                          child: _bpLabel(Icons.receipt_long, 'Receipt'),
                         ),
                       ),
                       if (p['status'] == 'pending') ...[
                         const SizedBox(width: 8),
                         Expanded(
                           child: FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: Colors.green),
+                            style: FilledButton.styleFrom(
+                                backgroundColor: Colors.green, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(46), padding: const EdgeInsets.symmetric(horizontal: 6)),
                             onPressed: _busy ? null : () => _approve(p),
-                            child: const Text('Approve'),
+                            child: _bpLabel(Icons.check, 'Approve'),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                            style: FilledButton.styleFrom(
+                                backgroundColor: Colors.red, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(46), padding: const EdgeInsets.symmetric(horizontal: 6)),
                             onPressed: _busy ? null : () => _reject(p),
-                            child: const Text('Reject'),
+                            child: _bpLabel(Icons.close, 'Reject'),
                           ),
                         ),
                       ],
@@ -496,3 +498,13 @@ class _PinFeesScreenState extends ConsumerState<PinFeesScreen> {
     );
   }
 }
+
+/// Button content that always stays on one line: icon and text shrink together on narrow phones.
+Widget _bpLabel(IconData icon, String text) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 6),
+        Text(text, maxLines: 1, softWrap: false, style: const TextStyle(fontWeight: FontWeight.w700)),
+      ]),
+    );

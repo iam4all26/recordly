@@ -96,6 +96,99 @@ class _FinancialSummaryScreenState extends ConsumerState<FinancialSummaryScreen>
     if (mounted) setState(() => _loading = false);
   }
 
+  Widget _fsHeader(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Text('Financial summary',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+            ),
+            Container(
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+              child: PdfButton(
+                path: 'reports/financial/pdf',
+                dialogTitle: 'Save financial summary',
+                enabled: _d.isNotEmpty,
+                query: () => {if (_sid != null) 'session_id': _sid, if (_tid != null) 'term_id': _tid},
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// White rounded card used for every block on this screen.
+  Widget _fsCard(BuildContext context, {required Widget child, Color? accent, EdgeInsetsGeometry padding = const EdgeInsets.all(14)}) {
+    final cs = Theme.of(context).colorScheme;
+    final inner = Padding(padding: padding, child: child);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(19),
+        child: accent == null
+            ? inner
+            : IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Container(width: 5, color: accent),
+                  Expanded(child: inner),
+                ]),
+              ),
+      ),
+    );
+  }
+
+  Widget _fsTile(BuildContext context, IconData icon, {Color? color, double size = 44}) {
+    final c = color ?? Theme.of(context).colorScheme.primary;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+      child: Icon(icon, color: c, size: size * 0.5),
+    );
+  }
+
+  Widget _fsTitle(BuildContext context, IconData icon, String title, [String? sub]) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _fsTile(context, icon),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: EdgeInsets.only(top: sub == null ? 11 : 0),
+            child: Text(title, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          ),
+          if (sub != null) Text(sub, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        ]),
+      ),
+    ]);
+  }
+
   Widget _row(BuildContext context, String label, num collected, num expected) {
     final t = Theme.of(context).textTheme;
     final pct = expected > 0 ? collected / expected * 100 : (collected > 0 ? 100 : 0);
@@ -103,7 +196,7 @@ class _FinancialSummaryScreenState extends ConsumerState<FinancialSummaryScreen>
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(label, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700))),
+          Expanded(child: Text(label, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800))),
           Text('${naira(collected)} of ${naira(expected)}', style: t.bodySmall),
         ]),
         const SizedBox(height: 6),
@@ -112,59 +205,73 @@ class _FinancialSummaryScreenState extends ConsumerState<FinancialSummaryScreen>
     );
   }
 
-  Widget _stat(BuildContext context, String label, String value, {Color? color, String? note}) {
+  Widget _stat(BuildContext context, IconData icon, String label, String value, Color color) {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Expanded(
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: t.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
-            const SizedBox(height: 4),
-            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: color))),
-            if (note != null) Text(note, style: t.labelSmall?.copyWith(color: color ?? cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
-          ]),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: color.withValues(alpha: 0.18)),
         ),
+        child: Row(children: [
+          _fsTile(context, icon, color: color, size: 40),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(value, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: color)),
+              ),
+            ]),
+          ),
+        ]),
       ),
     );
   }
 
-  Widget _classTable(BuildContext context, String title, String sub, List<Map<String, dynamic>> rows, {bool tuition = true}) {
+  Widget _classTable(BuildContext context, IconData icon, String title, String sub, List<Map<String, dynamic>> rows, {bool tuition = true}) {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-          Text(sub, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-          const SizedBox(height: 12),
-          if (rows.isEmpty) const Text('Nothing to show for this term.'),
-          for (final r in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                  Text('${_n(r['progress']).round()}%', style: const TextStyle(fontWeight: FontWeight.w800)),
-                ]),
-                Text(
-                    '${r['students']} ${tuition ? 'billable students' : 'students with extra charges'}${tuition ? '  |  ${naira(_n(r['unit_fee']))} each' : ''}',
-                    style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                const SizedBox(height: 6),
-                _Bar(_n(r['progress'])),
-                const SizedBox(height: 6),
-                Row(children: [
-                  Expanded(child: Text('Expected ${naira(_n(r['expected']))}', style: t.bodySmall)),
-                  Expanded(child: Text('Paid ${naira(_n(r['paid']))}', style: t.bodySmall)),
-                  Text('Owing ${naira(_n(r['balance']))}', style: t.bodySmall?.copyWith(color: _n(r['balance']) > 0 ? Colors.red.shade600 : Colors.green.shade700, fontWeight: FontWeight.w700)),
-                ]),
-              ]),
+    return _fsCard(
+      context,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _fsTitle(context, icon, title, sub),
+        const SizedBox(height: 12),
+        if (rows.isEmpty) Text('Nothing to show for this term.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        for (final r in rows)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(16),
             ),
-        ]),
-      ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                Text('${_n(r['progress']).round()}%', style: const TextStyle(fontWeight: FontWeight.w800)),
+              ]),
+              Text(
+                  '${r['students']} ${tuition ? 'billable students' : 'students with extra charges'}${tuition ? '  |  ${naira(_n(r['unit_fee']))} each' : ''}',
+                  style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              const SizedBox(height: 8),
+              _Bar(_n(r['progress'])),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: Text('Expected ${naira(_n(r['expected']))}', style: t.bodySmall)),
+                Expanded(child: Text('Paid ${naira(_n(r['paid']))}', style: t.bodySmall)),
+                Text('Owing ${naira(_n(r['balance']))}',
+                    style: t.bodySmall?.copyWith(color: _n(r['balance']) > 0 ? Colors.red.shade600 : Colors.green.shade700, fontWeight: FontWeight.w800)),
+              ]),
+            ]),
+          ),
+      ]),
     );
   }
 
@@ -177,109 +284,124 @@ class _FinancialSummaryScreenState extends ConsumerState<FinancialSummaryScreen>
     final ex = Map<String, dynamic>.from((_d['expenses'] ?? {}) as Map);
     final net = _n(_d['net_income']);
     final proj = _n(_d['projected_profit']);
+    final owing = _n(_d['outstanding']);
     final termsOf = _terms.where((x) => x['session_id'] == _sid).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Financial summary'), actions: [
-        PdfButton(
-          path: 'reports/financial/pdf',
-          dialogTitle: 'Save financial summary',
-          enabled: _d.isNotEmpty,
-          query: () => {if (_sid != null) 'session_id': _sid, if (_tid != null) 'term_id': _tid},
+      body: Column(children: [
+        _fsHeader(context),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
+              if (_sessions.isNotEmpty) ...[
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: PickCard<int>(
+                      label: 'Session',
+                      icon: Icons.calendar_month_outlined,
+                      value: _sid,
+                      items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text('${s['name']}'))],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        _sid = v;
+                        _tid = null;
+                        _load();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PickCard<int>(
+                      label: 'Term',
+                      icon: Icons.layers_outlined,
+                      value: termsOf.any((x) => x['id'] == _tid) ? _tid : null,
+                      items: [for (final s in termsOf) DropdownMenuItem(value: s['id'] as int, child: Text('${s['name']}'))],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        _tid = v;
+                        _load();
+                      },
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+              ],
+              if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+              if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8), OutlinedButton(onPressed: _load, child: const Text('Try again'))],
+              if (!_loading && _error == null && _d.isNotEmpty) ...[
+                _fsCard(
+                  context,
+                  accent: Colors.orange.shade600,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      _fsTile(context, Icons.savings_outlined, size: 48),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Collected this term', style: t.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(naira(_n(col['total'])), style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
+                          ),
+                        ]),
+                      ),
+                    ]),
+                    const SizedBox(height: 12),
+                    _Bar(_n(_d['collection_rate'])),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: Text('Expected ${naira(_n(exp['total']))}', style: t.bodySmall)),
+                      Text('${_n(_d['collection_rate'])}% collected', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w800)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text('Still owing ${naira(owing)}',
+                        style: t.titleSmall?.copyWith(color: owing > 0 ? Colors.red.shade600 : Colors.green.shade700, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Icon(Icons.people_outline, size: 16, color: cs.onSurfaceVariant),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text('${_d['students']} students  |  ${_d['freshers']} new this term', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant))),
+                    ]),
+                  ]),
+                ),
+                _fsCard(
+                  context,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _fsTitle(context, Icons.bar_chart_rounded, 'Where the money comes from', 'A payment fills tuition first, then levies, then assigned fees.'),
+                    const SizedBox(height: 14),
+                    _row(context, 'Tuition', _n(col['tuition']), _n(exp['tuition'])),
+                    _row(context, 'Levies (new students)', _n(col['levies']), _n(exp['levies'])),
+                    _row(context, 'Assigned fees', _n(col['assigned']), _n(exp['assigned'])),
+                  ]),
+                ),
+                _fsCard(
+                  context,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _fsTitle(context, Icons.assignment_outlined, 'Money going out'),
+                    const SizedBox(height: 12),
+                    Row(children: [const Expanded(child: Text('Operating expenses')), Text(naira(_n(ex['operating'])), style: const TextStyle(fontWeight: FontWeight.w700))]),
+                    const SizedBox(height: 6),
+                    Row(children: [const Expanded(child: Text('Staff payroll')), Text(naira(_n(ex['payroll'])), style: const TextStyle(fontWeight: FontWeight.w700))]),
+                    Divider(height: 20, color: cs.outlineVariant.withValues(alpha: 0.6)),
+                    Row(children: [const Expanded(child: Text('Total outflow', style: TextStyle(fontWeight: FontWeight.w800))), Text(naira(_n(ex['total'])), style: const TextStyle(fontWeight: FontWeight.w800))]),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    _stat(context, Icons.bar_chart_rounded, 'Net income so far', naira(net), net >= 0 ? Colors.green.shade700 : Colors.red.shade600),
+                    const SizedBox(width: 10),
+                    _stat(context, Icons.savings_outlined, 'Projected profit', naira(proj), proj >= 0 ? Colors.green.shade700 : Colors.orange.shade800),
+                  ]),
+                ),
+                _classTable(context, Icons.school_outlined, 'Class tuition', 'School fees only', _maps(_d['tuition_classes'])),
+                _classTable(context, Icons.sell_outlined, 'Extra fees and levies', 'Assigned charges and new-student levies.', _maps(_d['extra_classes']), tuition: false),
+              ],
+            ]),
+          ),
         ),
       ]),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-          if (_sessions.isNotEmpty) ...[
-            PickField<int>(
-              value: _sid,
-              decoration: const InputDecoration(labelText: 'Session'),
-              items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text('${s['name']}'))],
-              onChanged: (v) {
-                if (v == null) return;
-                _sid = v;
-                _tid = null;
-                _load();
-              },
-            ),
-            const SizedBox(height: 12),
-            PickField<int>(
-              value: termsOf.any((x) => x['id'] == _tid) ? _tid : null,
-              decoration: const InputDecoration(labelText: 'Term'),
-              items: [for (final s in termsOf) DropdownMenuItem(value: s['id'] as int, child: Text('${s['name']}'))],
-              onChanged: (v) {
-                if (v == null) return;
-                _tid = v;
-                _load();
-              },
-            ),
-            const SizedBox(height: 14),
-          ],
-          if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
-          if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 8), OutlinedButton(onPressed: _load, child: const Text('Try again'))],
-          if (!_loading && _error == null && _d.isNotEmpty) ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Collected this term', style: t.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
-                  const SizedBox(height: 4),
-                  Text(naira(_n(col['total'])), style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  _Bar(_n(_d['collection_rate'])),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(child: Text('Expected ${naira(_n(exp['total']))}', style: t.bodySmall)),
-                    Text('${_n(_d['collection_rate'])}% collected', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w800)),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text('Still owing ${naira(_n(_d['outstanding']))}', style: t.bodyMedium?.copyWith(color: _n(_d['outstanding']) > 0 ? Colors.red.shade600 : Colors.green.shade700, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Text('${_d['students']} students  |  ${_d['freshers']} new this term', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Where the money comes from', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  Text('A payment fills tuition first, then levies, then assigned fees.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                  const SizedBox(height: 14),
-                  _row(context, 'Tuition', _n(col['tuition']), _n(exp['tuition'])),
-                  _row(context, 'Levies (new students)', _n(col['levies']), _n(exp['levies'])),
-                  _row(context, 'Assigned fees', _n(col['assigned']), _n(exp['assigned'])),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Money going out', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  Row(children: [const Expanded(child: Text('Operating expenses')), Text(naira(_n(ex['operating'])), style: const TextStyle(fontWeight: FontWeight.w700))]),
-                  const SizedBox(height: 6),
-                  Row(children: [const Expanded(child: Text('Staff payroll')), Text(naira(_n(ex['payroll'])), style: const TextStyle(fontWeight: FontWeight.w700))]),
-                  const Divider(height: 20),
-                  Row(children: [const Expanded(child: Text('Total outflow', style: TextStyle(fontWeight: FontWeight.w800))), Text(naira(_n(ex['total'])), style: const TextStyle(fontWeight: FontWeight.w800))]),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _stat(context, 'Net income so far', naira(net), color: net >= 0 ? Colors.green.shade700 : Colors.red.shade600, note: 'Collected minus outflow'),
-              const SizedBox(width: 10),
-              _stat(context, 'Projected profit', naira(proj), color: proj >= 0 ? Colors.green.shade700 : Colors.orange.shade800, note: proj >= 0 ? 'If every fee is paid' : 'Projected loss'),
-            ]),
-            const SizedBox(height: 12),
-            _classTable(context, 'Class tuition', 'School fees only', _maps(_d['tuition_classes'])),
-            _classTable(context, 'Extra fees and levies', 'Assigned charges and new-student levies', _maps(_d['extra_classes']), tuition: false),
-          ],
-        ]),
-      ),
     );
   }
 }

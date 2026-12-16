@@ -645,63 +645,141 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    const red = Color(0xFFD64545);
     return Scaffold(
-      appBar: AppBar(title: const Text('Debtors')),
       body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: PickField<int?>(
-            value: _classId,
-            decoration: const InputDecoration(labelText: 'Class'),
-            items: [
-              const DropdownMenuItem<int?>(value: null, child: Text('Whole school')),
-              for (final c in widget.classes) DropdownMenuItem<int?>(value: c['id'] as int, child: Text(c['name'].toString())),
-            ],
-            onChanged: (v) {
-              setState(() => _classId = v);
-              _load();
-            },
-          ),
-        ),
-        if (_error != null) Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)),
-        if (!_loading && _error == null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Card(
-              child: ListTile(
-                leading: Icon(Icons.warning_amber, color: Colors.red.shade600),
-                title: Text('${_rows.length} student${_rows.length == 1 ? '' : 's'} owing',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                trailing: Text(naira(_total),
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800, color: Colors.red.shade600)),
-              ),
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Text('Debtors',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                ),
+              ]),
             ),
           ),
+        ),
         Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _rows.isEmpty
-                  ? const Center(child: Text('Nobody owes for this term.'))
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      itemCount: _rows.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final r = _rows[i];
-                        return Card(
-                          child: ListTile(
-                            leading: PersonAvatar(name: r['name'].toString(), radius: 20),
-                            title: Text(r['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: Text('${r['class_name']}  |  Paid ${naira(r['paid'] as num)} of ${naira(r['expected'] as num)}'),
-                            trailing: Text(naira(r['balance'] as num),
-                                style: TextStyle(color: Colors.red.shade600, fontWeight: FontWeight.w700)),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            children: [
+              PickCard<int?>(
+                label: 'Class',
+                icon: Icons.school_outlined,
+                value: _classId,
+                items: [
+                  const DropdownMenuItem<int?>(value: null, child: Text('Whole school')),
+                  for (final c in widget.classes) DropdownMenuItem<int?>(value: c['id'] as int, child: Text(c['name'].toString())),
+                ],
+                onChanged: (v) {
+                  setState(() => _classId = v);
+                  _load();
+                },
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _error == null) ...[
+                Container(
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: red.withValues(alpha: 0.25)),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(19),
+                    child: IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Container(width: 5, color: Colors.orange.shade600),
+                        Expanded(
+                          child: Container(
+                            color: red.withValues(alpha: 0.08),
+                            padding: const EdgeInsets.all(14),
+                            child: Row(children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(color: red.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                                child: const Icon(Icons.warning_amber_rounded, color: red, size: 28),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text('${_rows.length} student${_rows.length == 1 ? '' : 's'} owing',
+                                    style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(color: red.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+                                child: Text(naira(_total), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: red)),
+                              ),
+                            ]),
                           ),
-                        );
-                      },
+                        ),
+                      ]),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                if (_rows.isEmpty)
+                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Nobody owes for this term.'))),
+                for (final r in _rows)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                    ),
+                    child: Row(children: [
+                      PersonAvatar(name: r['name'].toString(), radius: 24),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(r['name'].toString(), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                          Text('${r['class_name']}', style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                          const SizedBox(height: 2),
+                          Row(children: [
+                            Icon(Icons.payments_outlined, size: 16, color: Colors.orange.shade700),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text('Paid ${naira(r['paid'] as num)} of ${naira(r['expected'] as num)}',
+                                  style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                            ),
+                          ]),
+                        ]),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: red.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+                        child: Text(naira(r['balance'] as num), style: const TextStyle(color: red, fontWeight: FontWeight.w800, fontSize: 15)),
+                      ),
+                    ]),
+                  ),
+              ],
+            ],
+          ),
         ),
       ]),
     );
