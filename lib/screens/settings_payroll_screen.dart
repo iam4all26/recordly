@@ -302,6 +302,7 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
 
   Widget _levelsTab() {
     final cs = Theme.of(context).colorScheme;
+    const green = Color(0xFF1E9E5A);
     if (_levels.isEmpty) {
       return ListView(children: const [
         Padding(
@@ -312,19 +313,38 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
         children: [
           for (var i = 0; i < _levels.length; i++)
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-                leading: AccentIcon(Icons.payments, color: accentAt(i)),
-                title: Text(_levels[i]['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(
-                  '${naira((_levels[i]['base_amount'] as num))} - ${_levels[i]['staff_count']} staff',
-                  style: TextStyle(color: cs.onSurfaceVariant),
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+              ),
+              child: Row(children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: green.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.payments_outlined, color: green),
                 ),
-                trailing: PopupMenuButton<String>(
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(_levels[i]['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${naira((_levels[i]['base_amount'] as num))} · ${_levels[i]['staff_count']} staff',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                    ),
+                  ]),
+                ),
+                PopupMenuButton<String>(
                   enabled: !_busy,
                   onSelected: (v) => v == 'edit' ? _levelForm(_levels[i]) : _deleteLevel(_levels[i]),
                   itemBuilder: (_) => const [
@@ -332,7 +352,7 @@ class _SettingsPayrollScreenState extends ConsumerState<SettingsPayrollScreen> {
                     PopupMenuItem(value: 'delete', child: Text('Delete')),
                   ],
                 ),
-              ),
+              ]),
             ),
         ],
       ),
@@ -375,15 +395,26 @@ class _LevelFormState extends State<_LevelForm> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final edit = widget.level != null;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(edit ? 'Edit salary level' : 'Add salary level',
-              style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 14),
+          Row(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: const Color(0xFF1E9E5A).withValues(alpha: 0.13), borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.payments_outlined, color: Color(0xFF1E9E5A)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(edit ? 'Edit salary level' : 'Add salary level', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            ),
+            IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
+          ]),
+          const SizedBox(height: 16),
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.words,
@@ -394,11 +425,28 @@ class _LevelFormState extends State<_LevelForm> {
             controller: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-            decoration: const InputDecoration(labelText: 'Base amount', prefixText: '₦ '),
+            decoration: const InputDecoration(labelText: 'Base amount (₦)', prefixText: '₦ '),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.info_outline, size: 18, color: cs.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  edit
+                      ? 'Changing the base amount affects staff on this level the next time salaries are synced.'
+                      : 'The base amount is the monthly salary for staff on this level.',
+                  style: TextStyle(fontSize: 12.5, color: cs.onSurface),
+                ),
+              ),
+            ]),
           ),
           if (_problem != null) ...[const SizedBox(height: 10), ErrorBox(_problem!)],
           const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: Text(edit ? 'Save changes' : 'Add level')),
+          FilledButton(onPressed: _save, child: Text(edit ? 'Save changes' : 'Create level')),
         ]),
       ),
     );
