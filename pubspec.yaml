@@ -33,6 +33,11 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
 
+# jni_util 1.0.1 (published 2026-12-17) needs cli_util ^0.6.2, which blocks the build's
+# launcher-icon tool. Pin 1.0.0 until flutter_launcher_icons supports it, then delete this block.
+dependency_overrides:
+  jni_util: 1.0.0
+
 flutter:
   uses-material-design: true
   assets:
