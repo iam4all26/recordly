@@ -53,6 +53,8 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
   List<Map<String, dynamic>> _loans = [];
   bool _loading = true;
   String? _error;
+  List<Map<String, dynamic>> _sessions = [], _terms = [];
+  int? _sid, _tid;
 
   AppController get _ctrl => ref.read(appProvider.notifier);
 
@@ -68,8 +70,12 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
       _error = null;
     });
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('me/loans') as Map);
+      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('me/loans', query: {if (_sid != null) 'session_id': _sid, if (_tid != null) 'term_id': _tid}) as Map);
       _d = d;
+      _sessions = ((d['sessions'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _terms = ((d['terms'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _sid = (d['session_id'] as num?)?.toInt();
+      _tid = (d['term_id'] as num?)?.toInt();
       _loans = ((d['loans'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } on ApiException catch (e) {
       _error = e.message;
@@ -168,6 +174,18 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
               children: [
+                PeriodBar(
+                  sessions: _sessions,
+                  terms: _terms,
+                  sessionId: _sid,
+                  termId: _tid,
+                  onChanged: (sid, tid) {
+                    _sid = sid;
+                    _tid = tid;
+                    _load();
+                  },
+                ),
+                if (_sessions.isNotEmpty) const SizedBox(height: 12),
                 if (_loading)
                   const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: CircularProgressIndicator()))
                 else if (_error != null)
@@ -218,7 +236,7 @@ class _MyLoansScreenState extends ConsumerState<MyLoansScreen> {
                       ]),
                     ),
                   if (_loans.isEmpty)
-                    const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: Text('You have not applied for any loan yet.')))
+                    const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: Text('You have no loans in this term.')))
                   else
                     for (final l in _loans) Padding(padding: const EdgeInsets.only(bottom: 12), child: _LoanCard(l)),
                 ],
