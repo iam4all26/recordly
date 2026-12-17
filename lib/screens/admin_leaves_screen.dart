@@ -20,6 +20,8 @@ class _AdminLeavesScreenState extends ConsumerState<AdminLeavesScreen> {
   String? _error;
   String _q = '';
   String _type = '';
+  List<Map<String, dynamic>> _sessions = [], _terms = [];
+  int? _sid, _tid;
 
   AppController get _ctrl => ref.read(appProvider.notifier);
 
@@ -35,8 +37,12 @@ class _AdminLeavesScreenState extends ConsumerState<AdminLeavesScreen> {
       _error = null;
     });
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'admin/leaves', query: {'status': 'all'}) as Map);
+      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'admin/leaves', query: {'status': 'all', if (_sid != null) 'session_id': _sid, if (_tid != null) 'term_id': _tid}) as Map);
       _rows = ((d['leaves'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _sessions = ((d['sessions'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _terms = ((d['terms'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _sid = (d['session_id'] as num?)?.toInt();
+      _tid = (d['term_id'] as num?)?.toInt();
     } on ApiException catch (e) {
       _error = e.message;
     } catch (_) {
@@ -266,8 +272,22 @@ class _AdminLeavesScreenState extends ConsumerState<AdminLeavesScreen> {
     return Scaffold(
       body: Column(children: [
         _header(context),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+          child: PeriodBar(
+            sessions: _sessions,
+            terms: _terms,
+            sessionId: _sid,
+            termId: _tid,
+            onChanged: (sid, tid) {
+              _sid = sid;
+              _tid = tid;
+              _load();
+            },
+          ),
+        ),
         Container(
-          margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          margin: const EdgeInsets.fromLTRB(14, 10, 14, 10),
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
           child: Row(children: [

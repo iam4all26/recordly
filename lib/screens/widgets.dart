@@ -883,3 +883,54 @@ class SwipeTabs extends StatelessWidget {
     );
   }
 }
+
+/// Session and Term pickers shared by the leave and loan lists. Changing the session asks the server for that session's terms
+/// (term is passed as null so the server picks the first or current one).
+class PeriodBar extends StatelessWidget {
+  final List<Map<String, dynamic>> sessions;
+  final List<Map<String, dynamic>> terms;
+  final int? sessionId;
+  final int? termId;
+  final void Function(int? sessionId, int? termId) onChanged;
+
+  const PeriodBar({
+    super.key,
+    required this.sessions,
+    required this.terms,
+    required this.sessionId,
+    required this.termId,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (sessions.isEmpty) return const SizedBox.shrink();
+    return Row(children: [
+      Expanded(
+        child: PickCard<int?>(
+          label: 'Session',
+          icon: Icons.calendar_month_outlined,
+          value: sessionId,
+          items: [for (final s in sessions) DropdownMenuItem<int?>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
+          onChanged: (v) {
+            if (v == null || v == sessionId) return;
+            onChanged(v, null);
+          },
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: PickCard<int?>(
+          label: 'Term',
+          icon: Icons.layers_outlined,
+          value: termId,
+          items: [for (final t in terms) DropdownMenuItem<int?>(value: (t['id'] as num).toInt(), child: Text('${t['name']}'))],
+          onChanged: (v) {
+            if (v == null || v == termId) return;
+            onChanged(sessionId, v);
+          },
+        ),
+      ),
+    ]);
+  }
+}

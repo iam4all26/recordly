@@ -40,6 +40,8 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
   List<String> _types = [];
   List<Map<String, dynamic>> _leaves = [];
   bool _hasPending = false;
+  List<Map<String, dynamic>> _sessions = [], _terms = [];
+  int? _sid, _tid;
   bool _loading = true;
   String? _error;
 
@@ -57,12 +59,16 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
       _error = null;
     });
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('leave') as Map);
+      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('leave', query: {if (_sid != null) 'session_id': _sid, if (_tid != null) 'term_id': _tid}) as Map);
       _types = ((d['leave_types'] as List?) ?? const []).map((e) => '$e').toList();
       _leaves = ((d['leaves'] as List?) ?? const [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
       _hasPending = d['has_pending'] == true;
+      _sessions = ((d['sessions'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _terms = ((d['terms'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _sid = (d['session_id'] as num?)?.toInt();
+      _tid = (d['term_id'] as num?)?.toInt();
     } on ApiException catch (e) {
       _error = e.message;
     }
@@ -104,6 +110,18 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
+            PeriodBar(
+              sessions: _sessions,
+              terms: _terms,
+              sessionId: _sid,
+              termId: _tid,
+              onChanged: (sid, tid) {
+                _sid = sid;
+                _tid = tid;
+                _load();
+              },
+            ),
+            if (_sessions.isNotEmpty) const SizedBox(height: 12),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.only(top: 48),
@@ -121,7 +139,7 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
               if (_leaves.isEmpty)
                 const Padding(
                   padding: EdgeInsets.only(top: 32),
-                  child: Center(child: Text('You have not requested any leave yet.')),
+                  child: Center(child: Text('You have no leave requests in this term.')),
                 )
               else
                 for (final l in _leaves) _LeaveCard(l),
