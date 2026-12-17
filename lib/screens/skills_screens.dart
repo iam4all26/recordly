@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'rk_kit.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -29,6 +30,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
   int? _sid, _tid, _cid;
   bool _canPick = false, _loading = true, _loadingClass = false;
   String? _error;
+  final _q = TextEditingController();
 
   AppController get _ctrl => ref.read(appProvider.notifier);
   bool get _isAdmin => (ref.read(appProvider).profile?.roles ?? const <String>[]).contains('admin');
@@ -37,6 +39,19 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
   void initState() {
     super.initState();
     _init();
+  }
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  String _nameOf(List<Map<String, dynamic>> l, int? id) {
+    for (final e in l) {
+      if (_i(e['id']) == id) return '${e['name']}';
+    }
+    return '';
   }
 
   Future<void> _init({int? sessionId}) async {
@@ -84,83 +99,159 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final q = _q.text.trim().toLowerCase();
+    final shown = _students.where((s) => q.isEmpty || '${s['name']}'.toLowerCase().contains(q)).toList();
+    final total = _students.length;
+    final rated = _domains.isEmpty ? 0 : _students.where((s) => (s['ratings'] as Map).length >= _domains.length).length;
+    final pct = total == 0 ? 0 : (rated * 100 / total).round();
+    final info = [
+      _nameOf(_classes, _cid),
+      [
+        _nameOf(_terms, _tid),
+        if (_nameOf(_sessions, _sid).isNotEmpty) '(${_nameOf(_sessions, _sid)})',
+      ].where((e) => e.isNotEmpty).join(' '),
+    ].where((e) => e.isNotEmpty).join(' \u2022 ');
     return Scaffold(
-      appBar: AppBar(title: const Text('Skills and behaviour'), actions: [
-        if (_isAdmin)
-          IconButton(
-            tooltip: 'Manage traits',
-            icon: const Icon(Icons.tune),
-            onPressed: () async {
-              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ManageTraitsScreen()));
-              _fetch();
-            },
-          ),
-      ]),
-      body: RefreshIndicator(
-        onRefresh: () => _init(sessionId: _sid),
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (_canPick) ...[
-            PickField<int>(
-              value: _sid,
-              decoration: const InputDecoration(labelText: 'Session'),
-              items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-              onChanged: (v) {
-                _tid = null;
-                _students = [];
-                _init(sessionId: v);
-              },
-            ),
-            const SizedBox(height: 10),
-            PickField<int>(
-              value: _tid,
-              decoration: const InputDecoration(labelText: 'Term'),
-              items: [for (final s in _terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-              onChanged: (v) {
-                setState(() {
-                  _tid = v;
-                  _students = [];
-                });
-                _fetch();
-              },
-            ),
-            const SizedBox(height: 10),
-          ],
-          PickField<int>(
-            value: _cid,
-            decoration: const InputDecoration(labelText: 'Class'),
-            items: [for (final c in _classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
-            onChanged: (v) {
-              setState(() {
-                _cid = v;
-                _students = [];
-              });
-              _fetch();
-            },
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading || _loadingClass) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _classes.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('You have no class to rate.'))),
-          if (!_loading && !_loadingClass && _cid != null && _domains.isEmpty && _error == null)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No traits are active yet. An admin can add them under Manage traits.'))),
-          if (!_loadingClass && _domains.isNotEmpty)
-            for (final s in _students)
-              Card(
-                child: ListTile(
-                  onTap: () async {
-                    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
-                      builder: (_) => RateStudentScreen(classId: _cid!, sessionId: _canPick ? _sid : null, termId: _canPick ? _tid : null, student: s, domains: _domains),
-                    ));
-                    if (saved == true) _fetch();
+      body: Column(children: [
+        RkHeader(
+          'Skills and behaviour',
+          subtitle: 'Rate character traits and practical skills for students.',
+          trailing: _isAdmin
+              ? Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ManageTraitsScreen()));
+                      _fetch();
+                    },
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.tune, color: Colors.white)),
+                  ),
+                )
+              : null,
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _init(sessionId: _sid),
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+              if (_canPick) ...[
+                PickCard<int>(
+                  label: 'Session',
+                  icon: Icons.calendar_month_outlined,
+                  value: _sid,
+                  items: [for (final s in _sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                  onChanged: (v) {
+                    _tid = null;
+                    _students = [];
+                    _init(sessionId: v);
                   },
-                  title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${(s['ratings'] as Map).length} of ${_domains.length} rated'),
-                  trailing: const Icon(Icons.chevron_right),
                 ),
+                const SizedBox(height: 10),
+                PickCard<int>(
+                  label: 'Term',
+                  icon: Icons.layers_outlined,
+                  value: _tid,
+                  items: [for (final s in _terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+                  onChanged: (v) {
+                    setState(() {
+                      _tid = v;
+                      _students = [];
+                    });
+                    _fetch();
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+              PickCard<int>(
+                label: 'Class',
+                icon: Icons.groups_outlined,
+                value: _cid,
+                items: [for (final c in _classes) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
+                onChanged: (v) {
+                  setState(() {
+                    _cid = v;
+                    _students = [];
+                  });
+                  _fetch();
+                },
               ),
-        ]),
-      ),
+              const SizedBox(height: 14),
+              if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 10)],
+              if (_loading || _loadingClass) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _classes.isEmpty && _error == null) const RkEmpty('You have no class to rate.', icon: Icons.groups_outlined),
+              if (!_loading && !_loadingClass && _cid != null && _domains.isEmpty && _error == null)
+                const RkEmpty('No traits are active yet. An admin can add them under Manage traits.', icon: Icons.checklist_rtl),
+              if (!_loadingClass && _domains.isNotEmpty) ...[
+                RkCard(
+                  child: Row(children: [
+                    _stat(Icons.groups_outlined, '$total', 'Students'),
+                    Container(width: 1, height: 44, color: cs.outlineVariant.withValues(alpha: 0.6), margin: const EdgeInsets.symmetric(horizontal: 14)),
+                    _stat(Icons.fact_check_outlined, '$rated', 'Rated'),
+                    const Spacer(),
+                    SizedBox(
+                      width: 70,
+                      height: 70,
+                      child: Stack(alignment: Alignment.center, children: [
+                        SizedBox.expand(
+                          child: CircularProgressIndicator(
+                            value: pct / 100,
+                            strokeWidth: 7,
+                            backgroundColor: cs.outlineVariant.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        Text('$pct%', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  ]),
+                ),
+                TextField(
+                  controller: _q,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(hintText: 'Search student...', prefixIcon: Icon(Icons.search, color: cs.primary)),
+                ),
+                const SizedBox(height: 12),
+                if (shown.isEmpty) const RkEmpty('No student found.', icon: Icons.person_search_outlined),
+                for (final s in shown)
+                  RkCard(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    onTap: () async {
+                      final saved = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
+                        builder: (_) => RateStudentScreen(classId: _cid!, sessionId: _canPick ? _sid : null, termId: _canPick ? _tid : null, student: s, domains: _domains, info: info),
+                      ));
+                      if (saved == true) _fetch();
+                    },
+                    child: Row(children: [
+                      PersonAvatar(name: '${s['name']}', radius: 24),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${s['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                          Text('${(s['ratings'] as Map).length} of ${_domains.length} rated', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        ]),
+                      ),
+                      Icon(Icons.chevron_right, color: cs.primary),
+                    ]),
+                  ),
+              ],
+            ]),
+          ),
+        ),
+      ]),
     );
+  }
+
+  Widget _stat(IconData icon, String value, String label) {
+    final t = Theme.of(context).textTheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      RkTile(icon, size: 34),
+      const SizedBox(height: 6),
+      Text(value, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+      Text(label, style: t.bodySmall),
+    ]);
   }
 }
 
@@ -169,7 +260,8 @@ class RateStudentScreen extends ConsumerStatefulWidget {
   final int? sessionId, termId;
   final Map<String, dynamic> student;
   final List<Map<String, dynamic>> domains;
-  const RateStudentScreen({super.key, required this.classId, this.sessionId, this.termId, required this.student, required this.domains});
+  final String info;
+  const RateStudentScreen({super.key, required this.classId, this.sessionId, this.termId, required this.student, required this.domains, this.info = ''});
 
   @override
   ConsumerState<RateStudentScreen> createState() => _RateStudentScreenState();
@@ -206,39 +298,91 @@ class _RateStudentScreenState extends ConsumerState<RateStudentScreen> {
     if (mounted) setState(() => _saving = false);
   }
 
+  Widget _chip(int domainId, int n) {
+    final cs = Theme.of(context).colorScheme;
+    final on = _r[domainId] == n;
+    return GestureDetector(
+      onTap: () => setState(() => _r[domainId] = on ? null : n),
+      child: Container(
+        width: 34,
+        height: 34,
+        margin: const EdgeInsets.only(left: 6),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? cs.primary : cs.surface,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: on ? cs.primary : cs.outlineVariant),
+        ),
+        child: Text('$n', style: TextStyle(fontWeight: FontWeight.w800, color: on ? cs.onPrimary : cs.onSurface)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final types = ['affective', 'psychomotor'];
+    final cs = Theme.of(context).colorScheme;
+    const types = ['affective', 'psychomotor'];
+    const icons = {'affective': Icons.people_outline, 'psychomotor': Icons.science_outlined};
+    final done = _r.values.where((v) => v != null).length;
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.student['name']}')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('5 Excellent, 4 Very good, 3 Good, 2 Fair, 1 Poor. Tap a chosen rating again to clear it.', style: t.bodySmall),
-        const SizedBox(height: 8),
-        for (final type in types) ...[
-          if (widget.domains.any((d) => d['type'] == type)) ...[
-            const SizedBox(height: 8),
-            Text(_typeLabel[type]!, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            for (final d in widget.domains.where((d) => d['type'] == type))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${d['name']}'),
-                  const SizedBox(height: 4),
-                  Wrap(spacing: 8, children: [
-                    for (var n = 5; n >= 1; n--)
-                      ChoiceChip(
-                        label: Text('$n'),
-                        selected: _r[_i(d['id'])] == n,
-                        onSelected: (_) => setState(() => _r[_i(d['id'])] = _r[_i(d['id'])] == n ? null : n),
-                      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: RkButton('Save ratings', icon: Icons.check, busy: _saving, onPressed: _save),
+        ),
+      ),
+      body: Column(children: [
+        RkHeader('${widget.student['name']}', subtitle: "Rate the student's character traits and practical skills."),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            RkCard(
+              child: Row(children: [
+                PersonAvatar(name: '${widget.student['name']}', radius: 24),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${widget.student['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
+                    if (widget.info.isNotEmpty) Text(widget.info, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                   ]),
-                ]),
-              ),
-          ],
-        ],
-        const SizedBox(height: 16),
-        FilledButton(onPressed: _saving ? null : _save, child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save ratings')),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
+                  child: Column(children: [
+                    Text('$done/${_r.length}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
+                    Text('Rated', style: t.labelSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ]),
+            ),
+            const RkInfo('5 Excellent, 4 Very good, 3 Good, 2 Fair, 1 Poor. Tap a chosen rating again to clear it.', icon: Icons.info_outline),
+            const SizedBox(height: 14),
+            for (final type in types)
+              if (widget.domains.any((d) => d['type'] == type)) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+                  child: Row(children: [
+                    Icon(icons[type], color: cs.primary),
+                    const SizedBox(width: 10),
+                    Text(_typeLabel[type]!, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+                const SizedBox(height: 4),
+                for (final d in widget.domains.where((d) => d['type'] == type))
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.4)))),
+                    child: Row(children: [
+                      Expanded(child: Text('${d['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
+                      for (var n = 5; n >= 1; n--) _chip(_i(d['id']), n),
+                    ]),
+                  ),
+                const SizedBox(height: 14),
+              ],
+          ]),
+        ),
       ]),
     );
   }
@@ -257,6 +401,7 @@ class _ManageTraitsScreenState extends ConsumerState<ManageTraitsScreen> {
   List<Map<String, dynamic>> _rows = [];
   bool _loading = true;
   String? _error;
+  int _tab = 0;
 
   AppController get _ctrl => ref.read(appProvider.notifier);
 
@@ -295,85 +440,137 @@ class _ManageTraitsScreenState extends ConsumerState<ManageTraitsScreen> {
   }
 
   Future<void> _edit([Map<String, dynamic>? row]) async {
-    final name = TextEditingController(text: row == null ? '' : '${row['name']}');
-    String type = row == null ? 'affective' : '${row['type']}';
-    final ok = await showDialog<bool>(
+    final r = await showAppSheet<Map<String, String>>(
       context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: Text(row == null ? 'Add trait' : 'Edit trait'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Name')),
-            const SizedBox(height: 12),
-            PickField<String>(
-              value: type,
-              decoration: const InputDecoration(labelText: 'Type'),
-              items: [for (final e in _typeLabel.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-              onChanged: (v) => set(() => type = v ?? type),
-            ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save')),
-          ],
-        ),
-      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _TraitForm(row: row, defaultType: _tab == 0 ? 'affective' : 'psychomotor'),
     );
-    final text = name.text.trim();
-    name.dispose();
-    if (ok == true) await _act('domains/save', {if (row != null) 'id': _i(row['id']), 'name': text, 'type': type});
+    if (r != null) await _act('domains/save', {if (row != null) 'id': _i(row['id']), 'name': r['name'], 'type': r['type']});
   }
 
   Future<void> _delete(Map<String, dynamic> row) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Delete trait?'),
-        content: Text('Delete "${row['name']}" permanently? This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok == true) await _act('domains/delete', {'id': _i(row['id'])});
+    final ok = await rkConfirm(context,
+        title: 'Delete trait?', text: 'Delete "${row['name']}" permanently? This cannot be undone.', action: 'Delete', icon: Icons.delete_outline, danger: true);
+    if (ok) await _act('domains/delete', {'id': _i(row['id'])});
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    const types = ['affective', 'psychomotor'];
+    int count(String type) => _rows.where((r) => r['type'] == type).length;
+    final shown = _rows.where((r) => r['type'] == types[_tab]).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Manage traits')),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _edit(), icon: const Icon(Icons.add), label: const Text('Add trait')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No traits yet. Tap Add trait.'))),
-          for (final type in ['affective', 'psychomotor']) ...[
-            if (_rows.any((r) => r['type'] == type)) ...[
-              Padding(padding: const EdgeInsets.only(top: 8, bottom: 6), child: Text(_typeLabel[type]!, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-              for (final r in _rows.where((r) => r['type'] == type))
-                Card(
-                  child: ListTile(
-                    title: Text('${r['name']}', style: TextStyle(fontWeight: FontWeight.w700, decoration: r['active'] == true ? null : TextDecoration.lineThrough)),
-                    subtitle: Text(r['active'] == true ? 'In use on report cards' : 'Disabled'),
-                    trailing: PopupMenuButton<String>(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _edit(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        icon: const Icon(Icons.add),
+        label: const Text('Add trait', style: TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      body: Column(children: [
+        const RkHeader('Manage traits', subtitle: 'Add, edit or disable the traits used on report cards.'),
+        RkPillTabs(
+          labels: ['Character traits (${count('affective')})', 'Practical skills (${count('psychomotor')})'],
+          index: _tab,
+          onChanged: (i) => setState(() => _tab = i),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && shown.isEmpty && _error == null) const RkEmpty('Nothing here yet. Tap Add trait.', icon: Icons.checklist_rtl),
+              for (final r in shown)
+                RkCard(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${r['name']}',
+                            style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16, decoration: r['active'] == true ? null : TextDecoration.lineThrough)),
+                        Text(r['active'] == true ? 'In use on report cards' : 'Disabled', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                      ]),
+                    ),
+                    Switch(value: r['active'] == true, onChanged: (_) => _act('domains/toggle', {'id': _i(r['id'])})),
+                    PopupMenuButton<String>(
+                      shape: rkMenuShape(),
                       onSelected: (v) {
                         if (v == 'edit') _edit(r);
-                        if (v == 'toggle') _act('domains/toggle', {'id': _i(r['id'])});
                         if (v == 'delete') _delete(r);
                       },
                       itemBuilder: (c) => [
-                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        PopupMenuItem(value: 'toggle', child: Text(r['active'] == true ? 'Disable' : 'Enable')),
-                        if (r['in_use'] != true) const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                        rkMenuItem(context, 'edit', Icons.edit_outlined, 'Edit'),
+                        if (r['in_use'] != true) rkMenuItem(context, 'delete', Icons.delete_outline, 'Delete', danger: true),
                       ],
                     ),
-                  ),
+                  ]),
                 ),
-            ],
-          ],
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _TraitForm extends StatefulWidget {
+  final Map<String, dynamic>? row;
+  final String defaultType;
+  const _TraitForm({this.row, required this.defaultType});
+
+  @override
+  State<_TraitForm> createState() => _TraitFormState();
+}
+
+class _TraitFormState extends State<_TraitForm> {
+  late final TextEditingController _name = TextEditingController(text: widget.row == null ? '' : '${widget.row!['name']}');
+  late String _type = widget.row == null ? widget.defaultType : '${widget.row!['type']}';
+  String? _problem;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_name.text.trim().isEmpty) return setState(() => _problem = 'Enter the name.');
+    Navigator.pop(context, {'name': _name.text.trim(), 'type': _type});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final edit = widget.row != null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          RkSheetTop(edit ? Icons.edit_outlined : Icons.add, edit ? 'Edit trait' : 'Add trait'),
+          TextField(
+            controller: _name,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: rkDeco(context, 'Name *', Icons.edit_note_outlined, hint: 'e.g. Teamwork'),
+          ),
+          const SizedBox(height: 12),
+          PickCard<String>(
+            label: 'Type',
+            icon: _type == 'affective' ? Icons.people_outline : Icons.science_outlined,
+            value: _type,
+            items: [for (final e in _typeLabel.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+            onChanged: (v) => setState(() => _type = v ?? _type),
+          ),
+          if (_problem != null) ...[const SizedBox(height: 12), ErrorBox(_problem!)],
+          const SizedBox(height: 22),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
+            const SizedBox(width: 12),
+            Expanded(child: RkButton('Save', icon: Icons.check, onPressed: _save)),
+          ]),
         ]),
       ),
     );
