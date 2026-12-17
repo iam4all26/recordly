@@ -103,7 +103,7 @@ List<_Tile> _tilesFor(Profile p) {
   final staffAcct = p.type == 'staff';
   // admins review leave on the website, so they do not get the request tile
   return all
-      .where((t) => (t.cap.isEmpty ? p.type == 'staff' : p.can(t.cap)) && !(t.cap == 'leave.request' && p.isAdmin) && !(t.label == 'My loans' && p.isAdmin) && _screenFor(t, staffAcct) != null && seen.add(t.label))
+      .where((t) => (t.cap.isEmpty ? p.type == 'staff' : p.can(t.cap)) && !(t.cap == 'leave.request' && p.isAdmin) && !(t.label == 'My loans' && p.isAdmin) && !(t.label == 'Scheme of work' && !p.roles.any(const {'admin', 'head_teacher', 'teacher', 'ict_officer'}.contains)) && _screenFor(t, staffAcct) != null && seen.add(t.label))
       .toList();
 }
 
