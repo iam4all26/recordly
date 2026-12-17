@@ -205,6 +205,15 @@ final _myClassesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>
   return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
 });
 
+final _myDutyProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  try {
+    final d = await ref.read(appProvider.notifier).authed('GET', 'me/duty');
+    return d is Map ? Map<String, dynamic>.from(d) : <String, dynamic>{};
+  } catch (_) {
+    return <String, dynamic>{};
+  }
+});
+
 // ---------------------------------------------------------------------------
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -473,6 +482,7 @@ class _HomeTab extends ConsumerWidget {
         ref.invalidate(setupStatusProvider);
         ref.invalidate(_adminSummaryProvider);
         ref.invalidate(_myClassesProvider);
+        ref.invalidate(_myDutyProvider);
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -592,6 +602,7 @@ class _HomeTab extends ConsumerWidget {
               const SyncBanner(),
               if (isStaff) const _SetupBanner(),
               if (isStaff && !profile.isAdmin) const _RulesNotice(),
+              if (isStaff && !profile.isAdmin) const _DutyCard(),
               if (isStaff && profile.isAdmin) const PlatformNotice(),
               if (isStaff && !profile.isAdmin && profile.can('attendance.mark'))
                 const _TeacherStats(),
@@ -764,7 +775,8 @@ class _TeacherStats extends ConsumerWidget {
         }
         return Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Row(children: [
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
             Expanded(
               child: SizedBox(
                 height: 70,
@@ -787,6 +799,91 @@ class _TeacherStats extends ConsumerWidget {
               ),
             ),
           ]),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final c in list)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.class_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 6),
+                  Text('${c['name']}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
+                ]),
+              ),
+          ]),
+        ]),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Duties the admin set on the duty roster for this person: the current day, week or month, and the next ones.
+class _DutyCard extends ConsumerWidget {
+  const _DutyCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(_myDutyProvider);
+    return data.maybeWhen(
+      data: (d) {
+        final now = ((d['now'] as List?) ?? const []).map((e) => '$e').toList();
+        final up = ((d['upcoming'] as List?) ?? const []).whereType<Map>().toList();
+        if (now.isEmpty && up.isEmpty) return const SizedBox.shrink();
+        final cs = Theme.of(context).colorScheme;
+        final t = Theme.of(context).textTheme;
+        final freq = '${d['frequency'] ?? 'weekly'}';
+        final when = freq == 'daily' ? 'today' : (freq == 'monthly' ? 'this month' : 'this week');
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  ColorTile(Icons.assignment_ind_outlined, color: now.isNotEmpty ? cs.primary : cs.outline, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('My duty $when', style: t.labelMedium),
+                      const SizedBox(height: 2),
+                      Text(
+                        now.isNotEmpty ? now.join(', ') : 'No duty $when',
+                        style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      if ('${d['period_range'] ?? ''}'.isNotEmpty)
+                        Text('${d['period_label'] ?? ''}  |  ${d['period_range']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    ]),
+                  ),
+                ]),
+                if (up.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Divider(height: 1, color: cs.outlineVariant),
+                  const SizedBox(height: 8),
+                  Text('Coming up', style: t.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 4),
+                  for (final u in up)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(children: [
+                        Expanded(
+                          child: Text('${u['label']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                        Flexible(
+                          child: Text(((u['duties'] as List?) ?? const []).join(', '),
+                              textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ),
+                      ]),
+                    ),
+                ],
+              ]),
+            ),
+          ),
         );
       },
       orElse: () => const SizedBox.shrink(),
