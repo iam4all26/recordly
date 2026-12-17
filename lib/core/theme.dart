@@ -40,9 +40,9 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
         borderSide: BorderSide(color: c, width: w),
       );
 
-  return ThemeData(
+  final base = ThemeData(
     useMaterial3: true,
-    fontFamily: 'Inter',
+    fontFamily: 'Poppins',
     colorScheme: scheme,
     scaffoldBackgroundColor: page,
     appBarTheme: AppBarTheme(
@@ -52,7 +52,7 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       elevation: 0,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
-        fontFamily: 'Inter',
+        fontFamily: 'Poppins',
         fontSize: 20,
         fontWeight: FontWeight.w700,
         color: scheme.onSurface,
@@ -163,7 +163,7 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final on = states.contains(WidgetState.selected);
         return TextStyle(
-          fontFamily: 'Inter',
+          fontFamily: 'Poppins',
           fontSize: 12,
           fontWeight: on ? FontWeight.w700 : FontWeight.w500,
           color: on ? scheme.primary : scheme.onSurfaceVariant,
@@ -231,5 +231,32 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
+  );
+  return base.copyWith(
+    textTheme: _appText(base.textTheme),
+    primaryTextTheme: _appText(base.primaryTextTheme),
+  );
+}
+
+/// Poppins with a clear weight ladder: big headings bold, titles semi-bold, body regular, small labels medium.
+/// Letter spacing is reset so the wider Poppins letters stay compact.
+TextTheme _appText(TextTheme t) {
+  TextStyle? s(TextStyle? x, FontWeight w) => x?.copyWith(fontFamily: 'Poppins', fontWeight: w, letterSpacing: 0);
+  return t.copyWith(
+    displayLarge: s(t.displayLarge, FontWeight.w700),
+    displayMedium: s(t.displayMedium, FontWeight.w700),
+    displaySmall: s(t.displaySmall, FontWeight.w700),
+    headlineLarge: s(t.headlineLarge, FontWeight.w700),
+    headlineMedium: s(t.headlineMedium, FontWeight.w700),
+    headlineSmall: s(t.headlineSmall, FontWeight.w700),
+    titleLarge: s(t.titleLarge, FontWeight.w700),
+    titleMedium: s(t.titleMedium, FontWeight.w600),
+    titleSmall: s(t.titleSmall, FontWeight.w600),
+    bodyLarge: s(t.bodyLarge, FontWeight.w400),
+    bodyMedium: s(t.bodyMedium, FontWeight.w400),
+    bodySmall: s(t.bodySmall, FontWeight.w400),
+    labelLarge: s(t.labelLarge, FontWeight.w600),
+    labelMedium: s(t.labelMedium, FontWeight.w500),
+    labelSmall: s(t.labelSmall, FontWeight.w500),
   );
 }

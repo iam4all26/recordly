@@ -529,6 +529,7 @@ class SelectorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
+    final shown = label.replaceAll('*', '').trim();
     return Opacity(
       opacity: enabled ? 1 : 0.5,
       child: Material(
@@ -545,25 +546,44 @@ class SelectorCard extends StatelessWidget {
               border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
             ),
             child: LayoutBuilder(builder: (context, box) {
-              final wide = box.maxWidth >= 200;
-              return Row(children: [
-                ColorTile(icon, color: cs.primary, size: wide ? 38 : 34),
-                SizedBox(width: wide ? 12 : 9),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(label.replaceAll('*', '').trim(),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant, fontSize: wide ? 13 : 12)),
-                    const SizedBox(height: 1),
-                    Text(
-                      text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: wide ? 16 : 14.5, color: hasValue ? cs.onSurface : cs.onSurfaceVariant),
-                    ),
-                  ]),
+              final wide = box.maxWidth >= 230;
+              final valueStyle = t.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: wide ? 15.5 : 14.5,
+                height: 1.25,
+                color: hasValue ? cs.onSurface : cs.onSurfaceVariant,
+              );
+              final labelStyle = t.bodySmall?.copyWith(color: cs.onSurfaceVariant, fontSize: wide ? 12.5 : 12, fontWeight: FontWeight.w500, height: 1.2);
+              final chevron = Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: cs.onSurfaceVariant);
+              if (wide) {
+                // Full-width card: tile on the left, label over value, value may use two lines.
+                return Row(children: [
+                  ColorTile(icon, color: cs.primary, size: 38),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle),
+                      Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: valueStyle),
+                    ]),
+                  ),
+                  if (trailing != null) trailing!,
+                  chevron,
+                ]);
+              }
+              // Half-width card: the tile and label share the top row so the value gets the whole card width.
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  ColorTile(icon, color: cs.primary, size: 30),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle)),
+                  if (trailing != null) trailing!,
+                  chevron,
+                ]),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: valueStyle),
                 ),
-                if (trailing != null) trailing!,
-                Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: cs.onSurfaceVariant),
               ]);
             }),
           ),
