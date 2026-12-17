@@ -88,6 +88,64 @@ class _AudienceBoxState extends ConsumerState<_AudienceBox> {
           DropdownMenuItem(value: 'specific', child: Text(a.group == 'parent' ? 'Specific parents' : 'Specific students')),
         ];
 
+  /// A selector that looks like the other pickers but lets several items be ticked in a sheet.
+  Widget _multi({required String label, required IconData icon, required String empty, required Map<Object, String> options, required Set selected}) {
+    final names = [for (final e in options.entries) if (selected.contains(e.key)) e.value];
+    return SelectorCard(
+      label: label,
+      icon: icon,
+      hasValue: names.isNotEmpty,
+      text: names.isEmpty ? empty : (names.length <= 2 ? names.join(', ') : '${names.length} selected'),
+      onTap: () async {
+        await showAppSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setSheet) => SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(child: Text(label, style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
+                    TextButton(
+                      onPressed: () {
+                        if (selected.length == options.length) {
+                          selected.clear();
+                        } else {
+                          selected.addAll(options.keys);
+                        }
+                        setSheet(() {});
+                        _changed();
+                      },
+                      child: Text(selected.length == options.length ? 'Clear all' : 'Select all'),
+                    ),
+                  ]),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.55),
+                    child: ListView(shrinkWrap: true, children: [
+                      for (final e in options.entries)
+                        CheckboxListTile(
+                          value: selected.contains(e.key),
+                          title: Text(e.value),
+                          onChanged: (v) {
+                            v == true ? selected.add(e.key) : selected.remove(e.key);
+                            setSheet(() {});
+                            _changed();
+                          },
+                        ),
+                    ]),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+                ]),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _changed() {
     setState(() {});
     widget.onChanged();
@@ -99,35 +157,26 @@ class _AudienceBoxState extends ConsumerState<_AudienceBox> {
     final cs = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (widget.showTabs) ...[
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(18)),
-          child: Row(children: [
-            for (final g in groups)
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    a.group = g;
-                    a.mode = 'all';
-                    a.roles.clear();
-                    a.classes.clear();
-                    a.ids.clear();
-                    _people = [];
-                    _filterClass = null;
-                    _changed();
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(color: a.group == g ? cs.primary : Colors.transparent, borderRadius: BorderRadius.circular(14)),
-                    alignment: Alignment.center,
-                    child: Text(g == 'staff' ? 'Staff' : (g == 'student' ? 'Students' : 'Parents'),
-                        style: TextStyle(fontWeight: FontWeight.w700, color: a.group == g ? cs.onPrimary : cs.onSurface)),
-                  ),
-                ),
-              ),
-          ]),
+        PickCard<String>(
+          label: 'Who are you sending to',
+          icon: Icons.people_alt_outlined,
+          value: a.group,
+          items: [
+            for (final g in groups) DropdownMenuItem(value: g, child: Text(g == 'staff' ? 'Staff' : (g == 'student' ? 'Students' : 'Parents'))),
+          ],
+          onChanged: (g) {
+            if (g == null || g == a.group) return;
+            a.group = g;
+            a.mode = 'all';
+            a.roles.clear();
+            a.classes.clear();
+            a.ids.clear();
+            _people = [];
+            _filterClass = null;
+            _changed();
+          },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
       ],
       PickCard<String>(
         label: 'Send to',
@@ -141,18 +190,24 @@ class _AudienceBoxState extends ConsumerState<_AudienceBox> {
         },
       ),
       if (a.mode == 'role') ...[
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, children: [
-          for (final r in widget.roles)
-            FilterChip(label: Text(r), selected: a.roles.contains(r), onSelected: (v) { v ? a.roles.add(r) : a.roles.remove(r); _changed(); }),
-        ]),
+        const SizedBox(height: 10),
+        _multi(
+          label: 'Roles',
+          icon: Icons.badge_outlined,
+          empty: 'Choose roles',
+          options: {for (final r in widget.roles) r: r},
+          selected: a.roles,
+        ),
       ],
       if (a.mode == 'class') ...[
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, children: [
-          for (final c in widget.classes)
-            FilterChip(label: Text('${c['name']}'), selected: a.classes.contains(_i(c['id'])), onSelected: (v) { v ? a.classes.add(_i(c['id'])) : a.classes.remove(_i(c['id'])); _changed(); }),
-        ]),
+        const SizedBox(height: 10),
+        _multi(
+          label: 'Classes',
+          icon: Icons.class_outlined,
+          empty: 'Choose classes',
+          options: {for (final c in widget.classes) _i(c['id']): '${c['name']}'},
+          selected: a.classes,
+        ),
       ],
       if (a.mode == 'specific') ...[
         const SizedBox(height: 8),
@@ -687,36 +742,7 @@ class _BulkSmsScreenState extends ConsumerState<BulkSmsScreen> {
     }
   }
 
-  void _setGroup(String g) {
-    setState(() {
-      _aud.group = g;
-      _aud.mode = 'all';
-      _aud.roles.clear();
-      _aud.classes.clear();
-      _aud.ids.clear();
-      _preview = null;
-    });
-  }
-
   Widget _headerTabs(BuildContext context) {
-    Widget tab(String g, String label, IconData icon) {
-      final on = _aud.group == g;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () => _setGroup(g),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: BoxDecoration(color: on ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(16)),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: 20, color: on ? Theme.of(context).colorScheme.primary : Colors.white),
-              const SizedBox(width: 8),
-              Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: on ? Theme.of(context).colorScheme.primary : Colors.white)),
-            ]),
-          ),
-        ),
-      );
-    }
-
     return CurvedHeader(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
       curve: 24,
@@ -739,19 +765,10 @@ class _BulkSmsScreenState extends ConsumerState<BulkSmsScreen> {
               const Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Send bulk SMS', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
-                  Text('Send a message to staff or parents in bulk.', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  Text('Send a text message to staff or parents in bulk.', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white70, fontSize: 12)),
                 ]),
               ),
             ]),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20)),
-              child: Row(children: [
-                tab('staff', 'Staff', Icons.people_outline),
-                tab('parent', 'Parents', Icons.family_restroom_outlined),
-              ]),
-            ),
           ]),
         ),
       ),
@@ -773,10 +790,8 @@ class _BulkSmsScreenState extends ConsumerState<BulkSmsScreen> {
               : ListView(padding: const EdgeInsets.all(16), children: [
                   if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 10)],
                   _AudienceBox(
-                      key: ValueKey(_aud.group),
                       audience: _aud,
                       allowStudents: false,
-                      showTabs: false,
                       classes: _classes,
                       staff: _staff,
                       roles: _roles,
