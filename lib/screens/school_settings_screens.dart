@@ -2,11 +2,46 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'settings_widgets.dart';
 import 'widgets.dart';
 
 Map<String, dynamic> _map(dynamic m) => Map<String, dynamic>.from(m as Map);
 
 void _say(BuildContext c, String m) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
+
+/// Standard header for the school settings screens: back tile, title, subtitle and a large faint icon.
+Widget _ssHeader(BuildContext context, String title, String subtitle, IconData icon) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          Icon(icon, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+          const SizedBox(width: 8),
+        ]),
+      ),
+    ),
+  );
+}
 
 /// Sends one test message through the platform mailer (the website's Email System page).
 class EmailSettingsScreen extends ConsumerStatefulWidget {
@@ -258,40 +293,107 @@ class _PublicWebsiteScreenState extends ConsumerState<PublicWebsiteScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Widget _group(String title, List<String> keys) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const SizedBox(height: 16),
-        Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        for (final k in keys)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: TextField(
-              controller: _c[k],
-              minLines: _multi.contains(k) ? 3 : 1,
-              maxLines: _multi.contains(k) ? 6 : 1,
-              keyboardType: k == 'email' ? TextInputType.emailAddress : (k == 'phone' || k == 'whatsapp_number' ? TextInputType.phone : null),
-              decoration: InputDecoration(labelText: _fields[k]),
-            ),
+  static const _flagIcons = <String, IconData>{
+    'is_enabled': Icons.language,
+    'admission_open': Icons.school_outlined,
+    'show_floating_whatsapp': Icons.chat_outlined,
+    'show_mobile_action_bar': Icons.smartphone,
+  };
+  static const _fieldIcons = <String, IconData>{
+    'address': Icons.location_on_outlined,
+    'phone': Icons.phone_outlined,
+    'email': Icons.mail_outline,
+    'whatsapp_number': Icons.chat_bubble_outline,
+    'whatsapp_message': Icons.sms_outlined,
+    'admission_note': Icons.assignment_outlined,
+    'facebook_url': Icons.facebook,
+    'instagram_url': Icons.camera_alt_outlined,
+    'twitter_url': Icons.alternate_email,
+    'map_embed_url': Icons.map_outlined,
+    'proprietor_name': Icons.person_outline,
+    'proprietor_title': Icons.badge_outlined,
+  };
+
+  Widget _sec(IconData icon, String title, List<Widget> children) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(icon, color: cs.primary, size: 22),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+        ]),
+        const SizedBox(height: 12),
+        ...children,
+      ]),
+    );
+  }
+
+  Widget _field(String k) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: TextField(
+          controller: _c[k],
+          minLines: _multi.contains(k) ? 3 : 1,
+          maxLines: _multi.contains(k) ? 6 : 1,
+          keyboardType: k == 'email' ? TextInputType.emailAddress : (k == 'phone' || k == 'whatsapp_number' ? TextInputType.phone : null),
+          decoration: InputDecoration(
+            labelText: _fields[k],
+            prefixIcon: _fieldIcons[k] == null ? null : Icon(_fieldIcons[k], color: Theme.of(context).colorScheme.primary),
           ),
-      ]);
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return Scaffold(appBar: AppBar(title: const Text('Public website')), body: const Center(child: CircularProgressIndicator()));
+    final header = _ssHeader(context, 'Public website', 'Manage your school\'s public website details', Icons.public);
+    if (_loading) return Scaffold(body: Column(children: [header, const Expanded(child: Center(child: CircularProgressIndicator()))]));
     return Scaffold(
-      appBar: AppBar(title: const Text('Public website')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('The words and contact details on your school\'s public website. Pictures, timeline, pillars, testimonials, pages and gallery are still edited on the website.'),
-        const SizedBox(height: 8),
-        if (_error != null) ErrorBox(_error!),
-        for (final e in _flags.entries)
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(e.value), value: _f[e.key] ?? false, onChanged: (v) => setState(() => _f[e.key] = v)),
-        _group('Top of the page', ['topbar_announcement', 'hero_title', 'hero_subtitle']),
-        _group('About', ['about_summary', 'proprietor_name', 'proprietor_title', 'proprietor_message']),
-        _group('Admissions and contact', ['admission_note', 'address', 'phone', 'email', 'whatsapp_number', 'whatsapp_message']),
-        _group('Links', ['facebook_url', 'instagram_url', 'twitter_url', 'map_embed_url']),
-        const SizedBox(height: 8),
-        FilledButton(onPressed: _busy ? null : _save, child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save')),
+      body: Column(children: [
+        header,
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 12), children: [
+            if (_error != null) ErrorBox(_error!),
+            _sec(Icons.desktop_windows_outlined, 'Website settings', [
+              for (final e in _flags.entries)
+                SwitchRow(
+                  title: e.value,
+                  subtitle: '',
+                  icon: _flagIcons[e.key],
+                  value: _f[e.key] ?? false,
+                  onChanged: (v) => setState(() => _f[e.key] = v),
+                ),
+            ]),
+            _sec(Icons.flag_outlined, 'Top of the page', [for (final k in ['topbar_announcement', 'hero_title', 'hero_subtitle']) _field(k)]),
+            _sec(Icons.info_outline, 'About', [for (final k in ['about_summary', 'proprietor_name', 'proprietor_title', 'proprietor_message']) _field(k)]),
+            _sec(Icons.contact_phone_outlined, 'Contact information', [
+              for (final k in ['admission_note', 'address', 'phone', 'email', 'whatsapp_number', 'whatsapp_message']) _field(k),
+            ]),
+            _sec(Icons.share_outlined, 'Social links', [for (final k in ['facebook_url', 'instagram_url', 'twitter_url', 'map_embed_url']) _field(k)]),
+            const Text(
+              'Pictures, timeline, pillars, testimonials, pages and gallery are still edited on the website.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12),
+            ),
+          ]),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: FilledButton.icon(
+              onPressed: _busy ? null : _save,
+              icon: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined),
+              label: const Text('Save changes'),
+            ),
+          ),
+        ),
       ]),
     );
   }

@@ -26,6 +26,7 @@ class _SettingsAppearanceScreenState extends ConsumerState<SettingsAppearanceScr
   bool _saving = false;
   String? _error;
   String _saved = '';
+  int _tab = -1; // 0 = from your logo, 1 = presets (-1 until loaded)
 
   @override
   void initState() {
@@ -66,6 +67,7 @@ class _SettingsAppearanceScreenState extends ConsumerState<SettingsAppearanceScr
         }
         _logoColors = [for (final c in ((d['logo_colors'] as List?) ?? const [])) '$c'.toLowerCase()];
         _hex.text = _saved;
+        if (_tab < 0) _tab = _logoColors.isNotEmpty ? 0 : 1;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -101,26 +103,83 @@ class _SettingsAppearanceScreenState extends ConsumerState<SettingsAppearanceScr
     }
   }
 
+  Widget _apHeader(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Appearance', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('Set your school\'s look and brand colour', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Icon(Icons.palette, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            const SizedBox(width: 8),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _swatchWrap(List<Map<String, String>> items, ColorScheme cs) {
-    return Wrap(spacing: 10, runSpacing: 10, children: [
+    return Wrap(spacing: 12, runSpacing: 12, children: [
       for (final s in items)
         Tooltip(
           message: s['name'] == s['hex'] ? '${s['hex']}' : '${s['name']}  ${s['hex']}',
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
+            customBorder: const CircleBorder(),
             onTap: () => _hex.text = s['hex']!,
             child: Container(
-              width: 40,
-              height: 40,
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: parseHexColor(s['hex']),
                 shape: BoxShape.circle,
-                border: Border.all(color: _value == s['hex'] ? cs.onSurface : cs.outlineVariant, width: _value == s['hex'] ? 3 : 1),
+                border: Border.all(color: _value == s['hex'] ? cs.onSurface : Colors.transparent, width: 3),
               ),
+              child: _value == s['hex'] ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
             ),
           ),
         ),
     ]);
+  }
+
+  Widget _tabPill(String label, int i, ColorScheme cs) {
+    final on = _tab == i;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _tab = i),
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? cs.primary.withValues(alpha: 0.14) : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? cs.primary : cs.onSurfaceVariant)),
+        ),
+      ),
+    );
   }
 
   String get _presetName {
@@ -133,59 +192,118 @@ class _SettingsAppearanceScreenState extends ConsumerState<SettingsAppearanceScr
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
     final preview = parseHexColor(_valid ? _value : _saved);
+    final onPreview = preview.computeLuminance() > 0.55 ? Colors.black : Colors.white;
+    final showLogo = _tab == 0 && _logoColors.isNotEmpty;
     return Scaffold(
-      appBar: AppBar(title: const Text('Appearance')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
-              : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-                  SettingsGroup(
-                    title: 'School colour',
-                    hint: 'Used on the app, the website and PDF reports.',
-                    children: [
-                      if (_logoColors.isNotEmpty) ...[
-                        const Text('From your logo', style: TextStyle(fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 8),
-                        _swatchWrap([for (final c in _logoColors) {'name': c, 'hex': c}], cs),
-                        const SizedBox(height: 16),
-                      ],
-                      const Text('Colour presets', style: TextStyle(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 8),
-                      _swatchWrap(_presets, cs),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _hex,
-                        autocorrect: false,
-                        decoration: InputDecoration(
-                          labelText: 'Colour code',
-                          hintText: '#4a6bff',
-                          errorText: _hex.text.isNotEmpty && !_valid ? 'Use a code like #4a6bff' : null,
-                        ),
+      body: Column(children: [
+        _apHeader(context),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
+                  : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 12), children: [
+                      SettingsGroup(
+                        title: 'School colour',
+                        hint: 'Used on the app, website and reports.',
+                        icon: Icons.colorize,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Row(children: [
+                                if (_logoColors.isNotEmpty) _tabPill('From your logo', 0, cs),
+                                _tabPill('Colour presets', 1, cs),
+                              ]),
+                              const SizedBox(height: 14),
+                              _swatchWrap(
+                                showLogo ? [for (final c in _logoColors) {'name': c, 'hex': c}] : _presets,
+                                cs,
+                              ),
+                              const SizedBox(height: 14),
+                              Divider(height: 1, color: cs.outlineVariant),
+                              const SizedBox(height: 14),
+                              Text('Or choose a custom colour', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 10),
+                              Row(children: [
+                                Container(
+                                  width: 48,
+                                  height: 52,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: cs.outlineVariant),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Text('#', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _hex,
+                                    autocorrect: false,
+                                    decoration: InputDecoration(
+                                      hintText: '#4a6bff',
+                                      errorText: _hex.text.isNotEmpty && !_valid ? 'Use a code like #4a6bff' : null,
+                                      suffixIcon: Padding(
+                                        padding: const EdgeInsets.all(12),
+                                        child: Container(decoration: BoxDecoration(color: preview, shape: BoxShape.circle)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ]),
+                              const SizedBox(height: 14),
+                              Container(
+                                height: 52,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(color: preview, borderRadius: BorderRadius.circular(14)),
+                                child: Text(_presetName.isEmpty ? (_valid ? _value : _saved) : _presetName,
+                                    style: TextStyle(fontWeight: FontWeight.w800, color: onPreview)),
+                              ),
+                            ]),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 14),
-                      Container(
-                        height: 56,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: preview, borderRadius: BorderRadius.circular(14)),
-                        child: Text(_presetName.isEmpty ? 'Preview' : _presetName,
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: preview.computeLuminance() > 0.55 ? Colors.black : Colors.white)),
+                      SettingsGroup(
+                        title: 'Preview',
+                        icon: Icons.visibility_outlined,
+                        children: [
+                          Container(
+                            height: 52,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(color: preview, borderRadius: BorderRadius.circular(14)),
+                            child: Row(children: [
+                              Icon(Icons.school, color: onPreview),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text('School App', style: TextStyle(fontWeight: FontWeight.w700, color: onPreview))),
+                              Icon(Icons.menu, color: onPreview),
+                            ]),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  SizedBox(
-                    height: 52,
-                    child: FilledButton(
-                      onPressed: _dirty && !_saving ? _save : null,
-                      child: _saving
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Save colour'),
-                    ),
-                  ),
-                ]),
+                    ]),
+        ),
+        if (!_loading && _error == null)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: FilledButton.icon(
+                onPressed: _dirty && !_saving ? _save : null,
+                icon: _saving
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.check),
+                label: const Text('Save colour'),
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }

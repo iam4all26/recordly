@@ -83,7 +83,7 @@ class SwitchRow extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w800)),
-            Text(subtitle, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            if (subtitle.isNotEmpty) Text(subtitle, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           ]),
         ),
         Switch(value: value, onChanged: onChanged),
