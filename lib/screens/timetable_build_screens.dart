@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'rk_kit.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -13,20 +14,8 @@ void _say(BuildContext context, String m) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(m)));
 
-Future<bool> _confirm(BuildContext context, String title, String body, String yes) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
-      ],
-    ),
-  );
-  return ok == true;
-}
+Future<bool> _confirm(BuildContext context, String title, String body, String yes, {bool danger = false, IconData icon = Icons.help_outline}) =>
+    rkConfirm(context, title: title, text: body, action: yes, icon: icon, danger: danger);
 
 Widget _spin() => const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2));
 
@@ -37,19 +26,25 @@ class _STPicker extends StatelessWidget {
   const _STPicker({required this.sessions, required this.terms, required this.sid, required this.tid, required this.onChanged});
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        PickField<int>(
-          value: sid,
-          decoration: const InputDecoration(labelText: 'Session'),
-          items: [for (final s in sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-          onChanged: (v) => onChanged(v, null),
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: PickCard<int>(
+            label: 'Session',
+            icon: Icons.calendar_month_outlined,
+            value: sid,
+            items: [for (final s in sessions) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+            onChanged: (v) => onChanged(v, null),
+          ),
         ),
-        const SizedBox(height: 10),
-        PickField<int>(
-          value: tid,
-          decoration: const InputDecoration(labelText: 'Term'),
-          items: [for (final s in terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
-          onChanged: (v) => onChanged(sid, v),
+        const SizedBox(width: 10),
+        Expanded(
+          child: PickCard<int>(
+            label: 'Term',
+            icon: Icons.layers_outlined,
+            value: tid,
+            items: [for (final s in terms) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}'))],
+            onChanged: (v) => onChanged(sid, v),
+          ),
         ),
       ]);
 }
@@ -65,19 +60,30 @@ class TimetableBuildTab extends ConsumerWidget {
     final canGen = admin || roles.contains('head_teacher');
     final canFreq = canGen || roles.contains('ict_officer');
     final canEdit = admin || roles.contains('ict_officer');
-    Widget tile(IconData icon, String title, String sub, Widget screen) => Card(
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            leading: Icon(icon),
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(sub),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)),
+    final cs = Theme.of(context).colorScheme;
+    var n = 0;
+    Widget tile(IconData icon, String title, String sub, Widget screen) {
+      final color = accentAt(n++);
+      return RkCard(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)),
+        child: Row(children: [
+          RkTile(icon, color: color, size: 50),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+              const SizedBox(height: 2),
+              Text(sub, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ]),
           ),
-        );
+          Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+        ]),
+      );
+    }
+
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('Build the timetable in this order: set the lessons per week for each subject, make sure every subject has a teacher, then generate. Use Edit to adjust a class afterwards.', style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: 12),
+      const RkInfo('Build in this order: lessons per week for each subject, a teacher for every subject, then generate. Use Edit to adjust a class afterwards.', icon: Icons.route_outlined),
+      const SizedBox(height: 14),
       if (canFreq) tile(Icons.format_list_numbered, 'Subject frequency', 'Lessons per week for each subject of a class', const SubjectFrequencyScreen()),
       if (canGen) tile(Icons.auto_awesome, 'Generate timetable', 'Place every lesson and remove teacher clashes', const TimetableGenerateScreen()),
       if (canEdit) tile(Icons.edit_calendar, 'Edit a class', 'Change individual lessons in one class', const TimetableEditScreen()),
@@ -129,41 +135,59 @@ class _SubjectFrequencyScreenState extends ConsumerState<SubjectFrequencyScreen>
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Subject frequency')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          _STPicker(
-            sessions: _maps(_d['sessions']),
-            terms: _maps(_d['terms']),
-            sid: _sid,
-            tid: _tid,
-            onChanged: (s, tt) {
-              _sid = s;
-              _tid = tt;
-              _load();
-            },
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _error == null)
-            for (final c in _maps(_d['classes']))
-              Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  title: Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(_i(c['weekly_lessons']) == 0 ? 'Not set yet' : '${c['subjects_set']} subject(s), ${c['weekly_lessons']} lessons a week', style: t.bodySmall),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FrequencyClassScreen(sid: _sid!, tid: _tid!, classId: _i(c['id']), className: '${c['name']}')));
-                    _load();
-                  },
-                ),
+      body: Column(children: [
+        const RkHeader('Subject frequency', subtitle: 'Lessons per week for each subject'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+              _STPicker(
+                sessions: _maps(_d['sessions']),
+                terms: _maps(_d['terms']),
+                sid: _sid,
+                tid: _tid,
+                onChanged: (s, tt) {
+                  _sid = s;
+                  _tid = tt;
+                  _load();
+                },
               ),
-        ]),
-      ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _error == null)
+                for (var n = 0; n < _maps(_d['classes']).length; n++) ...[
+                  Builder(builder: (_) {
+                    final c = _maps(_d['classes'])[n];
+                    final set = _i(c['weekly_lessons']) != 0;
+                    return RkCard(
+                      onTap: () async {
+                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FrequencyClassScreen(sid: _sid!, tid: _tid!, classId: _i(c['id']), className: '${c['name']}')));
+                        _load();
+                      },
+                      child: Row(children: [
+                        RkTile(Icons.class_outlined, color: accentAt(n)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${c['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
+                            const SizedBox(height: 4),
+                            set
+                                ? RkFact(Icons.menu_book_outlined, '${c['subjects_set']} subject(s), ${c['weekly_lessons']} lessons a week')
+                                : RkPill('Not set yet', Colors.orange.shade700),
+                          ]),
+                        ),
+                        Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                      ]),
+                    );
+                  }),
+                ],
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -231,7 +255,7 @@ class _FrequencyClassScreenState extends ConsumerState<_FrequencyClassScreen> {
   }
 
   Future<void> _clear() async {
-    if (!await _confirm(context, 'Clear all?', 'Remove every frequency for ${widget.className} this term?', 'Clear')) return;
+    if (!await _confirm(context, 'Clear all?', 'Remove every frequency for ${widget.className} this term?', 'Clear', danger: true, icon: Icons.delete_sweep_outlined)) return;
     try {
       await _ctrl.authed('POST', 'timetable/frequency/clear', body: {'session_id': widget.sid, 'term_id': widget.tid, 'class_id': widget.classId});
       if (mounted) Navigator.of(context).pop();
@@ -242,59 +266,82 @@ class _FrequencyClassScreenState extends ConsumerState<_FrequencyClassScreen> {
     }
   }
 
+  Widget _stepBtn(IconData icon, VoidCallback? onTap) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: onTap == null ? cs.outlineVariant.withValues(alpha: 0.3) : cs.primary.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: SizedBox(width: 38, height: 38, child: Icon(icon, color: onTap == null ? cs.outline : cs.primary)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = _freq.values.fold<int>(0, (a, b) => a + b);
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.className), actions: [IconButton(tooltip: 'Clear all', onPressed: _clear, icon: const Icon(Icons.delete_sweep_outlined))]),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
-              : Column(children: [
-                  Expanded(
-                    child: ListView(padding: const EdgeInsets.all(16), children: [
-                      Text('Lessons per week for each subject. Set 0 to leave a subject out.', style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 8),
-                      if (_subjects.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('This class has no subjects yet.'))),
-                      for (final s in _subjects)
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                            child: Row(children: [
-                              Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                                  Row(children: [
-                                    const Text('Double period', style: TextStyle(fontSize: 12)),
-                                    Switch(value: _dbl[_i(s['id'])] ?? false, onChanged: (v) => setState(() => _dbl[_i(s['id'])] = v)),
-                                  ]),
+      body: Column(children: [
+        RkHeader(
+          widget.className,
+          subtitle: 'Lessons per week for each subject',
+          trailing: Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _clear,
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.delete_sweep_outlined, color: Colors.white)),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
+                  : ListView(padding: const EdgeInsets.all(16), children: [
+                      const RkInfo('Set 0 to leave a subject out.', icon: Icons.info_outline),
+                      const SizedBox(height: 14),
+                      if (_subjects.isEmpty) const RkEmpty('This class has no subjects yet.', icon: Icons.menu_book_outlined),
+                      for (var n = 0; n < _subjects.length; n++)
+                        RkCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                          child: Row(children: [
+                            RkTile(Icons.menu_book_outlined, color: accentAt(n), size: 40),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('${_subjects[n]['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                Row(children: [
+                                  Text('Double period', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                                  Switch(
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    value: _dbl[_i(_subjects[n]['id'])] ?? false,
+                                    onChanged: (v) => setState(() => _dbl[_i(_subjects[n]['id'])] = v),
+                                  ),
                                 ]),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.remove_circle_outline),
-                                onPressed: (_freq[_i(s['id'])] ?? 0) > 0 ? () => setState(() => _freq[_i(s['id'])] = (_freq[_i(s['id'])] ?? 0) - 1) : null,
-                              ),
-                              SizedBox(width: 24, child: Text('${_freq[_i(s['id'])] ?? 0}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-                              IconButton(
-                                icon: const Icon(Icons.add_circle_outline),
-                                onPressed: (_freq[_i(s['id'])] ?? 0) < 20 ? () => setState(() => _freq[_i(s['id'])] = (_freq[_i(s['id'])] ?? 0) + 1) : null,
-                              ),
-                            ]),
-                          ),
+                              ]),
+                            ),
+                            _stepBtn(Icons.remove, (_freq[_i(_subjects[n]['id'])] ?? 0) > 0 ? () => setState(() => _freq[_i(_subjects[n]['id'])] = (_freq[_i(_subjects[n]['id'])] ?? 0) - 1) : null),
+                            SizedBox(width: 34, child: Text('${_freq[_i(_subjects[n]['id'])] ?? 0}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+                            _stepBtn(Icons.add, (_freq[_i(_subjects[n]['id'])] ?? 0) < 20 ? () => setState(() => _freq[_i(_subjects[n]['id'])] = (_freq[_i(_subjects[n]['id'])] ?? 0) + 1) : null),
+                          ]),
                         ),
                     ]),
-                  ),
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(onPressed: _saving ? null : _save, child: _saving ? _spin() : Text('Save ($total lessons a week)')),
-                      ),
-                    ),
-                  ),
-                ]),
+        ),
+        if (!_loading && _error == null)
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: SizedBox(width: double.infinity, child: RkButton('Save ($total lessons a week)', icon: Icons.check, busy: _saving, onPressed: _save)),
+            ),
+          ),
+      ]),
     );
   }
 }
@@ -363,85 +410,98 @@ class _TimetableGenerateScreenState extends ConsumerState<TimetableGenerateScree
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final issues = ((_d['issues'] as List?) ?? const []).map((e) => '$e').toList();
     final noTeacher = ((_d['subjects_without_teacher'] as List?) ?? const []).map((e) => '$e').toList();
     final single = ((_d['single_teacher_classes'] as List?) ?? const []).map((e) => '$e').toList();
     final existing = (_d['existing_lessons'] as num?)?.toInt() ?? 0;
     return Scaffold(
-      appBar: AppBar(title: const Text('Generate timetable')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          _STPicker(
-            sessions: _maps(_d['sessions']),
-            terms: _maps(_d['terms']),
-            sid: _sid,
-            tid: _tid,
-            onChanged: (s, tt) {
-              _sid = s;
-              _tid = tt;
-              _load();
-            },
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _error == null) ...[
-            if (_d['has_settings'] != true)
-              const ErrorBox('No timetable settings exist yet. Open the Settings tab and save them first.')
-            else ...[
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Readiness', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    Text('${_d['slots_per_week']} lesson slots a week for each class, after breaks.', style: t.bodySmall),
-                    if (_d['saved_for_this_term'] != true) Text('These settings are the school\'s latest; none are saved for this term yet.', style: t.bodySmall),
-                    const SizedBox(height: 6),
-                    if (issues.isEmpty) Text('Every class fits within the available slots.', style: t.bodyMedium),
-                    for (final i in issues) Text(i, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
-                    for (final l in _maps(_d['class_loads'])) Text('${l['class']}: ${l['lessons']} lessons', style: t.bodySmall),
-                  ]),
-                ),
+      body: Column(children: [
+        const RkHeader('Generate timetable', subtitle: 'Place every lesson and avoid clashes'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+              _STPicker(
+                sessions: _maps(_d['sessions']),
+                terms: _maps(_d['terms']),
+                sid: _sid,
+                tid: _tid,
+                onChanged: (s, tt) {
+                  _sid = s;
+                  _tid = tt;
+                  _load();
+                },
               ),
-              if (_i(_d['subjects_without_teacher_count']) > 0)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _error == null) ...[
+                if (_d['has_settings'] != true)
+                  const ErrorBox('No timetable settings exist yet. Open the Settings tab and save them first.')
+                else ...[
+                  RkCard(
+                    accent: issues.isEmpty ? Colors.green.shade600 : cs.error,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${_d['subjects_without_teacher_count']} subject(s) have no teacher', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 4),
-                      Text('Their lessons will be skipped. Assign teachers first under Assign teachers.', style: t.bodySmall),
+                      Row(children: [
+                        RkTile(issues.isEmpty ? Icons.task_alt : Icons.rule, color: issues.isEmpty ? Colors.green.shade600 : cs.error, size: 40),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text('Readiness', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                        RkPill(issues.isEmpty ? 'Ready' : '${issues.length} issue(s)', issues.isEmpty ? Colors.green.shade700 : cs.error),
+                      ]),
+                      const SizedBox(height: 8),
+                      Text('${_d['slots_per_week']} lesson slots a week for each class, after breaks.', style: t.bodySmall),
+                      if (_d['saved_for_this_term'] != true)
+                        Text("These settings are the school's latest; none are saved for this term yet.", style: t.bodySmall),
                       const SizedBox(height: 6),
-                      for (final n in noTeacher) Text(n, style: t.bodySmall),
+                      if (issues.isEmpty) Text('Every class fits within the available slots.', style: t.bodyMedium),
+                      for (final i in issues) Text(i, style: t.bodySmall?.copyWith(color: cs.error)),
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 8, runSpacing: 6, children: [
+                        for (final l in _maps(_d['class_loads'])) RkPill('${l['class']}: ${l['lessons']}', cs.primary),
+                      ]),
                     ]),
                   ),
-                ),
-              if (_result != null)
-                Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(_result!, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)))),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: _busy
-                    ? null
-                    : () => _run('timetable/generate', 'Generate timetable?', existing > 0 ? 'This replaces the current timetable ($existing lessons)${_d['protect_single'] == true ? ', except the protected single-teacher classes' : ''}. It can take up to a minute.' : 'This builds the timetable for every class. It can take up to a minute.'),
-                icon: _busy ? _spin() : const Icon(Icons.auto_awesome),
-                label: Text(_busy ? 'Working, please wait...' : 'Generate timetable'),
-              ),
-              if (single.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _run('timetable/generate-single', 'Generate single-teacher classes?', 'This rebuilds only ${single.join(', ')}.'),
-                  icon: const Icon(Icons.person),
-                  label: const Text('Generate single-teacher classes'),
-                ),
-                const SizedBox(height: 6),
-                Text('Single-teacher classes: ${single.join(', ')}', style: t.bodySmall),
+                  if (_i(_d['subjects_without_teacher_count']) > 0)
+                    RkCard(
+                      accent: Colors.orange.shade600,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          RkTile(Icons.person_off_outlined, color: Colors.orange.shade700, size: 40),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text('${_d['subjects_without_teacher_count']} subject(s) have no teacher', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                        ]),
+                        const SizedBox(height: 6),
+                        Text('Their lessons will be skipped. Assign teachers first under Assign teachers.', style: t.bodySmall),
+                        const SizedBox(height: 6),
+                        for (final n in noTeacher) Text(n, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                      ]),
+                    ),
+                  if (_result != null) RkInfo(_result!, icon: Icons.info_outline),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: _busy
+                        ? null
+                        : () => _run('timetable/generate', 'Generate timetable?', existing > 0 ? 'This replaces the current timetable ($existing lessons)${_d['protect_single'] == true ? ', except the protected single-teacher classes' : ''}. It can take up to a minute.' : 'This builds the timetable for every class. It can take up to a minute.'),
+                    icon: _busy ? _spin() : const Icon(Icons.auto_awesome),
+                    label: Text(_busy ? 'Working, please wait...' : 'Generate timetable'),
+                  ),
+                  if (single.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : () => _run('timetable/generate-single', 'Generate single-teacher classes?', 'This rebuilds only ${single.join(', ')}.'),
+                      icon: const Icon(Icons.person),
+                      label: const Text('Generate single-teacher classes', maxLines: 1),
+                    ),
+                    const SizedBox(height: 8),
+                    Text('Single-teacher classes: ${single.join(', ')}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ],
+                ],
               ],
-            ],
-          ],
-        ]),
-      ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -526,16 +586,16 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
     final result = await showAppSheet<Map<String, int?>>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + MediaQuery.of(ctx).viewInsets.bottom),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('$day, period $period', style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            PickField<int>(
+            RkSheetTop(Icons.edit_calendar, '$day, period $period', subtitle: 'Choose the subject and teacher'),
+            PickCard<int>(
+              label: 'Subject',
+              icon: Icons.menu_book_outlined,
               value: sub ?? 0,
-              decoration: const InputDecoration(labelText: 'Subject'),
               items: [
                 const DropdownMenuItem(value: 0, child: Text('Empty (no lesson)')),
                 for (final s in subjects) DropdownMenuItem(value: _i(s['id']), child: Text('${s['name']}')),
@@ -545,18 +605,19 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
                 if (sub != null && assigned['$sub'] != null) tea = _i(assigned['$sub']);
               }),
             ),
-            const SizedBox(height: 10),
-            PickField<int>(
+            const SizedBox(height: 12),
+            PickCard<int>(
+              label: 'Teacher',
+              icon: Icons.person_outline,
               value: tea ?? 0,
-              decoration: const InputDecoration(labelText: 'Teacher'),
               items: [
                 const DropdownMenuItem(value: 0, child: Text('No teacher')),
                 for (final t in teachers) DropdownMenuItem(value: _i(t['id']), child: Text('${t['name']}')),
               ],
               onChanged: (v) => setS(() => tea = (v == null || v == 0) ? null : v),
             ),
-            const SizedBox(height: 14),
-            FilledButton(onPressed: () => Navigator.pop(ctx, {'subject_id': sub, 'teacher_id': sub == null ? null : tea}), child: const Text('Apply')),
+            const SizedBox(height: 20),
+            RkButton('Apply', icon: Icons.check, onPressed: () => Navigator.pop(ctx, {'subject_id': sub, 'teacher_id': sub == null ? null : tea})),
           ]),
         ),
       ),
@@ -611,12 +672,12 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit a class')),
       body: Column(children: [
+        const RkHeader('Edit a class', subtitle: 'Change individual lessons'),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _load,
-            child: ListView(padding: const EdgeInsets.all(16), children: [
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
               _STPicker(
                 sessions: _maps(_d['sessions']),
                 terms: _maps(_d['terms']),
@@ -630,9 +691,10 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
                 },
               ),
               const SizedBox(height: 10),
-              PickField<int>(
+              PickCard<int>(
+                label: 'Class',
+                icon: Icons.class_outlined,
                 value: _classId,
-                decoration: const InputDecoration(labelText: 'Class'),
                 items: [for (final c in _maps(_d['classes'])) DropdownMenuItem(value: _i(c['id']), child: Text('${c['name']}'))],
                 onChanged: (v) {
                   _classId = v;
@@ -642,11 +704,12 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
               const SizedBox(height: 12),
               if (_error != null) ErrorBox(_error!),
               if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-              if (!_loading && _error == null && _classId == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Choose a class to edit.'))),
+              if (!_loading && _error == null && _classId == null) const RkEmpty('Choose a class to edit.', icon: Icons.edit_calendar),
               if (!_loading && _error == null && _classId != null) ...[
-                Text('Tap a lesson cell to change it. Breaks, activities and fixed sessions are locked. Teachers can overlap here, so run the Check tab afterwards.', style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 8),
-                Card(
+                const RkInfo('Tap a lesson cell to change it. Breaks, activities and fixed sessions are locked. Teachers can overlap here, so run Check timetable afterwards.', icon: Icons.touch_app_outlined),
+                const SizedBox(height: 12),
+                RkCard(
+                  padding: EdgeInsets.zero,
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: SingleChildScrollView(
@@ -654,11 +717,11 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
                       child: Column(children: [
                         Row(children: [
                           box(const SizedBox.shrink(), width: dayW),
-                          for (var p = 1; p <= ppd; p++) box(Text('Period $p', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11)), color: cs.surfaceContainerHighest.withValues(alpha: 0.4)),
+                          for (var p = 1; p <= ppd; p++) box(Text('Period $p', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11)), color: cs.primary.withValues(alpha: 0.10)),
                         ]),
                         for (final d in days)
                           Row(children: [
-                            box(Text(d.length > 3 ? d.substring(0, 3) : d, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)), width: dayW, color: cs.surfaceContainerHighest.withValues(alpha: 0.4)),
+                            box(Text(d.length > 3 ? d.substring(0, 3) : d, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)), width: dayW, color: cs.primary.withValues(alpha: 0.10)),
                             for (var p = 1; p <= ppd; p++) cell(d, p),
                           ]),
                       ]),
@@ -676,7 +739,7 @@ class _TimetableEditScreenState extends ConsumerState<TimetableEditScreen> {
               child: Row(children: [
                 TextButton(onPressed: _saving ? null : () => setState(_pending.clear), child: const Text('Discard')),
                 const SizedBox(width: 8),
-                Expanded(child: FilledButton(onPressed: _saving ? null : _save, child: _saving ? _spin() : Text('Save ${_pending.length} change(s)'))),
+                Expanded(child: RkButton('Save ${_pending.length} change(s)', icon: Icons.check, busy: _saving, onPressed: _save)),
               ]),
             ),
           ),
