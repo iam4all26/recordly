@@ -11,6 +11,37 @@ import 'widgets.dart';
 
 const _kTestExam = 'Test + Exam';
 
+Widget _gsHeader(BuildContext context, String title, String subtitle) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
 /// General school settings (admin only). Same rules as the website's settings page.
 class GeneralSettingsScreen extends ConsumerStatefulWidget {
   const GeneralSettingsScreen({super.key});
@@ -402,14 +433,19 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
 
   Widget _imageRow(String label, String hint, String? url, bool busy, String kind) {
     final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: Row(children: [
         Container(
           width: 64,
           height: 64,
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
+            color: cs.surface,
             borderRadius: BorderRadius.circular(14),
           ),
           clipBehavior: Clip.antiAlias,
@@ -421,17 +457,19 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
             Text(hint, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           ]),
         ),
+        const SizedBox(width: 8),
         busy
             ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-            : OutlinedButton(
+            : OutlinedButton.icon(
                 // The theme makes buttons full width; inside a row that squeezes the text, so set a small width.
-                style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(104, 44), padding: const EdgeInsets.symmetric(horizontal: 12)),
                 onPressed: () => _pickImage(kind),
-                child: Text(url == null || url.isEmpty ? 'Upload' : 'Change'),
+                icon: const Icon(Icons.upload_outlined, size: 18),
+                label: Text(url == null || url.isEmpty ? 'Upload' : 'Change'),
               ),
       ]),
     );
@@ -450,6 +488,7 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
   Widget build(BuildContext context) {
     final testExam = _assessment == _kTestExam;
     final dirty = _dirty;
+    final cs = Theme.of(context).colorScheme;
     return PopScope(
       canPop: !dirty,
       onPopInvokedWithResult: (didPop, _) async {
@@ -457,222 +496,227 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
         if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('General settings')),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(children: [
-                      ErrorBox(_error!),
-                      const SizedBox(height: 12),
-                      OutlinedButton(onPressed: _load, child: const Text('Try again')),
-                    ]),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                    children: [
-                      SettingsGroup(title: 'School profile', children: [
-                        TextField(
-                            controller: _name,
-                            textCapitalization: TextCapitalization.words,
-                            decoration: const InputDecoration(labelText: 'School name')),
-                        _gap(),
-                        TextField(
-                            controller: _motto,
-                            decoration: const InputDecoration(labelText: 'Motto')),
-                        _gap(),
-                        TextField(
-                            controller: _type,
-                            decoration: const InputDecoration(
-                                labelText: 'School type', helperText: 'For example Primary, Secondary')),
-                        _gap(),
-                        TextField(
-                            controller: _address,
-                            minLines: 2,
-                            maxLines: 4,
-                            decoration: const InputDecoration(labelText: 'Address')),
-                        _gap(),
-                        TextField(
-                            controller: _prefix,
-                            textCapitalization: TextCapitalization.characters,
-                            decoration: const InputDecoration(
-                                labelText: 'Registration prefix',
-                                helperText: 'Letters and numbers. Only new registration numbers use it.')),
-                      ]),
-                      SettingsGroup(
-                          title: 'Branding',
-                          hint: 'A picture is saved as soon as you choose it. JPG, PNG, GIF or WEBP, under 3 MB.',
-                          children: [
-                            _imageRow('School logo', 'Shown in the app and on reports', _logoUrl,
-                                _uploadingLogo, 'logo'),
-                            _imageRow('Signature', 'Printed on report sheets', _signatureUrl,
-                                _uploadingSignature, 'signature'),
+        body: Column(children: [
+          _gsHeader(context, 'General settings', 'Configure your school, academics, attendance and system.'),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(children: [
+                          ErrorBox(_error!),
+                          const SizedBox(height: 12),
+                          OutlinedButton(onPressed: _load, child: const Text('Try again')),
+                        ]),
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        children: [
+                          SettingsGroup(title: 'School profile', hint: 'Basic information about your school', icon: Icons.account_balance_outlined, children: [
+                            TextField(
+                                controller: _name,
+                                textCapitalization: TextCapitalization.words,
+                                decoration: const InputDecoration(labelText: 'School name *', prefixIcon: Icon(Icons.apartment_outlined))),
+                            _gap(),
+                            TextField(
+                                controller: _motto,
+                                decoration: const InputDecoration(labelText: 'Motto', prefixIcon: Icon(Icons.format_quote))),
+                            _gap(),
+                            TextField(
+                                controller: _type,
+                                decoration: const InputDecoration(
+                                    labelText: 'School type', prefixIcon: Icon(Icons.layers_outlined), helperText: 'For example Primary, Secondary')),
+                            _gap(),
+                            TextField(
+                                controller: _address,
+                                minLines: 2,
+                                maxLines: 4,
+                                decoration: const InputDecoration(labelText: 'Address', prefixIcon: Icon(Icons.location_on_outlined))),
+                            _gap(),
+                            TextField(
+                                controller: _prefix,
+                                textCapitalization: TextCapitalization.characters,
+                                decoration: const InputDecoration(
+                                    labelText: 'Registration prefix',
+                                    prefixIcon: Icon(Icons.tag),
+                                    helperText: 'Letters and numbers. Only new registration numbers use it.')),
                           ]),
-                      SettingsGroup(title: 'Academic', children: [
-                        PickField<String>(
-                          value: _periodType,
-                          decoration: const InputDecoration(labelText: 'Academic structure'),
-                          items: [for (final p in _periodTypes) DropdownMenuItem(value: p, child: Text(p))],
-                          onChanged: (v) => setState(() => _periodType = v ?? _periodType),
-                        ),
-                        _gap(),
-                        TextField(
-                            controller: _nomenclature,
-                            decoration: const InputDecoration(
-                                labelText: 'Period label',
-                                helperText: 'What a period is called: Term, Month, Wata')),
-                        _gap(),
-                        PickField<int>(
-                          value: _session,
-                          decoration: const InputDecoration(labelText: 'Active session'),
-                          items: [
-                            for (final s in _sessions)
-                              DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))
-                          ],
-                          onChanged: (v) {
-                            if (v == null || v == _session) return;
-                            setState(() {
-                              _session = v;
-                              _term = null;
-                              _terms = [];
-                            });
-                            _loadTerms(v);
-                          },
-                        ),
-                        _gap(),
-                        PickField<int>(
-                          value: _term,
-                          decoration: InputDecoration(
-                              labelText: 'Active ${_nomenclature.text.trim().isEmpty ? 'period' : _nomenclature.text.trim().toLowerCase()}'),
-                          items: [
-                            for (final t in _terms)
-                              DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))
-                          ],
-                          onChanged: _session == null ? null : (v) => setState(() => _term = v),
-                        ),
-                        if (_session != null && _terms.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text('No periods yet for ${_sessionName(_session)}.',
-                                style: Theme.of(context).textTheme.bodySmall),
-                          ),
-                        _gap(),
-                        PickField<String>(
-                          value: _assessment,
-                          decoration: const InputDecoration(labelText: 'Assessment format'),
-                          items: [for (final a in _assessmentTypes) DropdownMenuItem(value: a, child: Text(a))],
-                          onChanged: (v) => setState(() => _assessment = v ?? _assessment),
-                        ),
-                        _gap(),
-                        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Expanded(child: _numberField(_maxCa1, testExam ? 'Test max' : '1st C.A max')),
-                          if (!testExam) ...[
-                            const SizedBox(width: 10),
-                            Expanded(child: _numberField(_maxCa2, '2nd C.A max')),
-                          ],
-                          const SizedBox(width: 10),
-                          Expanded(child: _numberField(_maxExam, 'Exam max')),
-                        ]),
-                      ]),
-                      SettingsGroup(title: 'Schedule', hint: 'Used for staff attendance and lateness.', children: [
-                        Row(children: [
-                          Expanded(
-                              child: TimeField(
-                                  label: 'Opens', value: _start, onChanged: (v) => setState(() => _start = v))),
-                          const SizedBox(width: 10),
-                          Expanded(
-                              child: TimeField(
-                                  label: 'Closes', value: _end, onChanged: (v) => setState(() => _end = v))),
-                        ]),
-                        _gap(),
-                        TimeField(
-                            label: 'Late after',
-                            value: _late,
-                            onChanged: (v) => setState(() => _late = v)),
-                        _gap(),
-                        Text('Open days', style: Theme.of(context).textTheme.labelLarge),
-                        const SizedBox(height: 6),
-                        DayChips(
-                            days: _allDays,
-                            selected: _days,
-                            onChanged: (s) => setState(() => _days = s)),
-                      ]),
-                      SettingsGroup(
-                          title: 'Attendance location',
-                          hint: 'Staff must be within the radius of this point to sign in.',
-                          children: [
-                            PickField<String>(
-                              value: _mode,
-                              decoration: const InputDecoration(labelText: 'Attendance mode'),
-                              items: [
-                                for (final m in _attendanceModes)
-                                  DropdownMenuItem(
-                                      value: m,
-                                      child: Text(m == 'multi_location' ? 'Multiple locations' : 'Standard (one location)'))
-                              ],
-                              onChanged: (v) => setState(() => _mode = v ?? _mode),
+                          SettingsGroup(
+                              title: 'Branding',
+                              hint: 'Add your school identity for reports and the app.',
+                              icon: Icons.brush_outlined,
+                              children: [
+                                _imageRow('School logo', 'Shown in the app and on reports', _logoUrl, _uploadingLogo, 'logo'),
+                                _imageRow('Signature', 'Printed on report sheets', _signatureUrl, _uploadingSignature, 'signature'),
+                                Text('A picture is saved as soon as you choose it. JPG, PNG, GIF or WEBP, under 3 MB.',
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                              ]),
+                          SettingsGroup(title: 'Academic', hint: 'Set up your academic structure and grading.', icon: Icons.school_outlined, children: [
+                            PickCard<String>(
+                              label: 'Academic structure',
+                              icon: Icons.layers_outlined,
+                              value: _periodType,
+                              items: [for (final p in _periodTypes) DropdownMenuItem(value: p, child: Text(p))],
+                              onChanged: (v) => setState(() => _periodType = v ?? _periodType),
                             ),
                             _gap(),
+                            TextField(
+                                controller: _nomenclature,
+                                decoration: const InputDecoration(
+                                    labelText: 'Period label',
+                                    prefixIcon: Icon(Icons.event_outlined),
+                                    helperText: 'What a period is called: Term, Month, Week, etc.')),
+                            _gap(),
+                            PickCard<int>(
+                              label: 'Active session',
+                              icon: Icons.event_note_outlined,
+                              value: _session,
+                              items: [for (final s in _sessions) DropdownMenuItem(value: s['id'] as int, child: Text(s['name'].toString()))],
+                              onChanged: (v) {
+                                if (v == null || v == _session) return;
+                                setState(() {
+                                  _session = v;
+                                  _term = null;
+                                  _terms = [];
+                                });
+                                _loadTerms(v);
+                              },
+                            ),
+                            _gap(),
+                            PickCard<int>(
+                              label: 'Active ${_nomenclature.text.trim().isEmpty ? 'period' : _nomenclature.text.trim().toLowerCase()}',
+                              icon: Icons.layers_outlined,
+                              value: _term,
+                              items: [for (final t in _terms) DropdownMenuItem(value: t['id'] as int, child: Text(t['name'].toString()))],
+                              onChanged: _session == null ? null : (v) => setState(() => _term = v),
+                            ),
+                            if (_session != null && _terms.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text('No periods yet for ${_sessionName(_session)}.', style: Theme.of(context).textTheme.bodySmall),
+                              ),
+                            _gap(),
+                            PickCard<String>(
+                              label: 'Assessment format',
+                              icon: Icons.fact_check_outlined,
+                              value: _assessment,
+                              items: [for (final a in _assessmentTypes) DropdownMenuItem(value: a, child: Text(a))],
+                              onChanged: (v) => setState(() => _assessment = v ?? _assessment),
+                            ),
+                            _gap(),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('Assessment weights (%)', style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary)),
+                                const SizedBox(height: 10),
+                                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Expanded(child: _numberField(_maxCa1, testExam ? 'Test max' : '1st C.A')),
+                                  if (!testExam) ...[
+                                    const SizedBox(width: 10),
+                                    Expanded(child: _numberField(_maxCa2, '2nd C.A')),
+                                  ],
+                                  const SizedBox(width: 10),
+                                  Expanded(child: _numberField(_maxExam, 'Exam')),
+                                ]),
+                              ]),
+                            ),
+                          ]),
+                          SettingsGroup(title: 'Schedule', hint: 'Used for staff attendance and lateness.', icon: Icons.schedule, children: [
                             Row(children: [
-                              Expanded(
-                                child: TextField(
-                                    controller: _lat,
-                                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                                    decoration: const InputDecoration(labelText: 'Latitude')),
-                              ),
+                              Expanded(child: TimeField(label: 'Opens', value: _start, onChanged: (v) => setState(() => _start = v))),
                               const SizedBox(width: 10),
-                              Expanded(
-                                child: TextField(
-                                    controller: _lng,
-                                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
-                                    decoration: const InputDecoration(labelText: 'Longitude')),
-                              ),
+                              Expanded(child: TimeField(label: 'Closes', value: _end, onChanged: (v) => setState(() => _end = v))),
                             ]),
                             _gap(),
-                            _numberField(_radius, 'Allowed radius (metres)', helper: '10 to 5000'),
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton.icon(
-                                onPressed: _useMyLocation,
-                                icon: const Icon(Icons.my_location),
-                                label: const Text('Use my current location'),
-                              ),
-                            ),
+                            TimeField(label: 'Late after', value: _late, onChanged: (v) => setState(() => _late = v)),
+                            _gap(),
+                            Text('Open days', style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 6),
+                            DayChips(days: _allDays, selected: _days, onChanged: (s) => setState(() => _days = s)),
                           ]),
-                      SettingsGroup(title: 'System controls', children: [
-                        SwitchRow(
-                            title: 'Admin OTP',
-                            subtitle: 'Email verification on login',
-                            value: _otp,
-                            onChanged: (v) => setState(() => _otp = v)),
-                        SwitchRow(
-                            title: 'Staff loans',
-                            subtitle: 'Allow loan requests',
-                            value: _loan,
-                            onChanged: (v) => setState(() => _loan = v)),
-                        SwitchRow(
-                            title: 'Lockdown mode',
-                            subtitle: 'Only admins can login',
-                            value: _lock,
-                            onChanged: (v) => setState(() => _lock = v)),
-                      ]),
-                    ],
-                  ),
+                          SettingsGroup(
+                              title: 'Attendance location',
+                              hint: 'Control where staff can mark attendance.',
+                              icon: Icons.location_on_outlined,
+                              children: [
+                                PickCard<String>(
+                                  label: 'Attendance mode',
+                                  icon: Icons.groups_outlined,
+                                  value: _mode,
+                                  items: [
+                                    for (final m in _attendanceModes)
+                                      DropdownMenuItem(value: m, child: Text(m == 'multi_location' ? 'Multiple locations' : 'Standard (one location)'))
+                                  ],
+                                  onChanged: (v) => setState(() => _mode = v ?? _mode),
+                                ),
+                                _gap(),
+                                Row(children: [
+                                  Expanded(
+                                    child: TextField(
+                                        controller: _lat,
+                                        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                                        decoration: const InputDecoration(labelText: 'Latitude')),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: TextField(
+                                        controller: _lng,
+                                        keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                                        decoration: const InputDecoration(labelText: 'Longitude')),
+                                  ),
+                                ]),
+                                _gap(),
+                                TextField(
+                                  controller: _radius,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                  decoration: const InputDecoration(
+                                      labelText: 'Allowed radius (metres)', prefixIcon: Icon(Icons.wifi_tethering), helperText: 'Range: 10 to 5,000 metres'),
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: _useMyLocation,
+                                  icon: const Icon(Icons.near_me_outlined),
+                                  label: const Text('Use my current location'),
+                                ),
+                              ]),
+                          SettingsGroup(title: 'System controls', hint: 'Manage access, security and key features.', icon: Icons.settings_outlined, children: [
+                            SwitchRow(
+                                icon: Icons.verified_user_outlined,
+                                title: 'Admin OTP',
+                                subtitle: 'Email verification on login',
+                                value: _otp,
+                                onChanged: (v) => setState(() => _otp = v)),
+                            SwitchRow(
+                                icon: Icons.account_balance_wallet_outlined,
+                                title: 'Staff loans',
+                                subtitle: 'Allow loan requests',
+                                value: _loan,
+                                onChanged: (v) => setState(() => _loan = v)),
+                            SwitchRow(
+                                icon: Icons.lock_outline,
+                                title: 'Lockdown mode',
+                                subtitle: 'Only admins can login',
+                                value: _lock,
+                                onChanged: (v) => setState(() => _lock = v)),
+                          ]),
+                        ],
+                      ),
+          ),
+        ]),
         bottomNavigationBar: _loading || _error != null
             ? null
             : SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: FilledButton(
+                  child: FilledButton.icon(
                     onPressed: (dirty && !_saving) ? _save : null,
-                    child: _saving
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                    icon: _saving ? const SizedBox.shrink() : const Icon(Icons.save_outlined),
+                    label: _saving
+                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                         : Text(dirty ? 'Save changes' : 'No changes'),
                   ),
                 ),

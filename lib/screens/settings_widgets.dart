@@ -1,33 +1,48 @@
 import 'package:flutter/material.dart';
 
-/// A titled white card that holds a group of settings rows or fields.
+/// A titled rounded card that holds a group of settings rows or fields.
 class SettingsGroup extends StatelessWidget {
   final String title;
   final String? hint;
+  final IconData? icon;
   final List<Widget> children;
-  const SettingsGroup({super.key, required this.title, this.hint, required this.children});
+  const SettingsGroup({super.key, required this.title, this.hint, this.icon, required this.children});
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-              if (hint != null) ...[
-                const SizedBox(height: 2),
-                Text(hint!, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              ],
-              const SizedBox(height: 12),
-              ...children,
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            if (icon != null) ...[
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                child: Icon(icon, color: cs.primary),
+              ),
+              const SizedBox(width: 12),
             ],
-          ),
-        ),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                if (hint != null) Text(hint!, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          ...children,
+        ],
       ),
     );
   }
@@ -38,26 +53,37 @@ class SwitchRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool value;
+  final IconData? icon;
   final ValueChanged<bool>? onChanged;
   const SwitchRow({
     super.key,
     required this.title,
     required this.subtitle,
     required this.value,
+    this.icon,
     this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(children: [
+        if (icon != null) ...[
+          Icon(icon, color: cs.primary),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
-            Text(subtitle,
-                style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text(title, style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(subtitle, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           ]),
         ),
         Switch(value: value, onChanged: onChanged),
