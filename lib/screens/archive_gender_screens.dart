@@ -142,7 +142,7 @@ class _ArchivedReportsScreenState extends ConsumerState<ArchivedReportsScreen> {
                 child: ListTile(
                   title: Text('${r['student_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(['${r['class_name']}', '${r['term_name']}', '${r['generated_at']}'.split(' ').first].where((e) => e.isNotEmpty).join('  |  ')),
-                  trailing: _busyId == r['id'] ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.picture_as_pdf),
+                  trailing: _busyId == r['id'] ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.picture_as_pdf_outlined, size: 20, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 4), Text('Save as PDF', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary))]),
                   onTap: _busyId != null ? null : () => _open(r),
                 ),
               ),

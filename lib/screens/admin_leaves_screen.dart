@@ -310,7 +310,7 @@ class _AdminLeavesScreenState extends ConsumerState<AdminLeavesScreen> {
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
-              : RefreshIndicator(
+              : SwipeTabs(index: const ['pending', 'approved', 'rejected'].indexOf(_status), count: 3, onChanged: (i) => setState(() => _status = const ['pending', 'approved', 'rejected'][i]), child: RefreshIndicator(
                   onRefresh: _load,
                   child: shown.isEmpty
                       ? ListView(children: [
@@ -328,7 +328,7 @@ class _AdminLeavesScreenState extends ConsumerState<AdminLeavesScreen> {
                           itemCount: shown.length,
                           itemBuilder: (c, i) => _card(context, shown[i]),
                         ),
-                ),
+                )),
         ),
       ]),
     );

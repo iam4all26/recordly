@@ -857,3 +857,29 @@ class ArrowLabel extends StatelessWidget {
     ]);
   }
 }
+
+
+/// Lets people swipe left or right on the content to move to the next or previous tab,
+/// for screens whose tabs are plain pills instead of a TabBarView.
+class SwipeTabs extends StatelessWidget {
+  final int index, count;
+  final ValueChanged<int> onChanged;
+  final Widget child;
+  const SwipeTabs({super.key, required this.index, required this.count, required this.onChanged, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v < -250 && index < count - 1) {
+          onChanged(index + 1);
+        } else if (v > 250 && index > 0) {
+          onChanged(index - 1);
+        }
+      },
+      child: child,
+    );
+  }
+}

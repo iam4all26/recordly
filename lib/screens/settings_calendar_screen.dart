@@ -678,7 +678,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
                 const Expanded(child: Text('School Calendar', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
                 Container(
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-                  child: PdfButton(
+                  child: PdfButton(color: Colors.white, 
                     path: 'academics/holidays/pdf',
                     dialogTitle: 'Save school calendar',
                     enabled: !_loading && _error == null,

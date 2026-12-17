@@ -477,7 +477,7 @@ class _ManageTraitsScreenState extends ConsumerState<ManageTraitsScreen> {
           onChanged: (i) => setState(() => _tab = i),
         ),
         Expanded(
-          child: RefreshIndicator(
+          child: SwipeTabs(index: _tab, count: 2, onChanged: (i) => setState(() => _tab = i), child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
               if (_error != null) ErrorBox(_error!),
@@ -510,7 +510,7 @@ class _ManageTraitsScreenState extends ConsumerState<ManageTraitsScreen> {
                   ]),
                 ),
             ]),
-          ),
+          )),
         ),
       ]),
     );

@@ -138,7 +138,7 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
           'Fee Report',
           trailing: Container(
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-            child: PdfButton(
+            child: PdfButton(color: Colors.white, 
               path: 'fees/report/pdf',
               dialogTitle: 'Save fee report',
               enabled: _r != null,
@@ -147,7 +147,7 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
           ),
         ),
         Expanded(
-          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+          child: SwipeTabs(index: _tab, count: 2, onChanged: (i) => setState(() => _tab = i), child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: PickCard<int>(
@@ -309,7 +309,7 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
                   ),
               ],
             ],
-          ]),
+          ])),
         ),
       ]),
     );

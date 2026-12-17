@@ -202,13 +202,13 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
           'Print empty templates for manual use.',
           trailing: Container(
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-            child: PdfButton(path: 'blank-sheets/pdf', dialogTitle: 'Save blank sheet', enabled: true, query: _query),
+            child: PdfButton(color: Colors.white, path: 'blank-sheets/pdf', dialogTitle: 'Save blank sheet', enabled: true, query: _query),
           ),
         ),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
-              : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              : SwipeTabs(index: const ['report', 'broadsheet', 'scoresheet'].indexOf(_type), count: 3, onChanged: (i) => setState(() => _type = const ['report', 'broadsheet', 'scoresheet'][i]), child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
                   if (_error != null) ErrorBox(_error!),
                   Row(children: [
                     _pill(cs, 'report', Icons.description_outlined, 'Report'),
@@ -340,7 +340,7 @@ class _BlankSheetsScreenState extends ConsumerState<BlankSheetsScreen> {
                         : const Icon(Icons.print_outlined),
                     label: const Text('Generate blank sheets (PDF)'),
                   ),
-                ]),
+                ])),
         ),
       ]),
     );

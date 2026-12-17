@@ -194,7 +194,11 @@ class _BankPaymentsScreenState extends ConsumerState<BankPaymentsScreen> {
       body: Column(children: [
         _bpHeader(context, 'Bank payments', 'Review and approve online bank payments.'),
         Expanded(
-          child: RefreshIndicator(
+          child: SwipeTabs(index: const ['pending', 'approved', 'rejected', 'all'].indexOf(_status), count: 4, onChanged: (i) {
+              if (const ['pending', 'approved', 'rejected', 'all'][i] == _status) return;
+              setState(() => _status = const ['pending', 'approved', 'rejected', 'all'][i]);
+              _load();
+            }, child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
               SingleChildScrollView(
@@ -297,7 +301,7 @@ class _BankPaymentsScreenState extends ConsumerState<BankPaymentsScreen> {
                   ]),
                 ),
             ]),
-          ),
+          )),
         ),
       ]),
     );

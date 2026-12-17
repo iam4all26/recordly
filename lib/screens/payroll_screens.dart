@@ -265,7 +265,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
               ? null
               : Container(
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-                  child: PdfButton(
+                  child: PdfButton(color: Colors.white, 
                     path: 'payroll/pdf',
                     dialogTitle: 'Save payroll schedule',
                     enabled: _sessionId != null && _termId != null,
@@ -705,7 +705,7 @@ class _PayrollSlipScreenState extends ConsumerState<PayrollSlipScreen> {
           '',
           trailing: Container(
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-            child: PdfButton(path: 'payroll/payslip/pdf', query: () => {'id': widget.id}, dialogTitle: 'Save pay slip', enabled: _p != null),
+            child: PdfButton(color: Colors.white, path: 'payroll/payslip/pdf', query: () => {'id': widget.id}, dialogTitle: 'Save pay slip', enabled: _p != null),
           ),
         ),
         Expanded(

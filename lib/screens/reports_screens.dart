@@ -123,7 +123,7 @@ class _FinancialSummaryScreenState extends ConsumerState<FinancialSummaryScreen>
             ),
             Container(
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-              child: PdfButton(
+              child: PdfButton(color: Colors.white, 
                 path: 'reports/financial/pdf',
                 dialogTitle: 'Save financial summary',
                 enabled: _d.isNotEmpty,

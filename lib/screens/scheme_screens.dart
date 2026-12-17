@@ -146,6 +146,26 @@ class _SchemeScreenState extends ConsumerState<SchemeScreen> {
     if (mounted) _load();
   }
 
+  Widget _pdfBtn(VoidCallback? onTap) => Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.picture_as_pdf_outlined, size: 20, color: Colors.white),
+                SizedBox(width: 6),
+                Text('Save as PDF', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+              ]),
+            ),
+          ),
+        ),
+      );
+
   Widget _hbtn(IconData icon, VoidCallback? onTap) => Padding(
         padding: const EdgeInsets.only(left: 6),
         child: Material(
@@ -177,7 +197,7 @@ class _SchemeScreenState extends ConsumerState<SchemeScreen> {
           'Scheme of work',
           subtitle: 'Weekly topics for each subject',
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (_ready) _hbtn(Icons.picture_as_pdf_outlined, _busy ? null : _pdf),
+            if (_ready) _pdfBtn(_busy ? null : _pdf),
             if (_canEdit)
               PopupMenuButton<String>(
                 shape: rkMenuShape(),

@@ -151,7 +151,7 @@ class _TranscriptsScreenState extends ConsumerState<TranscriptsScreen> {
                     ].join('  |  ')),
                     trailing: _busyId == (s['id'] as num).toInt()
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(Icons.picture_as_pdf_outlined, color: cs.primary),
+                        : Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.picture_as_pdf_outlined, size: 20, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 4), Text('Save as PDF', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary))]),
                     onTap: _busyId != null ? null : () => _make(s),
                   ),
                 ),

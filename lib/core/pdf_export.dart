@@ -11,7 +11,8 @@ class PdfButton extends ConsumerStatefulWidget {
   final Map<String, dynamic> Function() query;
   final String dialogTitle;
   final bool enabled;
-  const PdfButton({super.key, required this.path, required this.query, this.dialogTitle = 'Save PDF', this.enabled = true});
+  final Color? color; // pass Colors.white when the button sits on the coloured header
+  const PdfButton({super.key, required this.path, required this.query, this.dialogTitle = 'Save PDF', this.enabled = true, this.color});
 
   @override
   ConsumerState<PdfButton> createState() => _PdfButtonState();
@@ -48,16 +49,30 @@ class _PdfButtonState extends ConsumerState<PdfButton> {
 
   @override
   Widget build(BuildContext context) {
+    final color = widget.color ?? IconTheme.of(context).color ?? Theme.of(context).colorScheme.primary;
     if (_busy) {
-      return const Padding(
-        padding: EdgeInsets.all(14),
-        child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: color)),
       );
     }
-    return IconButton(
-      tooltip: 'Save as PDF',
-      icon: const Icon(Icons.picture_as_pdf_outlined),
-      onPressed: widget.enabled ? _go : null,
+    return Tooltip(
+      message: 'Save as PDF',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: widget.enabled ? _go : null,
+        child: Opacity(
+          opacity: widget.enabled ? 1 : 0.45,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.picture_as_pdf_outlined, size: 20, color: color),
+              const SizedBox(width: 6),
+              Text('Save as PDF', maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color)),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

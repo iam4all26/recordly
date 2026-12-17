@@ -334,7 +334,7 @@ class _ManageStaffScreenState extends ConsumerState<ManageStaffScreen> {
             ]),
           ),
           Expanded(
-            child: RefreshIndicator(
+            child: SwipeTabs(index: _showDisabled ? 1 : 0, count: 2, onChanged: (i) => setState(() => _showDisabled = i == 1), child: RefreshIndicator(
               onRefresh: _load,
               child: shown.isEmpty
                   ? ListView(children: const [Padding(padding: EdgeInsets.all(32), child: Center(child: Text('No staff found.')))])
@@ -343,7 +343,7 @@ class _ManageStaffScreenState extends ConsumerState<ManageStaffScreen> {
                       itemCount: shown.length,
                       itemBuilder: (_, i) => _card(context, shown[i]),
                     ),
-            ),
+            )),
           ),
         ],
       ]),

@@ -381,7 +381,7 @@ class _BroadsheetScreenState extends ConsumerState<BroadsheetScreen> {
           'Whole-class results on one sheet.',
           trailing: Container(
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-            child: PdfButton(
+            child: PdfButton(color: Colors.white, 
               path: 'results/broadsheet/pdf',
               dialogTitle: 'Save broadsheet',
               enabled: _f.classId != null && _rows.isNotEmpty,

@@ -154,7 +154,7 @@ class _DailyCollectionScreenState extends ConsumerState<DailyCollectionScreen> {
                 const Expanded(child: Text('Daily Collection', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
                 Container(
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-                  child: PdfButton(
+                  child: PdfButton(color: Colors.white, 
                     path: 'fees/daily/pdf',
                     dialogTitle: 'Save daily collection',
                     query: () => {'date': _iso(_date), if (_classId != null) 'class_id': _classId},

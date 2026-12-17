@@ -20,6 +20,8 @@ class StudentsRecordsScreen extends ConsumerStatefulWidget {
 class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
+  late bool _showPast = widget.initialTab == 2; // Past students is its own view, opened from the history icon
+  late final bool _pastOnly = widget.initialTab == 2; // opened straight from the hub: back leaves the screen
   bool _booting = true;
   bool _busy = false;
   String? _error;
@@ -44,7 +46,7 @@ class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this, initialIndex: widget.initialTab.clamp(0, 2))
+    _tabs = TabController(length: 2, vsync: this, initialIndex: widget.initialTab.clamp(0, 1))
       ..addListener(() {
         if (!_tabs.indexIsChanging) setState(() {});
       });
@@ -242,23 +244,30 @@ class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
               borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => Navigator.of(context).maybePop(),
+                onTap: () => (_showPast && !_pastOnly) ? setState(() => _showPast = false) : Navigator.of(context).maybePop(),
                 child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
               ),
             ),
             const SizedBox(width: 14),
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Graduate & Exit', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
-                Text('Move students out of active register', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                Text(_showPast ? 'Past students' : 'Graduate & Exit', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text(_showPast ? 'Graduated and left students. Re-admit them here.' : 'Move students out of active register', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
               ]),
             ),
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-              child: const Icon(Icons.logout, color: Colors.white),
-            ),
+            if (!_showPast)
+              Tooltip(
+                message: 'Past students',
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => setState(() => _showPast = true),
+                    child: const SizedBox(width: 46, height: 46, child: Icon(Icons.history, color: Colors.white)),
+                  ),
+                ),
+              ),
           ]),
         ),
       ),
@@ -267,14 +276,14 @@ class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
 
   Widget _pillTabs(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    const labels = ['Graduate', 'Left', 'Past Student'];
-    const icons = [Icons.school_outlined, Icons.logout, Icons.inventory_2_outlined];
+    const labels = ['Graduate', 'Left'];
+    const icons = [Icons.school_outlined, Icons.logout];
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
       child: Row(children: [
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 2; i++)
           Expanded(
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
@@ -359,25 +368,33 @@ class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: !(_showPast && !_pastOnly),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _showPast = false);
+      },
+      child: Scaffold(
       body: Column(children: [
         _header(context),
         if (_booting)
           const Expanded(child: Center(child: CircularProgressIndicator()))
         else if (_error != null)
           Expanded(child: Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)))
-        else ...[
+        else if (_showPast) ...[
+          if (_busy) const LinearProgressIndicator(minHeight: 3),
+          Expanded(child: _pastTab()),
+        ] else ...[
           _pillTabs(context),
           if (_busy) const LinearProgressIndicator(minHeight: 3),
           Expanded(
             child: TabBarView(controller: _tabs, children: [
               _activeTab(graduate: true),
               _activeTab(graduate: false),
-              _pastTab(),
             ]),
           ),
         ],
       ]),
+      ),
     );
   }
 
