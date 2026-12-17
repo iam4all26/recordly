@@ -557,88 +557,173 @@ class _TopStudentsScreenState extends ConsumerState<TopStudentsScreen> {
 
   Color _medal(int pos) => pos == 1 ? const Color(0xFFFBBF24) : pos == 2 ? const Color(0xFF94A3B8) : const Color(0xFFFB923C);
 
+  String _ini(String n) {
+    final p = n.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (p.isEmpty) return '?';
+    if (p.length == 1) return p.first.substring(0, 1).toUpperCase();
+    return (p.first.substring(0, 1) + p.last.substring(0, 1)).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final classes = _sectionId == null ? _f.classes : _f.classes.where((c) => c['section_id'] == _sectionId).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Top students')),
-      body: RefreshIndicator(
-        onRefresh: () => _init(sessionId: _f.sessionId),
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          _PeriodFields(
-            f: _f,
-            onSession: (v) {
-              _f.termId = null;
-              _init(sessionId: v);
-            },
-            onTerm: (v) {
-              setState(() => _f.termId = v);
-              _fetch();
-            },
+      body: Column(children: [
+        _rsHeader(
+          context,
+          'Top students',
+          'See the highest performing students.',
+          trailing: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.emoji_events_outlined, color: Colors.white),
           ),
-          PickField<int?>(
-            value: _sectionId,
-            decoration: const InputDecoration(labelText: 'Section'),
-            items: [const DropdownMenuItem<int?>(value: null, child: Text('All sections')), for (final s in _f.sections) DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))],
-            onChanged: (v) {
-              setState(() {
-                _sectionId = v;
-                _f.classId = null;
-              });
-              _fetch();
-            },
-          ),
-          const SizedBox(height: 10),
-          PickField<int?>(
-            value: _f.classId,
-            decoration: const InputDecoration(labelText: 'Class'),
-            items: [const DropdownMenuItem<int?>(value: null, child: Text('All classes')), for (final c in classes) DropdownMenuItem<int?>(value: _i(c['id']), child: Text('${c['name']}'))],
-            onChanged: (v) {
-              setState(() => _f.classId = v);
-              _fetch();
-            },
-          ),
-          const SizedBox(height: 10),
-          PickField<String>(
-            value: _subject,
-            decoration: const InputDecoration(labelText: 'Subject'),
-            items: [const DropdownMenuItem<String>(value: '', child: Text('Overall (all subjects)')), for (final s in _f.subjectNames) DropdownMenuItem<String>(value: s, child: Text(s))],
-            onChanged: (v) {
-              setState(() => _subject = v ?? '');
-              _fetch();
-            },
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _min,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _fetch(),
-            decoration: InputDecoration(
-              labelText: 'Minimum subjects taken',
-              hintText: _subject.isEmpty ? '5' : '1',
-              suffixIcon: IconButton(icon: const Icon(Icons.refresh), onPressed: _fetch),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading || _loadingRows) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && !_loadingRows && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No results match these filters.'))),
-          for (final r in _rows)
-            Card(
-              child: ListTile(
-                leading: _i(r['position']) <= 3
-                    ? Icon(Icons.workspace_premium, color: _medal(_i(r['position'])), size: 32)
-                    : SizedBox(width: 32, child: Center(child: Text('${r['position']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)))),
-                title: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${r['class']} · ${r['subjects_taken']} subjects · total ${_n(r['grand_total'])}'),
-                trailing: Text(_n(r['average'], 2), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => _init(sessionId: _f.sessionId),
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
+              _PeriodFields(
+                f: _f,
+                onSession: (v) {
+                  _f.termId = null;
+                  _init(sessionId: v);
+                },
+                onTerm: (v) {
+                  setState(() => _f.termId = v);
+                  _fetch();
+                },
               ),
-            ),
-          if (_rows.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Ranked by average score. Equal averages share a position.', style: t.bodySmall)),
-        ]),
-      ),
+              Row(children: [
+                Expanded(
+                  child: PickCard<int?>(
+                    label: 'Section',
+                    icon: Icons.layers_outlined,
+                    value: _sectionId,
+                    hint: 'All sections',
+                    items: [const DropdownMenuItem<int?>(value: null, child: Text('All sections')), for (final s in _f.sections) DropdownMenuItem<int?>(value: _i(s['id']), child: Text('${s['name']}'))],
+                    onChanged: (v) {
+                      setState(() {
+                        _sectionId = v;
+                        _f.classId = null;
+                      });
+                      _fetch();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: PickCard<int?>(
+                    label: 'Class',
+                    icon: Icons.groups_outlined,
+                    value: _f.classId,
+                    hint: 'All classes',
+                    items: [const DropdownMenuItem<int?>(value: null, child: Text('All classes')), for (final c in classes) DropdownMenuItem<int?>(value: _i(c['id']), child: Text('${c['name']}'))],
+                    onChanged: (v) {
+                      setState(() => _f.classId = v);
+                      _fetch();
+                    },
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              PickCard<String>(
+                label: 'Subject',
+                icon: Icons.menu_book_outlined,
+                value: _subject,
+                items: [const DropdownMenuItem<String>(value: '', child: Text('Overall (all subjects)')), for (final s in _f.subjectNames) DropdownMenuItem<String>(value: s, child: Text(s))],
+                onChanged: (v) {
+                  setState(() => _subject = v ?? '');
+                  _fetch();
+                },
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                ),
+                child: Row(children: [
+                  Icon(Icons.star_outline, color: cs.primary),
+                  const SizedBox(width: 12),
+                  const Expanded(child: Text('Minimum subjects taken', style: TextStyle(fontWeight: FontWeight.w600))),
+                  SizedBox(
+                    width: 64,
+                    child: TextField(
+                      controller: _min,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _fetch(),
+                      decoration: InputDecoration(
+                        hintText: 'Any',
+                        isDense: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                      ),
+                    ),
+                  ),
+                  IconButton(icon: Icon(Icons.refresh, color: cs.primary), onPressed: _fetch),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading || _loadingRows) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && !_loadingRows && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No results match these filters.'))),
+              for (final r in _rows)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+                  ),
+                  child: Row(children: [
+                    SizedBox(
+                      width: 34,
+                      child: _i(r['position']) <= 3
+                          ? Icon(Icons.workspace_premium, color: _medal(_i(r['position'])), size: 32)
+                          : Center(child: Text('${r['position']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                    ),
+                    const SizedBox(width: 8),
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: cs.primary.withValues(alpha: 0.12),
+                      child: Text(_ini('${r['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text('${r['class']}  ·  ${r['subjects_taken']} subjects', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        Text('Total: ${_n(r['grand_total'])}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                      ]),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                      child: Text(_n(r['average'], 2), style: TextStyle(fontWeight: FontWeight.w800, color: cs.primary, fontSize: 16)),
+                    ),
+                  ]),
+                ),
+              if (_rows.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 4),
+                  child: Text('Ranked by average score. Equal averages share a position.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }

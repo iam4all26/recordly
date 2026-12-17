@@ -34,6 +34,48 @@ String _pinLabel(String s) {
   }
 }
 
+Widget _pnHeader(BuildContext context, String title, String subtitle, {Widget? trailing, VoidCallback? onBack, IconData back = Icons.arrow_back}) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onBack ?? () => Navigator.of(context).maybePop(),
+              child: SizedBox(width: 44, height: 44, child: Icon(back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          if (trailing != null) trailing,
+        ]),
+      ),
+    ),
+  );
+}
+
+String _grp(num v) {
+  final s = v.round().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
 /// Result PINs: see them, filter them, generate new ones for a term and delete unused ones.
 class PinsScreen extends ConsumerStatefulWidget {
   const PinsScreen({super.key});
@@ -160,103 +202,171 @@ class _PinsScreenState extends ConsumerState<PinsScreen> {
     if (mounted) _load();
   }
 
+  Future<void> _deleteOne(String pin) async {
+    setState(() {
+      _picked
+        ..clear()
+        ..add(pin);
+    });
+    await _deleteSelected();
+  }
+
+  Widget _statTile(ColorScheme cs, String k, IconData icon) {
+    final c = _pinColor(k);
+    return Expanded(
+      child: Container(
+        margin: EdgeInsets.only(right: k == 'exhausted' ? 0 : 8),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        decoration: BoxDecoration(color: c.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+        child: Column(children: [
+          Icon(icon, color: c, size: 22),
+          const SizedBox(height: 4),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(_grp((_counts[k] as num?) ?? 0), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: c))),
+          Text(_pinLabel(k), style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final selecting = _picked.isNotEmpty;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(selecting ? '${_picked.length} selected' : 'Result PINs'),
-        leading: selecting ? IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_picked.clear)) : null,
-        actions: [if (selecting) IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline), onPressed: _deleteSelected)],
-      ),
-      floatingActionButton: (_loading || _error != null || selecting)
-          ? null
-          : FloatingActionButton.extended(onPressed: _generate, icon: const Icon(Icons.add), label: const Text('Generate PINs')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-          children: [
-            if (_loading)
-              const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: CircularProgressIndicator()))
-            else if (_error != null)
-              ErrorBox(_error!)
-            else ...[
-              Row(children: [
-                for (final k in const ['available', 'used', 'taken', 'exhausted'])
-                  Expanded(
-                    child: Card(
-                      margin: const EdgeInsets.only(right: 6),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Column(children: [
-                          Text('${_counts[k] ?? 0}', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: _pinColor(k))),
-                          Text(_pinLabel(k), style: tt.labelSmall),
-                        ]),
-                      ),
+      body: Column(children: [
+        _pnHeader(
+          context,
+          selecting ? '${_picked.length} selected' : 'Result PINs',
+          selecting ? 'Tap available PINs to add or remove them.' : 'Manage and track result PINs.',
+          back: selecting ? Icons.close : Icons.arrow_back,
+          onBack: selecting ? () => setState(_picked.clear) : null,
+          trailing: selecting
+              ? Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _deleteSelected,
+              child: SizedBox(width: 44, height: 44, child: Icon(Icons.delete_outline, color: Colors.white)),
+            ),
+          )
+              : PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert, color: Colors.white),
+                  onSelected: (v) {
+                    if (v == 'refresh') _load();
+                    if (v == 'select') {
+                      final first = _pins.where((p) => '${p['status']}' == 'available').toList();
+                      if (first.isEmpty) {
+                        _say('There are no available PINs to select.');
+                      } else {
+                        setState(() => _picked.add('${first.first['pin']}'));
+                      }
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'select', child: Text('Select PINs to delete')),
+                    PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+                  ],
+                ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              children: [
+                if (_loading)
+                  const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: CircularProgressIndicator()))
+                else if (_error != null)
+                  ErrorBox(_error!)
+                else ...[
+                  Row(children: [
+                    _statTile(cs, 'available', Icons.confirmation_number_outlined),
+                    _statTile(cs, 'used', Icons.layers_outlined),
+                    _statTile(cs, 'taken', Icons.download_outlined),
+                    _statTile(cs, 'exhausted', Icons.warning_amber_rounded),
+                  ]),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _search,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _load(),
+                    decoration: InputDecoration(
+                      hintText: 'Search a PIN or student',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _load),
                     ),
                   ),
-              ]),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _load(),
-                decoration: InputDecoration(
-                  labelText: 'Search a PIN or student',
-                  suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _load),
-                ),
-              ),
-              const SizedBox(height: 4),
-              PickField<String>(
-                value: _status,
-                decoration: const InputDecoration(labelText: 'Show'),
-                items: const [
-                  DropdownMenuItem(value: 'all', child: Text('All PINs')),
-                  DropdownMenuItem(value: 'available', child: Text('Available')),
-                  DropdownMenuItem(value: 'used', child: Text('Used')),
-                  DropdownMenuItem(value: 'taken', child: Text('Taken (bought, not used)')),
-                  DropdownMenuItem(value: 'exhausted', child: Text('Exhausted')),
-                ],
-                onChanged: (v) {
-                  _status = v ?? 'all';
-                  _load();
-                },
-              ),
-              PickField<int>(
-                value: _sessionFilter ?? 0,
-                decoration: const InputDecoration(labelText: 'Session'),
-                items: [
-                  const DropdownMenuItem(value: 0, child: Text('All sessions')),
-                  for (final s in _sessions) DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}')),
-                ],
-                onChanged: (v) {
-                  _sessionFilter = (v == null || v == 0) ? null : v;
-                  _load();
-                },
-              ),
-              const SizedBox(height: 8),
-              Text('$_total PIN${_total == 1 ? '' : 's'}', style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              const SizedBox(height: 6),
-              if (_pins.isEmpty)
-                const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: Text('No PINs match.')))
-              else
-                for (final p in _pins) _pinTile(p, cs, tt),
-              if (_page < _pages)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: OutlinedButton(
-                    onPressed: _more ? null : _loadMore,
-                    child: _more ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Load more'),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(
+                      child: PickCard<String>(
+                        label: 'Show',
+                        icon: Icons.tag,
+                        value: _status,
+                        items: const [
+                          DropdownMenuItem(value: 'all', child: Text('All PINs')),
+                          DropdownMenuItem(value: 'available', child: Text('Available')),
+                          DropdownMenuItem(value: 'used', child: Text('Used')),
+                          DropdownMenuItem(value: 'taken', child: Text('Taken (bought, not used)')),
+                          DropdownMenuItem(value: 'exhausted', child: Text('Exhausted')),
+                        ],
+                        onChanged: (v) {
+                          _status = v ?? 'all';
+                          _load();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: PickCard<int>(
+                        label: 'Session',
+                        icon: Icons.event_note_outlined,
+                        value: _sessionFilter ?? 0,
+                        items: [
+                          const DropdownMenuItem(value: 0, child: Text('All sessions')),
+                          for (final s in _sessions) DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}')),
+                        ],
+                        onChanged: (v) {
+                          _sessionFilter = (v == null || v == 0) ? null : v;
+                          _load();
+                        },
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 8),
+                    child: Text('${_grp(_total)} PIN${_total == 1 ? '' : 's'}', style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
                   ),
-                ),
-            ],
-          ],
+                  if (_pins.isEmpty)
+                    const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: Text('No PINs match.')))
+                  else
+                    for (final p in _pins) _pinTile(p, cs, tt),
+                  if (_page < _pages)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: OutlinedButton(
+                        onPressed: _more ? null : _loadMore,
+                        child: _more ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Load more'),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
         ),
-      ),
+        if (!_loading && _error == null && !selecting)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              child: FilledButton.icon(onPressed: _generate, icon: const Icon(Icons.add), label: const Text('Generate result PINs')),
+            ),
+          ),
+      ]),
     );
   }
 
@@ -265,17 +375,19 @@ class _PinsScreenState extends ConsumerState<PinsScreen> {
     final status = '${p['status']}';
     final removable = status == 'available';
     final sel = _picked.contains(pin);
+    final c = _pinColor(status);
     final sub = [
       if (('${p['student'] ?? ''}').isNotEmpty && p['student'] != null) '${p['student']}',
       if (p['session'] != null) '${p['term'] ?? ''} ${p['session']}'.trim(),
       'Tries ${p['attempts']}/${p['max_attempts']}',
-    ].join('  |  ');
+    ].join('  ·  ');
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Card(
-        margin: EdgeInsets.zero,
-        color: sel ? cs.primaryContainer : null,
-        child: ListTile(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: sel ? cs.primary.withValues(alpha: 0.10) : cs.surface,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
           onLongPress: removable ? () => setState(() => _picked.add(pin)) : null,
           onTap: _picked.isNotEmpty
               ? (removable ? () => setState(() => sel ? _picked.remove(pin) : _picked.add(pin)) : null)
@@ -283,9 +395,51 @@ class _PinsScreenState extends ConsumerState<PinsScreen> {
                   await Clipboard.setData(ClipboardData(text: pin));
                   if (mounted) _say('PIN copied.');
                 },
-          title: Text(pin, style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-          subtitle: Text(sub),
-          trailing: Text(_pinLabel(status), style: TextStyle(color: _pinColor(status), fontWeight: FontWeight.w700, fontSize: 12)),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: sel ? cs.primary : cs.outlineVariant.withValues(alpha: 0.6), width: sel ? 2 : 1),
+            ),
+            child: Row(children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                child: Icon(sel ? Icons.check : Icons.vpn_key_outlined, color: cs.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(pin, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, letterSpacing: 1.2)),
+                  Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ]),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: c.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+                child: Text(_pinLabel(status), style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 11)),
+              ),
+              PopupMenuButton<String>(
+                icon: Icon(Icons.more_vert, color: cs.onSurfaceVariant),
+                onSelected: (v) async {
+                  if (v == 'copy') {
+                    await Clipboard.setData(ClipboardData(text: pin));
+                    if (mounted) _say('PIN copied.');
+                  } else if (v == 'select') {
+                    setState(() => _picked.add(pin));
+                  } else if (v == 'delete') {
+                    _deleteOne(pin);
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'copy', child: Text('Copy PIN')),
+                  if (removable) const PopupMenuItem(value: 'select', child: Text('Select')),
+                  if (removable) const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+              ),
+            ]),
+          ),
         ),
       ),
     );
@@ -350,43 +504,61 @@ class _GenerateFormState extends ConsumerState<_GenerateForm> {
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Generate result PINs', style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 14),
+          Center(
+            child: Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+              child: Icon(Icons.confirmation_number_outlined, color: cs.primary, size: 32),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text('Generate result PINs', textAlign: TextAlign.center, style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          Text('Create PINs for a session and term.', textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+          const SizedBox(height: 16),
           if (_error != null) ErrorBox(_error!),
           TextField(
             controller: _qty,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(labelText: 'How many PINs (1 to 1000)'),
+            decoration: const InputDecoration(labelText: 'How many PINs (1 to 1000) *', prefixIcon: Icon(Icons.tag)),
           ),
-          const SizedBox(height: 4),
-          PickField<int>(
+          const SizedBox(height: 10),
+          PickCard<int>(
+            label: 'Session *',
+            icon: Icons.event_note_outlined,
             value: _session,
-            decoration: const InputDecoration(labelText: 'Session'),
             items: [for (final s in widget.sessions) DropdownMenuItem(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
             onChanged: (v) => setState(() {
               _session = v;
               _term = null;
             }),
           ),
-          PickField<int>(
+          const SizedBox(height: 10),
+          PickCard<int>(
+            label: 'Term *',
+            icon: Icons.layers_outlined,
             value: _term,
-            decoration: const InputDecoration(labelText: 'Term'),
             items: [for (final t in _termsHere) DropdownMenuItem(value: (t['id'] as num).toInt(), child: Text('${t['name']}'))],
             onChanged: (v) => setState(() => _term = v),
           ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _busy ? null : _go,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Generate'),
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _go,
+                icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
+                label: const Text('Generate'),
+              ),
             ),
-          ),
+          ]),
         ]),
       ),
     );
