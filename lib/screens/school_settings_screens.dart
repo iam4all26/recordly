@@ -82,28 +82,65 @@ class _EmailSettingsScreenState extends ConsumerState<EmailSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Email system')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Platform managed delivery', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Text('Your school\'s emails (welcome messages, receipts, password resets, notices) go out through the central Recordly mail network, '
-                  'stamped with your school name as the sender. There is nothing to configure.', style: t.bodyMedium),
-            ]),
-          ),
+      body: Column(children: [
+        _ssHeader(context, 'Email system', 'Manage your school\'s email delivery', Icons.mail_outline),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(22)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(Icons.verified_user_outlined, color: cs.primary, size: 26),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Platform managed delivery', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 10),
+                Text('Your school\'s emails (welcome messages, receipts, password resets, notices) go out through the central Recordly mail network, '
+                    'stamped with your school name as the sender. There is nothing to configure.', style: t.bodyMedium),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cs.surface,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Icon(Icons.send_outlined, color: cs.primary, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Verify delivery', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _to,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    labelText: 'Send a test to this email address',
+                    prefixIcon: Icon(Icons.mail_outline, color: cs.primary),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_error != null) ErrorBox(_error!),
+                if (_ok != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(_ok!, style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
+                  ),
+                FilledButton.icon(
+                  onPressed: _busy ? null : _send,
+                  icon: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_outlined),
+                  label: const Text('Send test email'),
+                ),
+              ]),
+            ),
+          ]),
         ),
-        const SizedBox(height: 16),
-        Text('Verify delivery', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        TextField(controller: _to, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Send a test to this email address')),
-        const SizedBox(height: 12),
-        if (_error != null) ErrorBox(_error!),
-        if (_ok != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_ok!, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600))),
-        FilledButton(onPressed: _busy ? null : _send, child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Send test email')),
       ]),
     );
   }
@@ -163,36 +200,119 @@ class _VoiceSettingsScreenState extends ConsumerState<VoiceSettingsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Widget _slider(String key, String label) {
+  static const _topicIcons = <String, IconData>{
+    'include_financials': Icons.layers_outlined,
+    'include_admissions': Icons.person_add_alt_outlined,
+    'include_leaves': Icons.event_available_outlined,
+    'include_loans': Icons.volunteer_activism_outlined,
+    'include_system_health': Icons.monitor_heart_outlined,
+  };
+
+  Widget _slider(String key, String label, IconData icon) {
+    final cs = Theme.of(context).colorScheme;
     final v = ((_d[key] as num?) ?? 1).toDouble().clamp(0.1, 2.0);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('$label: ${v.toStringAsFixed(1)}'),
-      Slider(value: v, min: 0.1, max: 2.0, divisions: 19, onChanged: (x) => setState(() => _d[key] = x)),
-    ]);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(icon, size: 20, color: cs.primary),
+          const SizedBox(width: 8),
+          Text('$label: ${v.toStringAsFixed(1)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        ]),
+        Row(children: [
+          Expanded(child: Slider(value: v, min: 0.1, max: 2.0, divisions: 19, onChanged: (x) => setState(() => _d[key] = x))),
+          Container(
+            width: 52,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+            child: Text(v.toStringAsFixed(1), style: TextStyle(fontWeight: FontWeight.w700, color: cs.primary)),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _card(List<Widget> children) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+    );
+  }
+
+  Widget _title(IconData icon, String text) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(children: [
+        Icon(icon, color: cs.primary, size: 22),
+        const SizedBox(width: 10),
+        Text(text, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    if (_loading) return Scaffold(appBar: AppBar(title: const Text('Voice assistant')), body: const Center(child: CircularProgressIndicator()));
+    final header = _ssHeader(context, 'Voice assistant', 'Configure the spoken briefing when users sign in on the website', Icons.mic);
+    if (_loading) return Scaffold(body: Column(children: [header, const Expanded(child: Center(child: CircularProgressIndicator()))]));
     return Scaffold(
-      appBar: AppBar(title: const Text('Voice assistant')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('The spoken briefing you hear when you sign in on the website. These settings are shared with the website. '
-            'Choose the voice itself on the website, because each device has its own voices.', style: t.bodyMedium),
-        const SizedBox(height: 8),
-        if (_error != null) ErrorBox(_error!),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Play the welcome briefing'), value: (_d['is_enabled'] ?? 1) == 1, onChanged: (v) => setState(() => _d['is_enabled'] = v ? 1 : 0)),
-        const Divider(),
-        Text('What to include', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-        for (final e in _topics.entries)
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(e.value), value: (_d[e.key] ?? 1) == 1, onChanged: (v) => setState(() => _d[e.key] = v ? 1 : 0)),
-        const Divider(),
-        _slider('voice_rate', 'Speed'),
-        _slider('voice_pitch', 'Pitch'),
-        _slider('voice_volume', 'Volume'),
-        const SizedBox(height: 8),
-        FilledButton(onPressed: _busy ? null : _save, child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save')),
+      body: Column(children: [
+        header,
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 12), children: [
+            if (_error != null) ErrorBox(_error!),
+            _card([
+              SwitchRow(
+                title: 'Play the welcome briefing',
+                subtitle: '',
+                icon: Icons.play_circle_outline,
+                value: (_d['is_enabled'] ?? 1) == 1,
+                onChanged: (v) => setState(() => _d['is_enabled'] = v ? 1 : 0),
+              ),
+              Text(
+                'These settings are shared with the website. Choose the voice itself on the website, because each device has its own voices.',
+                style: t.bodySmall,
+              ),
+            ]),
+            _card([
+              _title(Icons.checklist_outlined, 'What to include'),
+              for (final e in _topics.entries)
+                SwitchRow(
+                  title: e.value,
+                  subtitle: '',
+                  icon: _topicIcons[e.key],
+                  value: (_d[e.key] ?? 1) == 1,
+                  onChanged: (v) => setState(() => _d[e.key] = v ? 1 : 0),
+                ),
+            ]),
+            _card([
+              _title(Icons.tune, 'Voice settings'),
+              _slider('voice_rate', 'Speed', Icons.speed),
+              _slider('voice_pitch', 'Pitch', Icons.graphic_eq),
+              _slider('voice_volume', 'Volume', Icons.volume_up_outlined),
+            ]),
+          ]),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: FilledButton.icon(
+              onPressed: _busy ? null : _save,
+              icon: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
+              label: const Text('Save'),
+            ),
+          ),
+        ),
       ]),
     );
   }
