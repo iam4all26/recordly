@@ -457,34 +457,116 @@ class PickField<T> extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final enabled = onChanged != null && items.isNotEmpty;
     final i = items.indexWhere((e) => e.value == value);
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: enabled ? () => _open(context) : null,
-      child: InputDecorator(
-        isEmpty: i < 0,
-        decoration: decoration.copyWith(
-          enabled: enabled,
-          suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (onClear != null && i >= 0 && enabled)
-              IconButton(
+    final label = (decoration.labelText ?? decoration.hintText ?? 'Select').trim();
+    final pre = decoration.prefixIcon;
+    final icon = (pre is Icon && pre.icon != null) ? pre.icon! : guessPickIcon(label);
+    final helper = decoration.helperText;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SelectorCard(
+        label: label,
+        icon: icon,
+        text: i < 0 ? 'Select' : labelOf(items[i]),
+        hasValue: i >= 0,
+        enabled: enabled,
+        onTap: () => _open(context),
+        trailing: (onClear != null && i >= 0 && enabled)
+            ? IconButton(
                 tooltip: 'Clear',
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.close_rounded, size: 20, color: cs.onSurfaceVariant),
                 onPressed: onClear,
-              ),
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Icon(Icons.keyboard_arrow_down_rounded, color: enabled ? cs.onSurfaceVariant : cs.onSurface.withValues(alpha: 0.38)),
-            ),
-          ]),
+              )
+            : null,
+      ),
+      if (helper != null && helper.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+          child: Text(helper, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         ),
-        child: Text(
-          i < 0 ? '' : labelOf(items[i]),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: enabled ? cs.onSurface : cs.onSurface.withValues(alpha: 0.38),
-              ),
+    ]);
+  }
+}
+
+/// Picks a sensible icon for a selector from its label, so every dropdown in the app gets the same icon tile.
+IconData guessPickIcon(String label) {
+  final l = label.toLowerCase().replaceAll('*', '').trim();
+  bool has(List<String> k) => k.any(l.contains);
+  if (has(['session', 'year'])) return Icons.calendar_month_outlined;
+  if (has(['class', 'group'])) return Icons.groups_outlined;
+  if (has(['term', 'period', 'month', 'week', 'semester', 'section', 'structure', 'level'])) return Icons.layers_outlined;
+  if (has(['subject', 'course', 'lesson', 'topic'])) return Icons.menu_book_outlined;
+  if (has(['student', 'pupil', 'child', 'parent'])) return Icons.person_outline;
+  if (has(['staff', 'teacher', 'employee', 'user', 'done by', 'role'])) return Icons.badge_outlined;
+  if (has(['gender', 'sex'])) return Icons.wc_outlined;
+  if (has(['date', 'day', 'holiday'])) return Icons.event_outlined;
+  if (has(['time'])) return Icons.schedule;
+  if (has(['paid', 'payment', 'method', 'bank', 'fee', 'amount', 'salary'])) return Icons.payments_outlined;
+  if (has(['location', 'address', 'mode'])) return Icons.location_on_outlined;
+  if (has(['design', 'template', 'theme', 'colour', 'color'])) return Icons.palette_outlined;
+  if (has(['status', 'show', 'filter', 'type', 'category', 'sort'])) return Icons.tune;
+  return Icons.arrow_drop_down_circle_outlined;
+}
+
+/// The one look for every selector in the app: a gradient icon tile in the school colour, a small label over a bold value.
+class SelectorCard extends StatelessWidget {
+  final String label, text;
+  final IconData icon;
+  final bool hasValue, enabled;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  const SelectorCard({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.text,
+    this.hasValue = true,
+    this.enabled = true,
+    this.onTap,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: Material(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: enabled ? onTap : null,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 58),
+            padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+            ),
+            child: LayoutBuilder(builder: (context, box) {
+              final wide = box.maxWidth >= 200;
+              return Row(children: [
+                ColorTile(icon, color: cs.primary, size: wide ? 38 : 34),
+                SizedBox(width: wide ? 12 : 9),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(label.replaceAll('*', '').trim(),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant, fontSize: wide ? 13 : 12)),
+                    const SizedBox(height: 1),
+                    Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: wide ? 16 : 14.5, color: hasValue ? cs.onSurface : cs.onSurfaceVariant),
+                    ),
+                  ]),
+                ),
+                if (trailing != null) trailing!,
+                Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: cs.onSurfaceVariant),
+              ]);
+            }),
+          ),
         ),
       ),
     );
@@ -525,51 +607,15 @@ class PickCard<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
     final enabled = onChanged != null && items.isNotEmpty;
     final i = items.indexWhere((e) => e.value == value);
-    final text = i < 0 ? hint : PickField.labelOf(items[i]);
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: Material(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: enabled ? () => _open(context) : null,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
-            ),
-            child: LayoutBuilder(builder: (context, box) {
-              final wide = box.maxWidth >= 200;
-              return Row(children: [
-                if (wide) ...[
-                  ColorTile(icon, color: cs.primary, size: 34),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 11.5)),
-                    const SizedBox(height: 1),
-                    Text(
-                      text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 14, color: i < 0 ? cs.onSurfaceVariant : cs.onSurface),
-                    ),
-                  ]),
-                ),
-                const SizedBox(width: 4),
-                Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: cs.onSurfaceVariant),
-              ]);
-            }),
-          ),
-        ),
-      ),
+    return SelectorCard(
+      label: label,
+      icon: icon,
+      text: i < 0 ? hint : PickField.labelOf(items[i]),
+      hasValue: i >= 0,
+      enabled: enabled,
+      onTap: () => _open(context),
     );
   }
 }
