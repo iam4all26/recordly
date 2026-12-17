@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'parent_sms_screens.dart';
+import 'rk_kit.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -55,18 +56,12 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     final units = _n(_p['units']);
     final bal = _n(_p['balance_units']);
     if (units > bal) return _say('You need $units units but have $bal. Buy more units first.');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Send SMS'),
-        content: Text('Send this text to ${_p['recipients']} people? It will use about $units units. This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Send now')),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final ok = await rkConfirm(context,
+        title: 'Send SMS',
+        text: 'Send this text to ${_p['recipients']} people? It will use about $units units. This cannot be undone.',
+        action: 'Send now',
+        icon: Icons.send_outlined);
+    if (!ok) return;
     setState(() => _busy = true);
     try {
       final r = Map<String, dynamic>.from(await _ctrl.authed('POST', 'sms/send', body: {'audience': widget.audience, 'message': widget.message}) as Map);
@@ -84,13 +79,21 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
 
   Widget _row(Map<String, dynamic> r, bool good) {
     final cs = Theme.of(context).colorScheme;
-    return ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(good ? Icons.check_circle : Icons.error, color: good ? Colors.green.shade600 : cs.error, size: 22),
-      title: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(good ? '${r['meta']}' : '${r['reason']}  |  ${r['meta']}'),
-      trailing: Text('${r['phone']}'.isEmpty ? '-' : '${r['phone']}', style: TextStyle(fontWeight: FontWeight.w700, color: good ? Colors.green.shade600 : cs.error)),
+    final c = good ? Colors.green.shade600 : cs.error;
+    return RkCard(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Row(children: [
+        RkTile(good ? Icons.check_circle_outline : Icons.error_outline, color: c, size: 38),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(good ? '${r['meta']}' : '${r['reason']}  |  ${r['meta']}', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          ]),
+        ),
+        Text('${r['phone']}'.isEmpty ? '-' : '${r['phone']}', style: TextStyle(fontWeight: FontWeight.w700, color: c, fontSize: 12)),
+      ]),
     );
   }
 
@@ -108,76 +111,89 @@ class _SmsReviewScreenState extends ConsumerState<SmsReviewScreen> {
     final left = bal - units;
     final recipients = _n(_p['recipients']).toInt();
     return Scaffold(
-      appBar: AppBar(title: const Text('Review and send')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('MESSAGE', style: t.labelMedium?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
-          child: Text(widget.message),
-        ),
-        const SizedBox(height: 4),
-        Text('${widget.message.length} characters  |  ${_p['pages']} SMS page${_n(_p['pages']) == 1 ? '' : 's'} per person  |  sender: ${_p['sender_name'] ?? ''}', style: t.bodySmall),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: _stat('Recipients', '$recipients', cs.primary)),
-          const SizedBox(width: 8),
-          Expanded(child: _stat('Units needed', '$units', cs.onSurface)),
-          const SizedBox(width: 8),
-          Expanded(child: _stat('Balance', '$bal', short ? cs.error : Colors.green.shade600)),
-        ]),
-        const SizedBox(height: 8),
-        if (short)
-          Card(
-            color: cs.errorContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(children: [
-                Expanded(child: Text('Not enough units. You are short by ${units - bal}.', style: TextStyle(color: cs.onErrorContainer, fontWeight: FontWeight.w700))),
-                const SizedBox(width: 8),
-                FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(110, 40), maximumSize: const Size(140, 40)), onPressed: _buy, child: const Text('Buy units')),
+      body: Column(children: [
+        const RkHeader('Review and send', subtitle: 'Check the message and who gets it'),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            RkCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const RkTile(Icons.sms_outlined, size: 38),
+                  const SizedBox(width: 10),
+                  Text('Message', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(14)),
+                  child: Text(widget.message),
+                ),
+                const SizedBox(height: 8),
+                Text('${widget.message.length} characters  |  ${_p['pages']} SMS page${_n(_p['pages']) == 1 ? '' : 's'} per person  |  sender: ${_p['sender_name'] ?? ''}',
+                    style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               ]),
             ),
-          )
-        else
-          Text('Balance after sending: $left units', style: t.bodySmall),
-        const SizedBox(height: 14),
-        TextField(controller: _search, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Search name or number', prefixIcon: Icon(Icons.search))),
-        const SizedBox(height: 12),
-        if (_maps(_p['invalid_list']).isNotEmpty) ...[
-          Text('CANNOT SEND (${_maps(_p['invalid_list']).length})', style: t.labelMedium?.copyWith(color: cs.error, fontWeight: FontWeight.w800)),
-          const Text('These people have no usable number and will be skipped. Fix their numbers to include them.'),
-          for (final r in bad) _row(r, false),
-          const Divider(),
-        ],
-        Text('WILL RECEIVE (${_maps(_p['valid_list']).length})', style: t.labelMedium?.copyWith(color: Colors.green.shade600, fontWeight: FontWeight.w800)),
-        if (valid.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('No matching recipients.')),
-        for (final r in valid) _row(r, true),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: (_busy || recipients == 0) ? null : _send,
-          icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
-          label: Text(_busy ? 'Sending...' : 'Send to $recipients people'),
+            Row(children: [
+              Expanded(child: _stat('Recipients', '$recipients', cs.primary)),
+              const SizedBox(width: 8),
+              Expanded(child: _stat('Units needed', '$units', cs.onSurface)),
+              const SizedBox(width: 8),
+              Expanded(child: _stat('Balance', '$bal', short ? cs.error : Colors.green.shade600)),
+            ]),
+            const SizedBox(height: 10),
+            if (short)
+              RkCard(
+                accent: cs.error,
+                child: Row(children: [
+                  RkTile(Icons.warning_amber_rounded, color: cs.error, size: 40),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Not enough units. You are short by ${units - bal}.', style: TextStyle(color: cs.error, fontWeight: FontWeight.w700))),
+                  const SizedBox(width: 8),
+                  FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(100, 40), maximumSize: const Size(130, 40)), onPressed: _buy, child: const Text('Buy units')),
+                ]),
+              )
+            else
+              RkInfo('Balance after sending: $left units', icon: Icons.account_balance_wallet_outlined),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(labelText: 'Search name or number', prefixIcon: Icon(Icons.search, color: cs.primary)),
+            ),
+            const SizedBox(height: 14),
+            if (_maps(_p['invalid_list']).isNotEmpty) ...[
+              RkSection('Cannot send (${_maps(_p['invalid_list']).length})'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('These people have no usable number and will be skipped. Fix their numbers to include them.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              ),
+              for (final r in bad) _row(r, false),
+              const SizedBox(height: 6),
+            ],
+            RkSection('Will receive (${_maps(_p['valid_list']).length})'),
+            if (valid.isEmpty) const RkEmpty('No matching recipients.', icon: Icons.person_search_outlined),
+            for (final r in valid) _row(r, true),
+            const SizedBox(height: 12),
+            RkButton(_busy ? 'Sending...' : 'Send to $recipients people', icon: Icons.send_outlined, busy: _busy, onPressed: recipients == 0 ? null : _send),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Back and edit')),
+          ]),
         ),
-        const SizedBox(height: 8),
-        OutlinedButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Back and edit')),
       ]),
     );
   }
 
   Widget _stat(String label, String value, Color c) {
     final t = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        child: Column(children: [
-          Text(value, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: c)),
-          const SizedBox(height: 2),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: t.labelSmall)),
-        ]),
-      ),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+      decoration: BoxDecoration(color: c.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+      child: Column(children: [
+        Text(value, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: c)),
+        const SizedBox(height: 2),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: t.labelSmall)),
+      ]),
     );
   }
 }

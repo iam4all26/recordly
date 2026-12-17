@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'payment_webview_screen.dart';
+import 'rk_kit.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -358,73 +359,104 @@ class _BuySmsScreenState extends ConsumerState<BuySmsScreen> with WidgetsBinding
     final cs = Theme.of(context).colorScheme;
     final refs = <String>{if (_ref != null) _ref!, for (final p in _pending) '${p['reference']}'};
     return Scaffold(
-      appBar: AppBar(title: const Text('Buy SMS units')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          Card(
-            color: cs.primaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Your SMS balance', style: t.bodyMedium),
-                Text('${_balance.toStringAsFixed(0)} units', style: t.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && !_ready) const ErrorBox('Online payment is not set up yet. Please contact support.'),
-          if (refs.isNotEmpty) ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Paid already?', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  const Text('If you completed a payment and the units are not showing, check it here. Units are only added once.'),
-                  const SizedBox(height: 8),
-                  for (final r in refs)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Row(children: [
-                        Expanded(child: Text(r, style: t.bodySmall, overflow: TextOverflow.ellipsis)),
-                        OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(120, 40)), onPressed: _busy ? null : () => _verify(r), child: const Text('Check payment')),
-                      ]),
-                    ),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (!_loading && _bundles.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No SMS packs are available right now.'))),
-          for (final b in _bundles)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      body: Column(children: [
+        const RkHeader('Buy SMS units', subtitle: 'Top up your SMS balance to keep sending messages.'),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(gradient: brandGradient(cs), borderRadius: BorderRadius.circular(22)),
                 child: Row(children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(18)),
+                    child: const Icon(Icons.sms_outlined, color: Colors.white, size: 30),
+                  ),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${_i(b['units'])} units', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      Text(_money(b['price'] as num), style: t.bodyMedium),
+                      const Text('Your SMS balance', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+                      Text('${_balance.toStringAsFixed(0)} units', style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
                     ]),
                   ),
-                  const SizedBox(width: 12),
-                  // the app's buttons stretch to full width by default, so this one gets its own fixed size
-                  FilledButton(
-                    style: FilledButton.styleFrom(minimumSize: const Size(96, 44), maximumSize: const Size(120, 44)),
-                    onPressed: (_busy || !_ready) ? null : () => _buy(b),
-                    child: const Text('Buy'),
-                  ),
+                  Icon(Icons.chat_bubble_outline, size: 52, color: Colors.white.withValues(alpha: 0.25)),
                 ]),
               ),
-            ),
-          const SizedBox(height: 8),
-          Text('You will pay on Paystack inside the app. When the payment finishes, it is checked automatically.', style: t.bodySmall),
-        ]),
-      ),
+              const SizedBox(height: 14),
+              if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 10)],
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && !_ready) ...[const ErrorBox('Online payment is not set up yet. Please contact support.'), const SizedBox(height: 10)],
+              if (refs.isNotEmpty)
+                RkCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const RkTile(Icons.verified_outlined, size: 40),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('Paid already?', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text('If you completed a payment and the units are not showing, check it here. Units are only added once.',
+                        style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    for (final r in refs)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Row(children: [
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                              decoration: BoxDecoration(border: Border.all(color: cs.outlineVariant), borderRadius: BorderRadius.circular(14)),
+                              child: Text(r, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(120, 44), maximumSize: const Size(150, 44)),
+                            onPressed: _busy ? null : () => _verify(r),
+                            child: const Text('Check payment', maxLines: 1),
+                          ),
+                        ]),
+                      ),
+                  ]),
+                ),
+              const RkSection('Choose a package'),
+              if (!_loading && _bundles.isEmpty && _error == null) const RkEmpty('No SMS packs are available right now.', icon: Icons.sms_outlined),
+              if (_bundles.isNotEmpty)
+                RkCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(children: [
+                    for (var n = 0; n < _bundles.length; n++) ...[
+                      if (n > 0) Divider(height: 1, indent: 14, endIndent: 14, color: cs.outlineVariant.withValues(alpha: 0.5)),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                        child: Row(children: [
+                          const RkTile(Icons.layers_outlined, size: 42),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${_i(_bundles[n]['units'])} units', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 16)),
+                              Text(_money(_bundles[n]['price'] as num), style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                            ]),
+                          ),
+                          // the app's buttons stretch to full width by default, so this one gets its own fixed size
+                          FilledButton(
+                            style: FilledButton.styleFrom(minimumSize: const Size(88, 42), maximumSize: const Size(110, 42)),
+                            onPressed: (_busy || !_ready) ? null : () => _buy(_bundles[n]),
+                            child: const Text('Buy'),
+                          ),
+                        ]),
+                      ),
+                    ],
+                  ]),
+                ),
+              const SizedBox(height: 4),
+              const RkInfo('You will pay on Paystack inside the app. When the payment finishes, it is checked automatically.', icon: Icons.lock_outline),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'rk_kit.dart';
 import 'sms_review_screen.dart';
 import 'widgets.dart';
 
@@ -53,7 +54,8 @@ class _AudienceBox extends ConsumerStatefulWidget {
   final List<Map<String, dynamic>> classes, staff;
   final List<String> roles;
   final VoidCallback onChanged;
-  const _AudienceBox({required this.audience, required this.allowStudents, required this.classes, required this.staff, required this.roles, required this.onChanged});
+  final bool showTabs;
+  const _AudienceBox({super.key, required this.audience, required this.allowStudents, required this.classes, required this.staff, required this.roles, required this.onChanged, this.showTabs = true});
 
   @override
   ConsumerState<_AudienceBox> createState() => _AudienceBoxState();
@@ -94,25 +96,43 @@ class _AudienceBoxState extends ConsumerState<_AudienceBox> {
   @override
   Widget build(BuildContext context) {
     final groups = widget.allowStudents ? ['staff', 'student', 'parent'] : ['staff', 'parent'];
+    final cs = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SegmentedButton<String>(
-        segments: [for (final g in groups) ButtonSegment(value: g, label: Text(g == 'staff' ? 'Staff' : (g == 'student' ? 'Students' : 'Parents')))],
-        selected: {a.group},
-        onSelectionChanged: (s) {
-          a.group = s.first;
-          a.mode = 'all';
-          a.roles.clear();
-          a.classes.clear();
-          a.ids.clear();
-          _people = [];
-          _filterClass = null;
-          _changed();
-        },
-      ),
-      const SizedBox(height: 12),
-      PickField<String>(
+      if (widget.showTabs) ...[
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(18)),
+          child: Row(children: [
+            for (final g in groups)
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    a.group = g;
+                    a.mode = 'all';
+                    a.roles.clear();
+                    a.classes.clear();
+                    a.ids.clear();
+                    _people = [];
+                    _filterClass = null;
+                    _changed();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(color: a.group == g ? cs.primary : Colors.transparent, borderRadius: BorderRadius.circular(14)),
+                    alignment: Alignment.center,
+                    child: Text(g == 'staff' ? 'Staff' : (g == 'student' ? 'Students' : 'Parents'),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: a.group == g ? cs.onPrimary : cs.onSurface)),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+      ],
+      PickCard<String>(
+        label: 'Send to',
+        icon: Icons.groups_outlined,
         value: a.mode,
-        decoration: const InputDecoration(labelText: 'Send to'),
         items: _modeItems,
         onChanged: (v) {
           a.mode = v ?? 'all';
@@ -137,9 +157,10 @@ class _AudienceBoxState extends ConsumerState<_AudienceBox> {
       if (a.mode == 'specific') ...[
         const SizedBox(height: 8),
         if (a.group != 'staff') ...[
-          PickField<int?>(
+          PickCard<int?>(
+            label: 'Find in class',
+            icon: Icons.class_outlined,
             value: _filterClass,
-            decoration: const InputDecoration(labelText: 'Find in class'),
             items: widget.classes.map((c) => DropdownMenuItem<int?>(value: _i(c['id']), child: Text('${c['name']}'))).toList(),
             onChanged: (v) {
               setState(() => _filterClass = v);
@@ -496,43 +517,151 @@ class _BulkSmsScreenState extends ConsumerState<BulkSmsScreen> {
     }
   }
 
+  void _setGroup(String g) {
+    setState(() {
+      _aud.group = g;
+      _aud.mode = 'all';
+      _aud.roles.clear();
+      _aud.classes.clear();
+      _aud.ids.clear();
+      _preview = null;
+    });
+  }
+
+  Widget _headerTabs(BuildContext context) {
+    Widget tab(String g, String label, IconData icon) {
+      final on = _aud.group == g;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => _setGroup(g),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            decoration: BoxDecoration(color: on ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(16)),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: 20, color: on ? Theme.of(context).colorScheme.primary : Colors.white),
+              const SizedBox(width: 8),
+              Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: on ? Theme.of(context).colorScheme.primary : Colors.white)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(children: [
+            Row(children: [
+              Material(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => Navigator.of(context).maybePop(),
+                  child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Send bulk SMS', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                  Text('Send a message to staff or parents in bulk.', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white70, fontSize: 12)),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20)),
+              child: Row(children: [
+                tab('staff', 'Staff', Icons.people_outline),
+                tab('parent', 'Parents', Icons.family_restroom_outlined),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final len = _msg.text.length;
     final pages = len == 0 ? 0 : (len / 160).ceil();
     return Scaffold(
-      appBar: AppBar(title: const Text('Send bulk SMS')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              if (_error != null) ErrorBox(_error!),
-              _AudienceBox(audience: _aud, allowStudents: false, classes: _classes, staff: _staff, roles: _roles, onChanged: () => setState(() => _preview = null)),
-              const SizedBox(height: 16),
-              TextField(controller: _msg, maxLines: 5, onChanged: (_) => setState(() => _preview = null), decoration: const InputDecoration(labelText: 'Message')),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text('$len characters · $pages SMS page${pages == 1 ? '' : 's'} per person', style: t.bodySmall),
-              ),
-              const SizedBox(height: 12),
-              if (_preview != null)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${_preview!['recipients']} people will get this', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                      Text('About ${_preview!['units']} units · balance ${_preview!['balance_units']} units', style: t.bodyMedium),
-                      if (_i(_preview!['invalid']) > 0) Text('${_preview!['invalid']} skipped: no usable number', style: t.bodySmall),
-                    ]),
+      body: Column(children: [
+        _headerTabs(context),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(padding: const EdgeInsets.all(16), children: [
+                  if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 10)],
+                  _AudienceBox(
+                      key: ValueKey(_aud.group),
+                      audience: _aud,
+                      allowStudents: false,
+                      showTabs: false,
+                      classes: _classes,
+                      staff: _staff,
+                      roles: _roles,
+                      onChanged: () => setState(() => _preview = null)),
+                  const SizedBox(height: 16),
+                  Text('Message', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _msg,
+                    minLines: 4,
+                    maxLines: 8,
+                    maxLength: 600,
+                    onChanged: (_) => setState(() => _preview = null),
+                    decoration: const InputDecoration(hintText: 'Type your message...', alignLabelWithHint: true),
                   ),
-                ),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(child: OutlinedButton(onPressed: _busy ? null : _check, child: const Text('Check cost'))),
-                const SizedBox(width: 10),
-                Expanded(child: FilledButton(onPressed: _busy ? null : _send, child: const Text('Review and send'))),
-              ]),
-            ]),
+                  const SizedBox(height: 2),
+                  RkFact(Icons.info_outline, '$len characters  |  $pages SMS page${pages == 1 ? '' : 's'} per person', color: cs.onSurfaceVariant),
+                  const SizedBox(height: 14),
+                  if (_preview != null)
+                    RkCard(
+                      accent: cs.primary,
+                      child: Row(children: [
+                        const RkTile(Icons.groups_outlined, size: 44),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${_preview!['recipients']} people will get this', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                            Text('About ${_preview!['units']} units  |  balance ${_preview!['balance_units']} units', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                            if (_i(_preview!['invalid']) > 0) Text('${_preview!['invalid']} skipped: no usable number', style: t.bodySmall?.copyWith(color: cs.error)),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                        onPressed: _busy ? null : _check,
+                        icon: const Icon(Icons.paid_outlined, size: 20),
+                        label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Check cost', maxLines: 1)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                        onPressed: _busy ? null : _send,
+                        icon: const Icon(Icons.send_outlined, size: 20),
+                        label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Review and send', maxLines: 1)),
+                      ),
+                    ),
+                  ]),
+                ]),
+        ),
+      ]),
     );
   }
 }
@@ -621,53 +750,80 @@ class _SmsHistoryScreenState extends ConsumerState<SmsHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('SMS history'), actions: [IconButton(tooltip: 'Contacts without a number', onPressed: _invalid, icon: const Icon(Icons.person_off_outlined))]),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          TextField(
-            controller: _search,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) { _page = 1; _load(); },
-            decoration: InputDecoration(labelText: 'Search messages', suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: () { _page = 1; _load(); })),
+      body: Column(children: [
+        RkHeader(
+          'SMS history',
+          subtitle: 'Messages sent from the school',
+          trailing: Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _invalid,
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.person_off_outlined, color: Colors.white)),
+            ),
           ),
-          const SizedBox(height: 12),
-          PickField<String>(
-            value: _group,
-            decoration: const InputDecoration(labelText: 'Sent to'),
-            items: const [DropdownMenuItem(value: '', child: Text('Everyone')), DropdownMenuItem(value: 'staff', child: Text('Staff')), DropdownMenuItem(value: 'parent', child: Text('Parents'))],
-            onChanged: (v) { setState(() => _group = v ?? ''); _page = 1; _load(); },
-          ),
-          const SizedBox(height: 10),
-          Text('$_total messages · ${_units.toStringAsFixed(0)} units used', style: t.bodySmall),
-          const SizedBox(height: 8),
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _logs.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No messages found.'))),
-          for (final l in _logs)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${l['audience']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                    Text('${_day(l['sent_at'])} · ${l['recipients']} recipients · ${(l['units'] as num).toStringAsFixed(0)} units · by ${l['sender']}', style: t.bodySmall),
-                    const SizedBox(height: 6),
-                    Text('${l['message']}'),
-                  ]),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+              TextField(
+                controller: _search,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) { _page = 1; _load(); },
+                decoration: InputDecoration(
+                  labelText: 'Search messages',
+                  prefixIcon: Icon(Icons.search, color: cs.primary),
+                  suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: () { _page = 1; _load(); }),
                 ),
               ),
-            ),
-          if (_pages > 1)
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              IconButton(onPressed: _page > 1 ? () { _page--; _load(); } : null, icon: const Icon(Icons.chevron_left)),
-              Text('Page $_page of $_pages'),
-              IconButton(onPressed: _page < _pages ? () { _page++; _load(); } : null, icon: const Icon(Icons.chevron_right)),
+              const SizedBox(height: 12),
+              PickCard<String>(
+                label: 'Sent to',
+                icon: Icons.groups_outlined,
+                value: _group,
+                items: const [DropdownMenuItem(value: '', child: Text('Everyone')), DropdownMenuItem(value: 'staff', child: Text('Staff')), DropdownMenuItem(value: 'parent', child: Text('Parents'))],
+                onChanged: (v) { setState(() => _group = v ?? ''); _page = 1; _load(); },
+              ),
+              const SizedBox(height: 12),
+              RkInfo('$_total messages  |  ${_units.toStringAsFixed(0)} units used', icon: Icons.sms_outlined),
+              const SizedBox(height: 12),
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _logs.isEmpty && _error == null) const RkEmpty('No messages found.', icon: Icons.sms_outlined),
+              for (final l in _logs)
+                RkCard(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const RkTile(Icons.send_outlined, size: 38),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('${l['audience']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+                      RkPill('${(l['units'] as num).toStringAsFixed(0)} units', cs.primary),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text('${l['message']}'),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 14, runSpacing: 4, children: [
+                      RkFact(Icons.schedule, _day(l['sent_at'])),
+                      RkFact(Icons.people_outline, '${l['recipients']} recipients'),
+                      RkFact(Icons.person_outline, 'by ${l['sender']}'),
+                    ]),
+                  ]),
+                ),
+              if (_pages > 1)
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  IconButton(onPressed: _page > 1 ? () { _page--; _load(); } : null, icon: const Icon(Icons.chevron_left)),
+                  Text('Page $_page of $_pages'),
+                  IconButton(onPressed: _page < _pages ? () { _page++; _load(); } : null, icon: const Icon(Icons.chevron_right)),
+                ]),
             ]),
-        ]),
-      ),
+          ),
+        ),
+      ]),
     );
   }
 }
