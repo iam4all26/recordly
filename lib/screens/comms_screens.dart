@@ -254,47 +254,217 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
 
   Color _typeColor(String t) => t == 'danger' ? Colors.red.shade700 : (t == 'warning' ? Colors.orange.shade800 : (t == 'success' ? Colors.green.shade700 : Colors.blue.shade700));
 
+  int _tab = 0; // 0 All, 1 Parents, 2 Staff, 3 Others
+  bool _searching = false;
+  final _q = TextEditingController();
+  static const _tabs = ['All', 'Parents', 'Staff', 'Others'];
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  int _group(Map<String, dynamic> a) {
+    final x = '${a['audience']}'.toLowerCase();
+    if (x.contains('parent')) return 1;
+    if (x.contains('staff') || x.contains('teacher')) return 2;
+    return 3;
+  }
+
+  List<Map<String, dynamic>> get _shown {
+    final q = _q.text.trim().toLowerCase();
+    return [
+      for (final a in _items)
+        if ((_tab == 0 || _group(a) == _tab) &&
+            (q.isEmpty || '${a['title']}'.toLowerCase().contains(q) || '${a['message']}'.toLowerCase().contains(q)))
+          a
+    ];
+  }
+
+  Widget _anHeader(BuildContext context) {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Announcements', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                Text('View and manage announcements', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Icon(Icons.campaign_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            const SizedBox(width: 8),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabBar(ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+      child: Row(children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (var i = 0; i < _tabs.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => setState(() => _tab = i),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: _tab == i ? cs.primary : cs.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: _tab == i ? cs.primary : cs.outlineVariant),
+                      ),
+                      child: Text(_tabs[i],
+                          style: TextStyle(fontWeight: FontWeight.w600, color: _tab == i ? cs.onPrimary : cs.onSurface)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        IconButton(
+          icon: Icon(_searching ? Icons.close : Icons.search),
+          onPressed: () => setState(() {
+            _searching = !_searching;
+            if (!_searching) _q.clear();
+          }),
+        ),
+      ]),
+    );
+  }
+
+  Widget _card(Map<String, dynamic> a, ColorScheme cs, TextTheme t) {
+    final c = _typeColor('${a['type']}');
+    final isStaff = _group(a) == 2;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _busy ? null : () => _compose(a),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ColorTile(Icons.campaign_outlined, color: c, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${a['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 3),
+                  Row(children: [
+                    Icon(isStaff ? Icons.groups_outlined : Icons.people_outline, size: 15, color: cs.onSurfaceVariant),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text('${a['audience']}  \u2022  ${_day(a['created_at'])}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text('${a['message']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.menu_book_outlined, size: 15, color: cs.onSurfaceVariant),
+                      const SizedBox(width: 4),
+                      Text('${a['reads']} read', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    ]),
+                    if (a['must_read'] == true)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                        child: Text('Must read', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.primary)),
+                      ),
+                    if (a['expires_at'] != null)
+                      Text('expires ${_day(a['expires_at'])}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ]),
+                  const SizedBox(height: 6),
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    TextButton.icon(
+                      onPressed: _busy ? null : () => _compose(a),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text('Edit'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _busy ? null : () => _delete(a),
+                      style: TextButton.styleFrom(foregroundColor: cs.error),
+                      icon: const Icon(Icons.delete_outline, size: 16),
+                      label: const Text('Delete'),
+                    ),
+                  ]),
+                ]),
+              ),
+              Icon(Icons.chevron_right, color: cs.outline),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final shown = _shown;
     return Scaffold(
-      appBar: AppBar(title: const Text('Announcements')),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => _compose(), icon: const Icon(Icons.campaign), label: const Text('New')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _items.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No announcements yet. Tap New to send one.'))),
-          for (final a in _items)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Icon(Icons.campaign, color: _typeColor('${a['type']}'), size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text('${a['title']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text('${a['audience']} · ${_day(a['created_at'])}', style: t.bodySmall),
-                    const SizedBox(height: 6),
-                    Text('${a['message']}', maxLines: 4, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 6),
-                    Text('${a['reads']} read${a['must_read'] == true ? ' · must read' : ''}${a['expires_at'] != null ? ' · expires ${_day(a['expires_at'])}' : ''}', style: t.bodySmall),
-                    const SizedBox(height: 6),
-                    Wrap(spacing: 8, children: [
-                      OutlinedButton(onPressed: _busy ? null : () => _compose(a), child: const Text('Edit and resend')),
-                      TextButton(onPressed: _busy ? null : () => _delete(a), child: const Text('Delete')),
-                    ]),
-                  ]),
-                ),
-              ),
+      floatingActionButton: FloatingActionButton.extended(onPressed: () => _compose(), icon: const Icon(Icons.add), label: const Text('New')),
+      body: Column(children: [
+        _anHeader(context),
+        _tabBar(cs),
+        if (_searching)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              controller: _q,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(hintText: 'Search announcements', prefixIcon: Icon(Icons.search)),
             ),
-        ]),
-      ),
+          ),
+        Expanded(
+          child: SwipeTabs(
+            index: _tab,
+            count: _tabs.length,
+            onChanged: (i) => setState(() => _tab = i),
+            child: RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 4, 16, 90), children: [
+                if (_error != null) ErrorBox(_error!),
+                if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+                if (!_loading && shown.isEmpty && _error == null)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(child: Text(_items.isEmpty ? 'No announcements yet. Tap New to send one.' : 'No announcements here.')),
+                  ),
+                for (final a in shown) _card(a, cs, t),
+              ]),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }
