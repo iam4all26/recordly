@@ -5,6 +5,7 @@ import '../core/state.dart';
 import 'attendance_screen.dart';
 import 'change_password_screen.dart';
 import 'leave_screen.dart';
+import 'my_duties_screen.dart';
 import 'expenses_screen.dart';
 import 'fee_report_screen.dart';
 import 'fees_screen.dart';
@@ -842,7 +843,10 @@ class _DutyCard extends ConsumerWidget {
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Card(
-            child: Padding(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyDutiesScreen())),
+              child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
@@ -860,6 +864,7 @@ class _DutyCard extends ConsumerWidget {
                         Text('${d['period_label'] ?? ''}  |  ${d['period_range']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                     ]),
                   ),
+                  Icon(Icons.chevron_right, color: cs.outline),
                 ]),
                 if (up.isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -882,6 +887,7 @@ class _DutyCard extends ConsumerWidget {
                     ),
                 ],
               ]),
+            ),
             ),
           ),
         );
