@@ -7,6 +7,92 @@ import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
+/// Standard header: back tile, title, subtitle and a large faint icon.
+Widget _lcHeader(BuildContext context, String title, String subtitle, IconData icon) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          Icon(icon, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+          const SizedBox(width: 8),
+        ]),
+      ),
+    ),
+  );
+}
+
+/// A small rounded info pill with an icon.
+class _LcPill extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _LcPill(this.icon, this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 16, color: cs.primary),
+        const SizedBox(width: 6),
+        Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurface)),
+      ]),
+    );
+  }
+}
+
+/// A text button with an icon that never needs a parent width.
+class _LcAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback? onTap;
+  const _LcAction(this.icon, this.label, this.color, this.onTap);
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.45 : 1,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Places where staff can sign in. Used when the attendance mode (General settings) is multi-location. Admin only.
 class SettingsLocationsScreen extends ConsumerStatefulWidget {
   const SettingsLocationsScreen({super.key});
@@ -97,10 +183,58 @@ class _SettingsLocationsScreenState extends ConsumerState<SettingsLocationsScree
     if (ok == true) await _post({'action': 'delete', 'id': l['id']});
   }
 
+  Widget _card(Map<String, dynamic> l) {
+    final cs = Theme.of(context).colorScheme;
+    final on = l['active'] == true;
+    final good = Colors.green.shade600;
+    final lat = (l['latitude'] as num).toStringAsFixed(5);
+    final lng = (l['longitude'] as num).toStringAsFixed(5);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 14, 8, 6),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          ColorTile(Icons.place, color: on ? good : Colors.grey, size: 46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l['name'].toString(),
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(on ? 'Active' : 'Disabled',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? good : cs.onSurfaceVariant)),
+            ]),
+          ),
+          Switch(value: on, onChanged: _busy ? null : (v) => _post({'action': 'toggle', 'id': l['id'], 'active': v})),
+        ]),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            _LcPill(Icons.my_location_outlined, '$lat, $lng'),
+            _LcPill(Icons.radar, 'Within ${l['radius']} m'),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.6)),
+        Row(children: [
+          PdfButton(path: 'attendance/locations/pdf', query: () => {'id': l['id']}, dialogTitle: 'Save QR sheet', color: cs.primary),
+          const Spacer(),
+          _LcAction(Icons.delete_outline, 'Delete', cs.error, _busy ? null : () => _deleteLocation(l)),
+        ]),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Attendance locations')),
       floatingActionButton: (_loading || _error != null)
           ? null
           : FloatingActionButton.extended(
@@ -108,53 +242,49 @@ class _SettingsLocationsScreenState extends ConsumerState<SettingsLocationsScree
               icon: const Icon(Icons.add),
               label: const Text('Add location'),
             ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(children: [
-                    ErrorBox(_error!),
-                    const SizedBox(height: 12),
-                    OutlinedButton(onPressed: _load, child: const Text('Try again')),
-                  ]),
-                )
-              : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 96), children: [
-                  if (_mode != 'multi_location')
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: ErrorBox('Multi-location mode is off. These places are used only when the attendance mode in General settings is set to multi-location.'),
-                    ),
-                  if (!_locAvailable)
-                    const ErrorBox('Locations are not available for this school yet.')
-                  else if (_locations.isEmpty)
-                    const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No locations yet. Add the school gate or campus.')))
-                  else
-                    for (final l in _locations)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Card(
-                          child: ListTile(
-                            leading: AccentIcon(Icons.place, color: l['active'] == true ? Colors.green.shade600 : Colors.grey),
-                            title: Text(l['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: Text('${(l['latitude'] as num).toStringAsFixed(5)}, ${(l['longitude'] as num).toStringAsFixed(5)}\nWithin ${l['radius']} m'),
-                            isThreeLine: true,
-                            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                              PdfButton(path: 'attendance/locations/pdf', query: () => {'id': l['id']}, dialogTitle: 'Save QR sheet'),
-                              Switch(
-                                value: l['active'] == true,
-                                onChanged: _busy ? null : (v) => _post({'action': 'toggle', 'id': l['id'], 'active': v}),
-                              ),
-                              IconButton(
-                                tooltip: 'Delete',
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: _busy ? null : () => _deleteLocation(l),
-                              ),
-                            ]),
+      body: Column(children: [
+        _lcHeader(context, 'Attendance locations', 'Places where staff can sign in', Icons.place),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(children: [
+                        ErrorBox(_error!),
+                        const SizedBox(height: 12),
+                        OutlinedButton(onPressed: _load, child: const Text('Try again')),
+                      ]),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 96), children: [
+                        if (_mode != 'multi_location')
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 14),
+                            child: InfoChip(
+                                'Multi-location mode is off. These places are used only when the attendance mode in General settings is set to multi-location.'),
                           ),
-                        ),
-                      ),
-                ]),
+                        if (!_locAvailable)
+                          const ErrorBox('Locations are not available for this school yet.')
+                        else if (_locations.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
+                            child: Column(children: [
+                              ColorTile(Icons.add_location_alt_outlined, color: cs.primary, size: 64),
+                              const SizedBox(height: 16),
+                              const Text('No locations yet', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 4),
+                              Text('Add the school gate or campus so staff can sign in there.',
+                                  textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                            ]),
+                          )
+                        else
+                          for (final l in _locations) _card(l),
+                      ]),
+                    ),
+        ),
+      ]),
     );
   }
 }
@@ -227,14 +357,28 @@ class _LocationFormState extends State<_LocationForm> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      padding: EdgeInsets.fromLTRB(16, 18, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('Add location', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
-          TextField(controller: _name, maxLength: 100, decoration: const InputDecoration(labelText: 'Location name')),
-          const SizedBox(height: 8),
+          Row(children: [
+            ColorTile(Icons.add_location_alt_outlined, color: cs.primary, size: 46),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Add location', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                Text('Mark a place where staff can sign in', style: TextStyle(fontSize: 12.5)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _name,
+            maxLength: 100,
+            decoration: const InputDecoration(labelText: 'Location name', prefixIcon: Icon(Icons.badge_outlined)),
+          ),
+          const SizedBox(height: 4),
           OutlinedButton.icon(
             onPressed: _locating ? null : _useMyPosition,
             icon: _locating
@@ -242,7 +386,7 @@ class _LocationFormState extends State<_LocationForm> {
                 : const Icon(Icons.my_location),
             label: const Text('Use my current position'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(children: [
             Expanded(
               child: TextField(
@@ -262,14 +406,28 @@ class _LocationFormState extends State<_LocationForm> {
               ),
             ),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           TextField(
             controller: _radius,
             keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-            decoration: const InputDecoration(labelText: 'Allowed distance (metres)', helperText: 'Staff must be within this distance to sign in.'),
+            decoration: const InputDecoration(
+              labelText: 'Allowed distance (metres)',
+              helperText: 'Staff must be within this distance to sign in.',
+              prefixIcon: Icon(Icons.radar),
+            ),
           ),
-          if (_note != null) ...[const SizedBox(height: 8), Text(_note!, style: Theme.of(context).textTheme.bodySmall)],
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            for (final m in const [50, 100, 200, 500])
+              ChoiceChip(
+                label: Text('$m m'),
+                selected: _radius.text.trim() == '$m',
+                onSelected: (_) => setState(() => _radius.text = '$m'),
+              ),
+          ]),
+          if (_note != null) ...[const SizedBox(height: 10), Text(_note!, style: Theme.of(context).textTheme.bodySmall)],
           if (_problem != null) ...[const SizedBox(height: 12), ErrorBox(_problem!)],
           const SizedBox(height: 16),
           FilledButton(onPressed: _save, child: const Text('Add location')),

@@ -6,6 +6,96 @@ import 'settings_widgets.dart';
 import 'widgets.dart';
 
 const _titles = {'paystack': 'Paystack', 'flutterwave': 'Flutterwave', 'bank': 'Bank transfer'};
+const _icons = {'paystack': Icons.credit_card, 'flutterwave': Icons.swap_horiz, 'bank': Icons.account_balance};
+const _colors = {'paystack': Color(0xFF0BA4DB), 'flutterwave': Color(0xFFF08A1C), 'bank': Color(0xFF16A34A)};
+const _blurbs = {
+  'paystack': 'Cards, bank and USSD payments by parents',
+  'flutterwave': 'Cards, bank and mobile money payments',
+  'bank': 'Parents pay into your bank account directly',
+};
+
+Color _pyColor(Object? type) => _colors['$type'] ?? const Color(0xFF4A6BFF);
+IconData _pyIcon(Object? type) => _icons['$type'] ?? Icons.payments_outlined;
+
+/// Standard header: back tile, title, subtitle and a large faint icon.
+Widget _pyHeader(BuildContext context, String title, String subtitle, IconData icon) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          Icon(icon, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+          const SizedBox(width: 8),
+        ]),
+      ),
+    ),
+  );
+}
+
+/// A label and its value inside the grey inset box of a payment card.
+class _PyLine extends StatelessWidget {
+  final String label;
+  final String value;
+  const _PyLine(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 92, child: Text(label, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))),
+        Expanded(child: Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+      ]),
+    );
+  }
+}
+
+class _PyAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback? onTap;
+  const _PyAction(this.icon, this.label, this.color, this.onTap);
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.45 : 1,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 20, color: color),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
 
 /// Online payment gateways and bank details. Secret keys never come to the phone: only the last 4 characters. Admin only.
 class SettingsPaymentsScreen extends ConsumerStatefulWidget {
@@ -105,89 +195,181 @@ class _SettingsPaymentsScreenState extends ConsumerState<SettingsPaymentsScreen>
     if (saved == true) await _load(quiet: true);
   }
 
+  Widget _methodCard(Map<String, dynamic> m) {
+    final cs = Theme.of(context).colorScheme;
+    final on = m['active'] == true;
+    final good = Colors.green.shade600;
+    final type = '${m['type']}';
+    final busy = _busyId != null;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 14, 8, 6),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          ColorTile(_pyIcon(type), color: _pyColor(type), size: 46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_titles[type] ?? type, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(on ? 'Shown to parents' : 'Hidden from parents',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? good : cs.onSurfaceVariant)),
+            ]),
+          ),
+          Switch(
+            value: on,
+            onChanged: busy ? null : (_) => _call('payments/toggle', {'id': m['id']}, id: (m['id'] as num).toInt()),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(right: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(children: [
+            if (type == 'bank') ...[
+              _PyLine('Bank', '${m['bank_name']}'),
+              _PyLine('Account no.', '${m['account_number']}'),
+              _PyLine('Account name', '${m['account_name']}'),
+            ] else ...[
+              _PyLine('Public key', '${m['public_key']}'),
+              _PyLine('Secret key', '${m['secret_hint']}'),
+              if (type == 'paystack') _PyLine('Email', '${m['email']}'),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.6)),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          _PyAction(Icons.edit_outlined, 'Edit', cs.primary, busy ? null : () => _openForm(method: m)),
+          _PyAction(Icons.delete_outline, 'Delete', cs.error, busy ? null : () => _delete(m)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _addRow(String type) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _openForm(type: type),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(children: [
+              ColorTile(_pyIcon(type), color: _pyColor(type), size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_titles[type] ?? type, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                  Text(_blurbs[type] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                ]),
+              ),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.add, size: 20, color: cs.primary),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bulkChoice(String value, String label) {
+    final cs = Theme.of(context).colorScheme;
+    final on = _bulk == value;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: _busyId != null || on ? null : () => _call('payments/bulk', {'provider': value}),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            color: on ? cs.primary.withValues(alpha: 0.14) : cs.surfaceContainerHighest.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: on ? cs.primary : Colors.transparent, width: 1.6),
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(on ? Icons.radio_button_checked : Icons.radio_button_off, size: 20, color: on ? cs.primary : cs.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: on ? FontWeight.w800 : FontWeight.w600, color: on ? cs.primary : cs.onSurface)),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Payments')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-                    if (_methods.isEmpty)
-                      const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24),
-                          child: Center(child: Text('No payment method yet. Add one below.'))),
-                    for (final m in _methods)
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      body: Column(children: [
+        _pyHeader(context, 'Payments', 'Online payments and bank details', Icons.payments_outlined),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+                        if (_methods.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+                            child: Column(children: [
+                              ColorTile(Icons.account_balance_wallet_outlined, color: cs.primary, size: 64),
+                              const SizedBox(height: 16),
+                              const Text('No payment method yet', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 4),
+                              Text('Add one below so parents can pay fees online.',
+                                  textAlign: TextAlign.center, style: TextStyle(color: cs.onSurfaceVariant)),
+                            ]),
+                          ),
+                        for (final m in _methods) _methodCard(m),
+                        if (_missing.isNotEmpty)
+                          SettingsGroup(
+                            title: 'Add a payment method',
+                            hint: 'Choose how parents can pay.',
+                            icon: Icons.add_card,
+                            children: [for (final m in _missing) _addRow(m)],
+                          ),
+                        SettingsGroup(
+                          title: 'Bulk transfers',
+                          hint: 'Which provider sends salary and other bulk payouts.',
+                          icon: Icons.send_to_mobile,
+                          children: [
                             Row(children: [
-                              Expanded(
-                                  child: Text(_titles[m['type']] ?? '${m['type']}',
-                                      style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-                              Switch(
-                                value: m['active'] == true,
-                                onChanged: _busyId != null
-                                    ? null
-                                    : (_) => _call('payments/toggle', {'id': m['id']}, id: (m['id'] as num).toInt()),
-                              ),
+                              _bulkChoice('paystack', 'Paystack'),
+                              const SizedBox(width: 10),
+                              _bulkChoice('flutterwave', 'Flutterwave'),
                             ]),
-                            if (m['type'] == 'bank') ...[
-                              Text('${m['bank_name']}'),
-                              Text('${m['account_number']}  -  ${m['account_name']}'),
-                            ] else ...[
-                              Text('Public key: ${m['public_key']}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                              Text('Secret key: ${m['secret_hint']}',
-                                  style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                              if (m['type'] == 'paystack') Text('${m['email']}'),
-                            ],
-                            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                              TextButton.icon(
-                                  onPressed: _busyId != null ? null : () => _openForm(method: m),
-                                  icon: const Icon(Icons.edit, size: 18),
-                                  label: const Text('Edit')),
-                              TextButton.icon(
-                                  onPressed: _busyId != null ? null : () => _delete(m),
-                                  icon: const Icon(Icons.delete_outline, size: 18),
-                                  label: const Text('Delete')),
-                            ]),
-                          ]),
-                        ),
-                      ),
-                    if (_missing.isNotEmpty)
-                      SettingsGroup(title: 'Add a payment method', children: [
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          for (final m in _missing)
-                            OutlinedButton.icon(
-                                onPressed: () => _openForm(type: m),
-                                icon: const Icon(Icons.add),
-                                label: Text(_titles[m] ?? m)),
-                        ]),
-                      ]),
-                    SettingsGroup(
-                      title: 'Bulk transfers',
-                      hint: 'Which provider sends salary and other bulk payouts.',
-                      children: [
-                        SegmentedButton<String>(
-                          segments: const [
-                            ButtonSegment(value: 'paystack', label: Text('Paystack')),
-                            ButtonSegment(value: 'flutterwave', label: Text('Flutterwave')),
                           ],
-                          selected: {_bulk},
-                          onSelectionChanged: _busyId != null
-                              ? null
-                              : (s) => _call('payments/bulk', {'provider': s.first}),
                         ),
-                      ],
+                      ]),
                     ),
-                  ]),
-                ),
+        ),
+      ]),
     );
   }
 }
@@ -232,7 +414,7 @@ class _GatewayFormState extends ConsumerState<_GatewayForm> {
     super.dispose();
   }
 
-  Widget _field(String k, String label, {String? hint, bool secret = false, TextInputType? type}) => Padding(
+  Widget _field(String k, String label, {String? hint, bool secret = false, TextInputType? type, IconData? icon}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: _ctl(k),
@@ -240,7 +422,7 @@ class _GatewayFormState extends ConsumerState<_GatewayForm> {
           keyboardType: type,
           obscureText: secret,
           enableSuggestions: !secret,
-          decoration: InputDecoration(labelText: label, helperText: hint),
+          decoration: InputDecoration(labelText: label, helperText: hint, prefixIcon: icon == null ? null : Icon(icon)),
         ),
       );
 
@@ -275,22 +457,31 @@ class _GatewayFormState extends ConsumerState<_GatewayForm> {
       padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${_edit ? 'Edit' : 'Add'} ${_titles[widget.type]}',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          if (_error != null) ErrorBox(_error!),
+          Row(children: [
+            ColorTile(_pyIcon(widget.type), color: _pyColor(widget.type), size: 46),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${_edit ? 'Edit' : 'Add'} ${_titles[widget.type]}',
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                Text(_blurbs[widget.type] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 16),
+          if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 12)],
           if (widget.type == 'paystack') ...[
-            _field('public_key', 'Public key', hint: 'Starts with pk_'),
-            _field('secret_key', 'Secret key', hint: keep ?? 'Starts with sk_', secret: true),
-            _field('email', 'Paystack account email', type: TextInputType.emailAddress),
+            _field('public_key', 'Public key', hint: 'Starts with pk_', icon: Icons.key_outlined),
+            _field('secret_key', 'Secret key', hint: keep ?? 'Starts with sk_', secret: true, icon: Icons.lock_outline),
+            _field('email', 'Paystack account email', type: TextInputType.emailAddress, icon: Icons.mail_outline),
           ] else if (widget.type == 'flutterwave') ...[
-            _field('public_key', 'Public key'),
-            _field('secret_key', 'Secret key', hint: keep, secret: true),
-            _field('encryption_key', 'Encryption key', hint: keep, secret: true),
+            _field('public_key', 'Public key', icon: Icons.key_outlined),
+            _field('secret_key', 'Secret key', hint: keep, secret: true, icon: Icons.lock_outline),
+            _field('encryption_key', 'Encryption key', hint: keep, secret: true, icon: Icons.enhanced_encryption_outlined),
           ] else ...[
-            _field('bank_name', 'Bank name'),
-            _field('account_number', 'Account number', type: TextInputType.number),
-            _field('account_name', 'Account name'),
+            _field('bank_name', 'Bank name', icon: Icons.account_balance_outlined),
+            _field('account_number', 'Account number', type: TextInputType.number, icon: Icons.pin_outlined),
+            _field('account_name', 'Account name', icon: Icons.person_outline),
             _field('iban', 'IBAN (optional)'),
             _field('swift_code', 'SWIFT code (optional)'),
           ],
