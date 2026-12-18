@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/models.dart';
 import '../core/state.dart';
 import 'attendance_screen.dart';
+import 'attendance_tools_screens.dart';
+import 'store_ledger_screens.dart';
 import 'change_password_screen.dart';
 import 'leave_screen.dart';
 import 'my_duties_screen.dart';
@@ -146,6 +148,10 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
       return const ReportsEntryScreen();
     case 'expenses.manage':
       return const ExpensesScreen();
+    case 'facility.store':
+      return const StoreScreen();
+    case 'facility.gate':
+      return const GateScannerScreen();
   }
   return null;
 }
