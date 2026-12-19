@@ -192,7 +192,7 @@ List<_Tile> _shortcutsFor(Profile p, List<_Tile> tiles, bool isStaff) {
         break;
       }
     }
-    if (out.length == 3) break;
+    if (out.length == (p.isAdmin ? 2 : 3)) break;
   }
   return out;
 }
@@ -276,7 +276,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
     // The round button sits in the middle, so the bar needs an even number of items.
     // More is reached from the profile picture; it only joins the bar when it is needed to balance it.
-    if (destinations.length.isOdd) {
+    // Admin always gets More (it takes the slot Leave had); other roles keep the old rule.
+    if (profile.isAdmin || destinations.length.isOdd) {
       destinations.add(const NavigationDestination(
           icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'More'));
     }
