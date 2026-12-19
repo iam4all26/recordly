@@ -476,7 +476,7 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              PersonAvatar(name: r.name, radius: 19),
+              PersonAvatar(name: r.name, radius: 19, studentId: r.id),
               const SizedBox(width: 10),
               Expanded(
                 child: Text('${i + 1}. ${r.name}',

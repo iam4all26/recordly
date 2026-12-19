@@ -325,7 +325,7 @@ class _FeesScreenState extends ConsumerState<FeesScreen> {
                                     child: Padding(
                                       padding: const EdgeInsets.all(12),
                                       child: Row(children: [
-                                        PersonAvatar(name: s['name'].toString(), radius: 23),
+                                        PersonAvatar(name: s['name'].toString(), radius: 23, studentId: int.tryParse('${s['id']}')),
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -480,7 +480,7 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
-            PersonAvatar(name: s['name'].toString(), radius: 24),
+            PersonAvatar(name: s['name'].toString(), radius: 24, studentId: int.tryParse('${s['id']}')),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -752,7 +752,7 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
                       border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
                     ),
                     child: Row(children: [
-                      PersonAvatar(name: r['name'].toString(), radius: 24),
+                      PersonAvatar(name: r['name'].toString(), radius: 24, studentId: int.tryParse('${r['id']}')),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

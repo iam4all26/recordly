@@ -292,7 +292,7 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
                         padding: const EdgeInsets.all(12),
                         decoration: _card(cs),
                         child: Row(children: [
-                          PersonAvatar(name: p['student'].toString(), radius: 21),
+                          PersonAvatar(name: p['student'].toString(), radius: 21, studentId: int.tryParse('${p['student_id']}')),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

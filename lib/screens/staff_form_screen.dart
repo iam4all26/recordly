@@ -192,6 +192,7 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
       final d = await ref.read(appProvider.notifier).authedUpload('staff/photo',
           fileField: 'file', bytes: bytes, filename: f.name, fields: {'id': '${_s['id']}', 'kind': kind});
       if (!mounted) return;
+      ref.invalidate(photoBookProvider); // lists pick up the new picture
       setState(() {
         _busy = false;
         if (kind == 'passport') _photoUrl = (d as Map)['photo_url'] as String?;

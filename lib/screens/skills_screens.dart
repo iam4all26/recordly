@@ -225,7 +225,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                       if (saved == true) _fetch();
                     },
                     child: Row(children: [
-                      PersonAvatar(name: '${s['name']}', radius: 24),
+                      PersonAvatar(name: '${s['name']}', radius: 24, studentId: int.tryParse('${s['id']}')),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -338,7 +338,7 @@ class _RateStudentScreenState extends ConsumerState<RateStudentScreen> {
           child: ListView(padding: const EdgeInsets.all(16), children: [
             RkCard(
               child: Row(children: [
-                PersonAvatar(name: '${widget.student['name']}', radius: 24),
+                PersonAvatar(name: '${widget.student['name']}', radius: 24, studentId: int.tryParse('${widget.student['id']}')),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

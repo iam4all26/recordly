@@ -249,7 +249,7 @@ class _DailyCollectionScreenState extends ConsumerState<DailyCollectionScreen> {
                           border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
                         ),
                         child: Row(children: [
-                          PersonAvatar(name: '${r['student']}', radius: 21),
+                          PersonAvatar(name: '${r['student']}', radius: 21, studentId: int.tryParse('${r['student_id']}')),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -395,11 +395,7 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(children: [
-                      CircleAvatar(
-                        radius: 19,
-                        backgroundColor: cs.primary.withValues(alpha: 0.12),
-                        child: Text(_ini('${u['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 12)),
-                      ),
+                      PersonAvatar(name: '${u['name']}', radius: 19, staffId: int.tryParse('${u['id']}')),
                       const SizedBox(width: 12),
                       Expanded(child: Text('${u['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                       Checkbox(
@@ -440,11 +436,7 @@ class _StaffSalariesScreenState extends ConsumerState<StaffSalariesScreen> {
               child: _card(
               cs,
               Row(children: [
-                CircleAvatar(
-                  radius: 21,
-                  backgroundColor: cs.primary.withValues(alpha: 0.12),
-                  child: Text(_ini('${r['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
-                ),
+                PersonAvatar(name: '${r['name']}', radius: 21, staffId: int.tryParse('${r['staff_id']}')),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -618,11 +610,7 @@ class _SalaryDetailScreenState extends ConsumerState<_SalaryDetailScreen> {
                 padding: const EdgeInsets.all(16),
                 decoration: card,
                 child: Row(children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: cs.primary.withValues(alpha: 0.12),
-                    child: Text(_ini(name), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 18)),
-                  ),
+                  PersonAvatar(name: name, radius: 28, staffId: int.tryParse('${widget.row['staff_id']}')),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -829,11 +817,7 @@ class _StaffMisconductScreenState extends ConsumerState<StaffMisconductScreen> {
                   decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      CircleAvatar(
-                        radius: 21,
-                        backgroundColor: cs.primary.withValues(alpha: 0.12),
-                        child: Text(_ini('${r['staff']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
-                      ),
+                      PersonAvatar(name: '${r['staff']}', radius: 21, staffId: int.tryParse('${r['staff_id']}')),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1038,11 +1022,7 @@ class _ManualDeductionsScreenState extends ConsumerState<ManualDeductionsScreen>
                   padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
                   decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
                   child: Row(children: [
-                    CircleAvatar(
-                      radius: 21,
-                      backgroundColor: cs.primary.withValues(alpha: 0.12),
-                      child: Text(_ini('${r['staff']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
-                    ),
+                    PersonAvatar(name: '${r['staff']}', radius: 21, staffId: int.tryParse('${r['staff_id']}')),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

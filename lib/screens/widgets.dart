@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/state.dart';
 
 class SchoolLogo extends StatelessWidget {
   final String? url;
@@ -340,11 +344,55 @@ class SectionTitle extends StatelessWidget {
 }
 
 /// Round avatar: the person's photo, or their initials.
-class PersonAvatar extends StatelessWidget {
+/// One shared photo store for every list: pictures are kept on the phone (up to 5000, for 90 days), so a passport
+/// that was opened once shows instantly next time, even offline.
+final CacheManager recordlyPhotoCache = CacheManager(
+  Config('recordly_photos', stalePeriod: const Duration(days: 90), maxNrOfCacheObjects: 5000),
+);
+
+/// Picture addresses of students and staff, by id, from GET /photos (kept on the phone like other lists).
+class PhotoBook {
+  final Map<int, String> students;
+  final Map<int, String> staff;
+  const PhotoBook(this.students, this.staff);
+  static const empty = PhotoBook({}, {});
+}
+
+final photoBookProvider = FutureProvider<PhotoBook>((ref) async {
+  // Starts again whenever a different person signs in.
+  ref.watch(appProvider.select((s) => '${s.profile?.raw['type']}-${s.profile?.raw['id']}'));
+  if (ref.read(appProvider).profile == null) return PhotoBook.empty;
+  try {
+    final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).cachedGet('photos') as Map);
+    Map<int, String> conv(dynamic m) {
+      final out = <int, String>{};
+      if (m is Map) {
+        m.forEach((k, v) {
+          final id = int.tryParse('$k');
+          if (id != null && v != null && '$v'.isNotEmpty) out[id] = '$v';
+        });
+      }
+      return out;
+    }
+
+    return PhotoBook(conv(d['students']), conv(d['staff']));
+  } catch (_) {
+    // Try again shortly (no connection yet, or the list was not ready).
+    final t = Timer(const Duration(seconds: 30), ref.invalidateSelf);
+    ref.onDispose(t.cancel);
+    return PhotoBook.empty;
+  }
+});
+
+/// A round picture of a person. Shows the passport when there is one, otherwise the initials.
+/// Pass [studentId] or [staffId] and the picture is found automatically; pass [photoUrl] when the address is already known.
+class PersonAvatar extends ConsumerWidget {
   final String? photoUrl;
   final String name;
   final double radius;
-  const PersonAvatar({super.key, this.photoUrl, required this.name, this.radius = 26});
+  final int? studentId;
+  final int? staffId;
+  const PersonAvatar({super.key, this.photoUrl, required this.name, this.radius = 26, this.studentId, this.staffId});
 
   String get _initials {
     final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
@@ -354,14 +402,24 @@ class PersonAvatar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
-    final has = photoUrl != null && photoUrl!.isNotEmpty;
+    var url = photoUrl;
+    if ((url == null || url.isEmpty) && (studentId != null || staffId != null)) {
+      final book = ref.watch(photoBookProvider).valueOrNull;
+      if (book != null) url = studentId != null ? book.students[studentId] : book.staff[staffId];
+    }
+    final has = url != null && url.isNotEmpty;
+    ImageProvider? img;
+    if (has) {
+      final px = (radius * 2 * MediaQuery.devicePixelRatioOf(context)).round();
+      img = ResizeImage.resizeIfNeeded(px, null, CachedNetworkImageProvider(url, cacheManager: recordlyPhotoCache));
+    }
     return CircleAvatar(
       radius: radius,
       backgroundColor: cs.primaryContainer,
-      // Initials stay underneath, so a picture that fails to load still shows the person's initials.
-      foregroundImage: has ? NetworkImage(photoUrl!) : null,
+      // Initials stay underneath, so a missing or broken picture still shows the person's initials.
+      foregroundImage: img,
       onForegroundImageError: has ? (_, __) {} : null,
       child: Text(_initials,
           style: TextStyle(

@@ -178,11 +178,7 @@ class _TrackAdmissionsScreenState extends ConsumerState<TrackAdmissionsScreen> {
                             border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
                           ),
                           child: Row(children: [
-                            CircleAvatar(
-                              radius: 22,
-                              backgroundColor: cs.primary.withValues(alpha: 0.12),
-                              child: Text(_ini('${r['student_name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
-                            ),
+                            PersonAvatar(name: '${r['student_name']}', radius: 22, studentId: int.tryParse('${r['student_id']}')),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

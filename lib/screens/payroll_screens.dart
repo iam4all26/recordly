@@ -544,11 +544,7 @@ class _PayrollMonthScreenState extends ConsumerState<PayrollMonthScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: _pCard(cs),
                       child: Row(children: [
-                        CircleAvatar(
-                          radius: 22,
-                          backgroundColor: cs.primary.withValues(alpha: 0.12),
-                          child: Text(_pIni('${r['staff']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
-                        ),
+                        PersonAvatar(name: '${r['staff']}', radius: 22, staffId: int.tryParse('${r['staff_id']}')),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -719,11 +715,7 @@ class _PayrollSlipScreenState extends ConsumerState<PayrollSlipScreen> {
                         decoration: _pCard(cs),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [
-                            CircleAvatar(
-                              radius: 28,
-                              backgroundColor: cs.primary.withValues(alpha: 0.12),
-                              child: Text(_pIni('${p['staff']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 18)),
-                            ),
+                            PersonAvatar(name: '${p['staff']}', radius: 28, staffId: int.tryParse('${p['staff_id']}')),
                             const SizedBox(width: 14),
                             Expanded(child: Text('${p['staff']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
                           ]),
@@ -1117,11 +1109,7 @@ class _PayrollCalculatorScreenState extends ConsumerState<PayrollCalculatorScree
                           child: ExpansionTile(
                             shape: const Border(),
                             collapsedShape: const Border(),
-                            leading: CircleAvatar(
-                              radius: 20,
-                              backgroundColor: cs.primary.withValues(alpha: 0.12),
-                              child: Text(_ini(r.name), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
-                            ),
+                            leading: PersonAvatar(name: r.name, radius: 20, staffId: r.id),
                             title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                             subtitle: Text('Net ${naira(_of(r).net)}', style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.w700)),
                             childrenPadding: const EdgeInsets.fromLTRB(14, 0, 6, 14),

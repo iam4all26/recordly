@@ -203,7 +203,7 @@ class _LoansScreenState extends ConsumerState<LoansScreen> {
   }
 
   void _schedule(Map<String, dynamic> l) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _RepaymentsScreen(loanId: _i(l['id']), staff: '${l['staff']}', canRecord: _isAdmin))).then((_) => _load());
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _RepaymentsScreen(loanId: _i(l['id']), staff: '${l['staff']}', canRecord: _isAdmin, staffId: int.tryParse('${l['staff_id']}')))).then((_) => _load());
   }
 
   final Set<int> _picked = {};
@@ -277,11 +277,7 @@ class _LoansScreenState extends ConsumerState<LoansScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (selectable) Checkbox(value: on, onChanged: (v) => setState(() => v == true ? _picked.add(id) : _picked.remove(id))),
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: cs.primary.withValues(alpha: 0.12),
-                child: Text(_ini('${l['staff']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
-              ),
+              PersonAvatar(name: '${l['staff']}', radius: 22, staffId: int.tryParse('${l['staff_id']}')),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -461,7 +457,8 @@ class _RepaymentsScreen extends ConsumerStatefulWidget {
   final int loanId;
   final String staff;
   final bool canRecord;
-  const _RepaymentsScreen({required this.loanId, required this.staff, required this.canRecord});
+  final int? staffId;
+  const _RepaymentsScreen({required this.loanId, required this.staff, required this.canRecord, this.staffId});
 
   @override
   ConsumerState<_RepaymentsScreen> createState() => _RepaymentsScreenState();
@@ -536,11 +533,7 @@ class _RepaymentsScreenState extends ConsumerState<_RepaymentsScreen> {
                   decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: cs.primary.withValues(alpha: 0.12),
-                        child: Text(_ini(widget.staff), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 15)),
-                      ),
+                      PersonAvatar(name: widget.staff, radius: 24, staffId: widget.staffId),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

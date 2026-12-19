@@ -783,11 +783,7 @@ class _StaffAttendanceReportScreenState extends ConsumerState<StaffAttendanceRep
                 child: ExpansionTile(
                   shape: const Border(),
                   collapsedShape: const Border(),
-                  leading: CircleAvatar(
-                    radius: 22,
-                    backgroundColor: cs.primary.withValues(alpha: 0.12),
-                    child: Text(_ini('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
-                  ),
+                  leading: PersonAvatar(name: '${s['name']}', radius: 22, staffId: int.tryParse('${s['id']}')),
                   title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   subtitle: Padding(
                     padding: const EdgeInsets.only(top: 4),

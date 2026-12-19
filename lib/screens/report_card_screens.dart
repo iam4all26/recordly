@@ -809,11 +809,7 @@ class _ReportCardsScreenState extends ConsumerState<ReportCardsScreen> {
                             border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
                           ),
                           child: Row(children: [
-                            CircleAvatar(
-                              radius: 22,
-                              backgroundColor: cs.primary.withValues(alpha: 0.12),
-                              child: Text(_ini('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
-                            ),
+                            PersonAvatar(name: '${s['name']}', radius: 22, studentId: int.tryParse('${s['id']}')),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

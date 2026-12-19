@@ -596,11 +596,7 @@ class _LinkSheetState extends ConsumerState<_LinkSheet> {
                     value: _picked.contains(_i(s['id'])),
                     onChanged: (v) => setState(() => v == true ? _picked.add(_i(s['id'])) : _picked.remove(_i(s['id']))),
                   ),
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor: cs.primary.withValues(alpha: 0.12),
-                    child: Text(_ini('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
-                  ),
+                  PersonAvatar(name: '${s['name']}', radius: 20, studentId: int.tryParse('${s['id']}')),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -902,11 +898,7 @@ class _StudentLoginsScreenState extends ConsumerState<StudentLoginsScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(10, 10, 2, 10),
           child: Row(children: [
-            CircleAvatar(
-              radius: 21,
-              backgroundColor: cs.primary.withValues(alpha: 0.12),
-              child: Text(_loginInitials('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
-            ),
+            PersonAvatar(name: '${s['name']}', radius: 21, studentId: int.tryParse('${s['id']}')),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1059,11 +1051,7 @@ class _StatusSheet extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6))),
             child: Row(children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: cs.primary.withValues(alpha: 0.12),
-                child: Text(_loginInitials('${student['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
-              ),
+              PersonAvatar(name: '${student['name']}', radius: 22, studentId: int.tryParse('${student['id']}')),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

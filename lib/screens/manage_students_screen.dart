@@ -385,15 +385,15 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 2, 10),
           child: Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: picked ? cs.primary : cs.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
-              child: picked
-                  ? Icon(Icons.check, color: cs.onPrimary)
-                  : Text(_initials('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
-            ),
+            picked
+                ? Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
+                    child: Icon(Icons.check, color: cs.onPrimary),
+                  )
+                : PersonAvatar(name: '${s['name']}', radius: 22, studentId: int.tryParse('${s['id']}')),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -347,11 +347,7 @@ class _StudentsRecordsScreenState extends ConsumerState<StudentsRecordsScreen>
           padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
           child: Row(children: [
             Checkbox(value: on, onChanged: onChanged),
-            CircleAvatar(
-              radius: 21,
-              backgroundColor: cs.primary.withValues(alpha: 0.12),
-              child: Text(_ini(s['name'].toString()), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 14)),
-            ),
+            PersonAvatar(name: s['name'].toString(), radius: 21, studentId: int.tryParse('${s['id']}')),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

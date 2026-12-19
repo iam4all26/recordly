@@ -83,6 +83,7 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
       final d = await ref.read(appProvider.notifier).authedUpload('students/photo',
           fileField: 'file', bytes: bytes, filename: f.name, fields: {'id': '${widget.studentId}'});
       if (!mounted) return;
+      ref.invalidate(photoBookProvider); // lists pick up the new picture
       setState(() {
         _s['photo_url'] = (d as Map)['photo_url'];
         _busy = false;

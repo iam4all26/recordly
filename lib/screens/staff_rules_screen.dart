@@ -225,11 +225,7 @@ class _StaffRulesScreenState extends ConsumerState<StaffRulesScreen> {
                   border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
                 ),
                 child: Row(children: [
-                  CircleAvatar(
-                    radius: 21,
-                    backgroundColor: s['acknowledged_at'] != null ? cs.primary.withValues(alpha: 0.12) : cs.surfaceContainerHighest,
-                    child: Text(_ini(s['name'].toString()), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: s['acknowledged_at'] != null ? cs.primary : cs.onSurfaceVariant)),
-                  ),
+                  PersonAvatar(name: s['name'].toString(), radius: 21, staffId: int.tryParse('${s['id']}')),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

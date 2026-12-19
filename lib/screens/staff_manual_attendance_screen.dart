@@ -258,11 +258,7 @@ class _StaffManualAttendanceScreenState extends ConsumerState<StaffManualAttenda
                           ),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Row(children: [
-                              CircleAvatar(
-                                radius: 20,
-                                backgroundColor: cs.primary.withValues(alpha: 0.12),
-                                child: Text(_ini(s['name'].toString()), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
-                              ),
+                              PersonAvatar(name: s['name'].toString(), radius: 20, staffId: int.tryParse('${s['id']}')),
                               const SizedBox(width: 10),
                               Expanded(child: Text(s['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 15.5))),
                               if (st.isEmpty) Text('Not marked', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),

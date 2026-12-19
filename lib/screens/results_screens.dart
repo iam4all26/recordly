@@ -694,11 +694,7 @@ class _TopStudentsScreenState extends ConsumerState<TopStudentsScreen> {
                           : Center(child: Text('${r['position']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
                     ),
                     const SizedBox(width: 8),
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: cs.primary.withValues(alpha: 0.12),
-                      child: Text(_ini('${r['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
-                    ),
+                    PersonAvatar(name: '${r['name']}', radius: 22, studentId: int.tryParse('${r['student_id']}')),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

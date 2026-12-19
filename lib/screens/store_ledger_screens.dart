@@ -284,11 +284,7 @@ class _StudentLedgerScreenState extends ConsumerState<StudentLedgerScreen> {
                             border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
                           ),
                           child: Row(children: [
-                            CircleAvatar(
-                              radius: 22,
-                              backgroundColor: cs.primary.withValues(alpha: 0.12),
-                              child: Text(_ldIni('${r['student_name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800)),
-                            ),
+                            PersonAvatar(name: '${r['student_name']}', radius: 22, studentId: int.tryParse('${r['student_id']}')),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -397,18 +393,20 @@ class _StoreOverviewState extends ConsumerState<_StoreOverview> {
         Row(children: [
           Expanded(child: _stat(context, Icons.payments, 0, naira((_d['today_sales'] as num?) ?? 0), "Today's takings")),
           const SizedBox(width: 10),
-          Expanded(child: _stat(context, Icons.inventory_2, 1, '${_d['total_items'] ?? 0}', 'Items in store')),
+          Expanded(child: _stat(context, Icons.point_of_sale, 1, naira((_d['term_sales'] as num?) ?? 0), '${_d['term_name'] ?? 'This term'} takings')),
         ]),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: _stat(context, Icons.warning_amber, 3, '${_d['low_stock'] ?? 0}', 'Low on stock')),
+          Expanded(child: _stat(context, Icons.inventory_2, 2, '${_d['total_items'] ?? 0}', 'Items in store')),
           const SizedBox(width: 10),
-          Expanded(child: _stat(context, Icons.account_balance_wallet, 2, naira((_d['owed'] as num?) ?? 0), 'Owed by students')),
+          Expanded(child: _stat(context, Icons.warning_amber, 3, '${_d['low_stock'] ?? 0}', 'Low on stock')),
         ]),
+        const SizedBox(height: 10),
+        _stat(context, Icons.account_balance_wallet, 2, naira((_d['owed'] as num?) ?? 0), 'Owed by students (all terms)'),
         const SizedBox(height: 16),
-        Text('Latest sales', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+        Text('Latest sales this term', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        if (_maps(_d['recent']).isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No sales yet.')),
+        if (_maps(_d['recent']).isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No sales yet this term.')),
         for (final s in _maps(_d['recent']))
           Card(
             child: ListTile(
@@ -897,8 +895,14 @@ class _StoreSales extends ConsumerStatefulWidget {
 }
 
 class _StoreSalesState extends ConsumerState<_StoreSales> {
-  DateTime _start = DateTime(DateTime.now().year, DateTime.now().month, 1);
-  DateTime _end = DateTime.now();
+  DateTime? _start; // null until the server tells us the term's range
+  DateTime? _end;
+  DateTime _from = DateTime(2020); // the term's first and last day (the date pickers stay inside it)
+  DateTime _to = DateTime.now();
+  List<Map<String, dynamic>> _sessions = [], _terms = [];
+  int? _sid, _tid;
+  bool _locked = true;
+  String _termName = '';
   List<Map<String, dynamic>> _sales = [];
   num _total = 0, _collected = 0;
   bool _loading = true;
@@ -918,7 +922,22 @@ class _StoreSalesState extends ConsumerState<_StoreSales> {
       _error = null;
     });
     try {
-      final d = _map(await ref.read(appProvider.notifier).authed('GET', 'store/sales', query: {'start': _d(_start), 'end': _d(_end)}));
+      final d = _map(await ref.read(appProvider.notifier).authed('GET', 'store/sales', query: {
+        if (_sid != null) 'session_id': _sid,
+        if (_tid != null) 'term_id': _tid,
+        if (_start != null) 'start': _d(_start!),
+        if (_end != null) 'end': _d(_end!),
+      }));
+      _sessions = _maps(d['sessions']);
+      _terms = _maps(d['terms']);
+      _sid = (d['session_id'] as num?)?.toInt();
+      _tid = (d['term_id'] as num?)?.toInt();
+      _locked = d['locked'] != false;
+      _termName = '${d['term_name'] ?? ''}';
+      _start = DateTime.tryParse('${d['start']}') ?? _start;
+      _end = DateTime.tryParse('${d['end']}') ?? _end;
+      _from = DateTime.tryParse('${d['range_start']}') ?? _from;
+      _to = DateTime.tryParse('${d['range_end']}') ?? _to;
       _sales = _maps(d['sales']);
       _total = (d['total'] as num?) ?? 0;
       _collected = (d['collected'] as num?) ?? 0;
@@ -931,7 +950,13 @@ class _StoreSalesState extends ConsumerState<_StoreSales> {
   }
 
   Future<void> _pick(bool start) async {
-    final p = await showDatePicker(context: context, initialDate: start ? _start : _end, firstDate: DateTime(2020), lastDate: DateTime.now().add(const Duration(days: 1)));
+    final cur = (start ? _start : _end) ?? _from;
+    final p = await showDatePicker(
+      context: context,
+      initialDate: cur.isBefore(_from) ? _from : (cur.isAfter(_to) ? _to : cur),
+      firstDate: _from,
+      lastDate: _to,
+    );
     if (p == null) return;
     setState(() => start ? _start = p : _end = p);
     _load();
@@ -943,11 +968,33 @@ class _StoreSalesState extends ConsumerState<_StoreSales> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
-        Row(children: [
-          Expanded(child: OutlinedButton(onPressed: () => _pick(true), child: Text('From ${_d(_start)}'))),
-          const SizedBox(width: 8),
-          Expanded(child: OutlinedButton(onPressed: () => _pick(false), child: Text('To ${_d(_end)}'))),
-        ]),
+        if (_sessions.isNotEmpty && !_locked) ...[
+          PeriodBar(
+            sessions: _sessions,
+            terms: _terms,
+            sessionId: _sid,
+            termId: _tid,
+            onChanged: (s, t) {
+              setState(() {
+                _sid = s;
+                _tid = t;
+                _start = null;
+                _end = null;
+              });
+              _load();
+            },
+          ),
+          const SizedBox(height: 12),
+        ] else if (_termName.isNotEmpty) ...[
+          InfoChip('Showing $_termName, the current term.'),
+          const SizedBox(height: 12),
+        ],
+        if (_start != null && _end != null)
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => _pick(true), child: Text('From ${_d(_start!)}'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton(onPressed: () => _pick(false), child: Text('To ${_d(_end!)}'))),
+          ]),
         const SizedBox(height: 12),
         if (_error != null) ErrorBox(_error!),
         if (_loading)
@@ -959,7 +1006,7 @@ class _StoreSalesState extends ConsumerState<_StoreSales> {
             Expanded(child: _stat(context, Icons.payments, 1, naira(_collected), 'Collected')),
           ]),
           const SizedBox(height: 10),
-          if (_sales.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No sales in this period.'))),
+          if (_sales.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No sales in this term.'))),
           for (final s in _sales)
             Card(
               child: ExpansionTile(

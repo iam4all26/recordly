@@ -107,7 +107,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                         padding: const EdgeInsets.all(18),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [
-                            PersonAvatar(name: r['student'].toString(), radius: 22),
+                            PersonAvatar(name: r['student'].toString(), radius: 22, studentId: int.tryParse('${r['student_id']}')),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -474,11 +474,7 @@ class _AutoSheetState extends State<_AutoSheet> {
                       child: Padding(
                         padding: const EdgeInsets.all(10),
                         child: Row(children: [
-                          CircleAvatar(
-                            radius: 19,
-                            backgroundColor: cs.primary.withValues(alpha: 0.12),
-                            child: Text(_ini('${s['name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 13)),
-                          ),
+                          PersonAvatar(name: '${s['name']}', radius: 19, staffId: int.tryParse('${s['id']}')),
                           const SizedBox(width: 10),
                           Expanded(child: Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
                           Container(

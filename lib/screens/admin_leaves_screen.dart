@@ -195,11 +195,7 @@ class _AdminLeavesScreenState extends ConsumerState<AdminLeavesScreen> {
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: cs.primary.withValues(alpha: 0.12),
-                child: Text(_ini('${r['staff_name']}'), style: TextStyle(color: cs.primary, fontWeight: FontWeight.w800, fontSize: 15)),
-              ),
+              PersonAvatar(name: '${r['staff_name']}', radius: 22, staffId: int.tryParse('${r['user_id']}')),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

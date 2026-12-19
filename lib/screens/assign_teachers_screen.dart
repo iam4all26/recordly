@@ -197,7 +197,7 @@ class _AssignTeachersScreenState extends ConsumerState<AssignTeachersScreen> {
       padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          PersonAvatar(name: '${a['name']}', radius: 22),
+          PersonAvatar(name: '${a['name']}', radius: 22, staffId: int.tryParse('${a['teacher_id']}')),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -461,7 +461,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
                                                 Row(children: [
-                                                  PersonAvatar(name: s.name, radius: 21),
+                                                  PersonAvatar(name: s.name, radius: 21, studentId: s.id),
                                                   const SizedBox(width: 12),
                                                   Expanded(
                                                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
