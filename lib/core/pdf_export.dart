@@ -12,7 +12,9 @@ class PdfButton extends ConsumerStatefulWidget {
   final String dialogTitle;
   final bool enabled;
   final Color? color; // pass Colors.white when the button sits on the coloured header
-  const PdfButton({super.key, required this.path, required this.query, this.dialogTitle = 'Save PDF', this.enabled = true, this.color});
+  /// Optional question asked first (a sheet, for example). Its answers are added to the query; null means cancelled.
+  final Future<Map<String, dynamic>?> Function(BuildContext context)? ask;
+  const PdfButton({super.key, required this.path, required this.query, this.dialogTitle = 'Save PDF', this.enabled = true, this.color, this.ask});
 
   @override
   ConsumerState<PdfButton> createState() => _PdfButtonState();
@@ -22,10 +24,16 @@ class _PdfButtonState extends ConsumerState<PdfButton> {
   bool _busy = false;
 
   Future<void> _go() async {
+    Map<String, dynamic> extra = const {};
+    if (widget.ask != null) {
+      final a = await widget.ask!(context);
+      if (a == null || !mounted) return;
+      extra = a;
+    }
     setState(() => _busy = true);
     String? err;
     try {
-      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', widget.path, query: widget.query()) as Map);
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', widget.path, query: {...widget.query(), ...extra}) as Map);
       final saved = await saveDownload(
         dialogTitle: widget.dialogTitle,
         fileName: '${d['filename']}',

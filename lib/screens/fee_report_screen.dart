@@ -74,6 +74,71 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
 
   int _tab = 0;
 
+  static const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  String _dm(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
+
+  /// Same choices as the website's fee report PDF: the period (day, week, month or whole term) and who collected.
+  Future<Map<String, dynamic>?> _askReport(BuildContext context) {
+    final actors = _maps(_r?['actors']);
+    var scope = 'termly';
+    String actor = 'all';
+    final weekEnd = _date.add(const Duration(days: 6));
+    final ym = '${_date.year}-${_date.month.toString().padLeft(2, '0')}';
+    return showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setS) => SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(c).viewInsets.bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Fee report PDF', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('Choose what the report should cover.', style: TextStyle(color: Theme.of(c).colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 12),
+              for (final o in [
+                ['termly', 'Whole term', 'Every payment in the selected term'],
+                ['daily', 'One day', _dm(_date)],
+                ['weekly', 'One week', '${_dm(_date)} to ${_dm(weekEnd)}'],
+                ['monthly', 'One month', '${_mon[_date.month - 1]} ${_date.year}'],
+              ])
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: o[0],
+                  groupValue: scope,
+                  onChanged: (v) => setS(() => scope = v ?? scope),
+                  title: Text(o[1], style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(o[2]),
+                ),
+              const SizedBox(height: 6),
+              PickField<String>(
+                value: actor,
+                decoration: const InputDecoration(labelText: 'Collected by'),
+                items: [
+                  const DropdownMenuItem(value: 'all', child: Text('All staff')),
+                  for (final a in actors) DropdownMenuItem(value: '${a['id']}', child: Text('${a['name']}')),
+                ],
+                onChanged: (v) => setS(() => actor = v ?? 'all'),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, {
+                  'scope': scope,
+                  'actor_id': actor,
+                  if (scope == 'daily') 'date': ymd(_date),
+                  if (scope == 'weekly') 'week': ymd(_date),
+                  if (scope == 'monthly') 'month': ym,
+                }),
+                child: const Text('Create PDF'),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _hdr(BuildContext context, String title, {Widget? trailing}) => CurvedHeader(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
         curve: 24,
@@ -143,6 +208,7 @@ class _FeeReportScreenState extends ConsumerState<FeeReportScreen> {
               dialogTitle: 'Save fee report',
               enabled: _r != null,
               query: () => {'session_id': _sessionId, 'term_id': _termId, 'date': ymd(_date)},
+              ask: _askReport,
             ),
           ),
         ),
