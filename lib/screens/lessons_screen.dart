@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/lesson_pack.dart';
+import '../core/offline.dart';
 import '../core/pdf_export.dart';
 import '../core/state.dart';
+import 'lesson_download_screen.dart';
 import 'lesson_html.dart';
 import 'lesson_writer_screens.dart';
 import 'widgets.dart';
@@ -203,6 +207,9 @@ class LessonNoteBody extends StatelessWidget {
   }
 }
 
+/// The download offer is shown once each time the app is opened.
+bool _lessonsAsked = false;
+
 class LessonsScreen extends ConsumerStatefulWidget {
   const LessonsScreen({super.key});
 
@@ -242,9 +249,116 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
       .map((e) => Map<String, dynamic>.from(e as Map))
       .toList();
 
+  /// Reads a lesson page. Online it is read live (and a saved copy is refreshed). Without a connection it comes from the
+  /// downloaded lessons, then from the quick copy of pages opened before.
+  Future<dynamic> _lget(String path, [Map<String, dynamic>? query]) async {
+    final app = ref.read(appProvider);
+    final scope = OfflineStore.scopeOf(app);
+    final packKey = LessonPack.key(path, query);
+    final quickKey = OfflineStore.cacheKey(app, path, query);
+    final prefs = ref.read(prefsProvider);
+    try {
+      final d = await _ctrl.authed('GET', path, query: query);
+      await OfflineStore.putCache(prefs, quickKey, d);
+      ref.read(staleProvider.notifier).state = null;
+      unawaited(LessonPack.refresh(scope, packKey, d));
+      return d;
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      final hit = await LessonPack.get(scope, packKey);
+      if (hit != null) {
+        ref.read(staleProvider.notifier).state = hit.time;
+        return hit.data;
+      }
+      final quick = OfflineStore.getCache(prefs, quickKey);
+      if (quick != null) {
+        ref.read(staleProvider.notifier).state = quick.time;
+        return quick.data;
+      }
+      throw ApiException(0, 'network',
+          'No connection, and this has not been downloaded or opened on this phone before. Connect to the internet and try again.');
+    }
+  }
+
+  /// Offers to save all the teacher's lessons for offline use (once each time the app is opened).
+  void _maybeAskDownload() {
+    if (_lessonsAsked || _classes.isEmpty || ref.read(staleProvider) != null) return;
+    _lessonsAsked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || ref.read(lessonDownloadProvider).running) return;
+      final s = await LessonPack.summary(OfflineStore.scopeOf(ref.read(appProvider)));
+      final old = s.savedAt != null && DateTime.now().difference(s.savedAt!).inDays >= 14;
+      if (!mounted || (!s.isEmpty && s.complete && !old)) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(s.isEmpty ? 'Download your lessons?' : 'Update your downloaded lessons?'),
+          content: Text(s.isEmpty
+              ? 'Save all your lesson notes, videos and audio for your classes and subjects on this phone, so you can use them without internet. You can update them any time from the Offline lessons card.'
+              : 'Your saved lessons are ${s.complete ? 'more than two weeks old' : 'not complete'}. Update them so you have the latest lessons without internet.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Later')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(s.isEmpty ? 'Download now' : 'Update now')),
+          ],
+        ),
+      );
+      if (go == true && mounted) {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonDownloadScreen(autoStart: true)));
+      }
+    });
+  }
+
+  Widget _offlineCard(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final dl = ref.watch(lessonDownloadProvider);
+    final sum = ref.watch(lessonPackSummaryProvider).valueOrNull;
+    final has = sum != null && !sum.isEmpty;
+    final shown = dl.done > dl.total ? dl.total : dl.done;
+    final sub = dl.running
+        ? 'Downloading... $shown of ${dl.total} lessons'
+        : has
+            ? '${sum.notes} lesson notes saved, updated ${lessonPackWhen(sum.savedAt!)}'
+            : 'Save your lessons to use them without internet';
+    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonDownloadScreen()));
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(children: [
+            ColorTile(has ? Icons.offline_pin : Icons.download_for_offline, color: has ? Colors.green.shade600 : cs.primary, size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Offline lessons', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            if (dl.running)
+              const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
+            else
+              FilledButton.tonal(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 18)),
+                onPressed: open,
+                child: Text(has ? 'Manage' : 'Download'),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _init() async {
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('lessons/classes') as Map);
+      final d = Map<String, dynamic>.from(await _lget('lessons/classes') as Map);
       _classes = _maps(d['classes']);
       _terms = _maps(d['terms']);
       _termId = (d['current_term_id'] as num?)?.toInt();
@@ -254,6 +368,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
       _canWrite = d['can_write'] == true;
       if (_classes.isNotEmpty) _classId = _classes.first['id'] as int;
       if (mounted) setState(() => _loading = false);
+      _maybeAskDownload();
       if (_classId != null) await _loadSubjects();
     } on ApiException catch (e) {
       if (mounted) setState(() {
@@ -350,7 +465,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
     });
     try {
       final d = Map<String, dynamic>.from(
-          await _ctrl.cachedGet('lessons/subjects', query: {'class_id': _classId}) as Map);
+          await _lget('lessons/subjects', {'class_id': _classId}) as Map);
       _subjects = _maps(d['subjects']);
       if (_subjects.isEmpty) _info = 'No subjects are assigned to you in this class.';
     } on ApiException catch (e) {
@@ -369,8 +484,8 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
       _loadingWeeksList = true;
     });
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.cachedGet('lessons/weeks',
-          query: {'class_id': _classId, 'subject_id': _subjectId, 'term_id': _termId}) as Map);
+      final d = Map<String, dynamic>.from(await _lget('lessons/weeks',
+          {'class_id': _classId, 'subject_id': _subjectId, 'term_id': _termId}) as Map);
       _termId = (d['term_id'] as num?)?.toInt() ?? _termId;
       _weeks = _maps(d['weeks']);
       if (_weeks.isEmpty) _info = 'No weeks have been set up for this subject and term yet.';
@@ -385,7 +500,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
     setState(() => _loadingWeeks.add(weekId));
     try {
       final d = Map<String, dynamic>.from(
-          await _ctrl.cachedGet('lessons/topics', query: {'week_id': weekId}) as Map);
+          await _lget('lessons/topics', {'week_id': weekId}) as Map);
       _topics[weekId] = _maps(d['topics']);
     } on ApiException catch (e) {
       _snack(e.message);
@@ -501,6 +616,7 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                       children: [
                     _termBanner(context),
+                    _offlineCard(context),
                     PickField<int>(
                       value: _classId,
                       decoration: const InputDecoration(labelText: 'Class'),

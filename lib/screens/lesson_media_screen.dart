@@ -1,8 +1,11 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/api.dart';
+import '../core/lesson_pack.dart';
+import '../core/offline.dart';
 import '../core/state.dart';
 import 'widgets.dart';
 
@@ -22,8 +25,10 @@ class _LessonMediaScreenState extends ConsumerState<LessonMediaScreen> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  final Set<int> _saved = {}; // videos and audio that are saved on this phone
 
   AppController get _ctrl => ref.read(appProvider.notifier);
+  String get _scope => OfflineStore.scopeOf(ref.read(appProvider));
 
   @override
   void initState() {
@@ -39,12 +44,29 @@ class _LessonMediaScreenState extends ConsumerState<LessonMediaScreen> {
   }
 
   Future<void> _load() async {
+    final q = {'topic_id': widget.topicId};
+    final key = LessonPack.key('lessons/media', q);
     try {
-      final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'lessons/media', query: {'topic_id': widget.topicId}) as Map);
+      dynamic raw;
+      try {
+        raw = await _ctrl.authed('GET', 'lessons/media', query: q);
+        await LessonPack.refresh(_scope, key, raw);
+      } on ApiException catch (e) {
+        if (!e.isNetwork) rethrow;
+        final hit = await LessonPack.get(_scope, key);
+        if (hit == null) rethrow;
+        raw = hit.data; // the downloaded copy
+      }
+      final d = Map<String, dynamic>.from(raw as Map);
       _items = ((d['media'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       _canAdd = d['can_add'] == true;
       _maxMb = (d['max_mb'] as num?)?.toInt() ?? 50;
       _error = null;
+      _saved.clear();
+      for (final m in _items) {
+        final id = (m['id'] as num?)?.toInt();
+        if (id != null && await LessonPack.mediaFile(_scope, id) != null) _saved.add(id);
+      }
     } on ApiException catch (e) {
       _error = e.message;
     }
@@ -132,8 +154,17 @@ class _LessonMediaScreenState extends ConsumerState<LessonMediaScreen> {
   }
 
   Future<void> _open(Map<String, dynamic> m) async {
+    final id = (m['id'] as num?)?.toInt();
+    if (id != null && m['type'] != 'youtube') {
+      final local = await LessonPack.mediaFile(_scope, id);
+      if (local != null) {
+        final r = await OpenFilex.open(local);
+        if (r.type != ResultType.done) _say('Could not open the saved file.');
+        return;
+      }
+    }
     final ok = await launchUrl(Uri.parse(m['url'].toString()), mode: LaunchMode.externalApplication);
-    if (!ok) _say('Could not open this item.');
+    if (!ok) _say('Could not open this item. If you have no internet, download your lessons first (Lesson Notes, Offline lessons).');
   }
 
   IconData _icon(String? type) => type == 'youtube' ? Icons.smart_display : (type == 'audio' ? Icons.audiotrack : Icons.movie);
@@ -183,6 +214,7 @@ class _LessonMediaScreenState extends ConsumerState<LessonMediaScreen> {
                             subtitle: Text([
                               if (m['type'] == 'youtube') 'YouTube' else if (m['type'] == 'audio') 'Audio' else 'Video',
                               _size(m['size']),
+                              if (_saved.contains((m['id'] as num?)?.toInt())) 'Saved on this phone',
                               if (m['uploader'] != null) m['uploader'].toString(),
                             ].where((e) => e.isNotEmpty).join('  |  ')),
                             onTap: () => _open(m),
