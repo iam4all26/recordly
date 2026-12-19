@@ -105,16 +105,42 @@ class LessonPack {
   }
 
   static Future<PackSummary> summary(String scope) async {
-    final meta = Map<String, dynamic>.from(((await _data(scope))['meta'] as Map?) ?? const {});
+    final data = await _data(scope);
+    final meta = Map<String, dynamic>.from((data['meta'] as Map?) ?? const {});
     final t = (meta['saved_at'] as num?)?.toInt();
     if (t == null) return const PackSummary();
-    int n(String k) => (meta[k] as num?)?.toInt() ?? 0;
+    // Counted from what is really saved, so several smaller downloads add up.
+    var subjects = 0, notes = 0;
+    (data['items'] as Map).forEach((k, v) {
+      final d = v is Map ? v['d'] : null;
+      if (d is! Map) return;
+      final key = '$k';
+      if (key.startsWith('lessons/weeks?')) {
+        if (((d['weeks'] as List?) ?? const []).isNotEmpty) subjects++;
+      } else if (key.startsWith('lessons/topics?')) {
+        for (final x in ((d['topics'] as List?) ?? const [])) {
+          if (x is Map && (x['text'] ?? '').toString().isNotEmpty) notes++;
+        }
+      }
+    });
+    var files = 0, bytes = 0;
+    try {
+      final dir = await _mediaDir(scope);
+      if (dir.existsSync()) {
+        for (final e in dir.listSync()) {
+          if (e is File && !e.path.endsWith('.part')) {
+            files++;
+            bytes += e.lengthSync();
+          }
+        }
+      }
+    } catch (_) {}
     return PackSummary(
       savedAt: DateTime.fromMillisecondsSinceEpoch(t),
-      subjects: n('subjects'),
-      notes: n('notes'),
-      mediaFiles: n('media_files'),
-      mediaBytes: n('media_bytes'),
+      subjects: subjects,
+      notes: notes,
+      mediaFiles: files,
+      mediaBytes: bytes,
       term: '${meta['term'] ?? ''}',
       complete: meta['complete'] != false,
     );
@@ -240,21 +266,23 @@ class DownloadState {
       );
 }
 
-class _Pair {
+/// One class and subject the teacher chose to save. [weeks] holds week numbers; null means every week.
+class DownloadPick {
   final int classId;
   final String className;
   final int subjectId;
   final String subjectName;
-  const _Pair(this.classId, this.className, this.subjectId, this.subjectName);
+  final Set<int>? weeks;
+  const DownloadPick(this.classId, this.className, this.subjectId, this.subjectName, {this.weeks});
 }
 
 class _Stopped implements Exception {}
 
 final lessonDownloadProvider = NotifierProvider<LessonDownloader, DownloadState>(LessonDownloader.new);
 
-/// Downloads every lesson of the teacher's own classes and subjects: classes, subjects, weeks, topics, notes and the
-/// list of videos and audio, and (when asked) the video and audio files themselves. It keeps running when the
-/// screen is closed, as long as the app stays open.
+/// Downloads the lessons the teacher chose (term, classes, subjects, weeks): topics, notes and the list of videos and
+/// audio, and (when asked) the video and audio files themselves. It keeps running when the screen is closed, as long
+/// as the app stays open. Nothing is downloaded until the teacher picks what to save.
 class LessonDownloader extends Notifier<DownloadState> {
   bool _stop = false;
   CancelToken? _token;
@@ -292,36 +320,17 @@ class LessonDownloader extends Notifier<DownloadState> {
     }
   }
 
-  Future<void> start({required bool media}) async {
-    if (state.running) return;
+  Future<void> start({required bool media, required int termId, required String termName, required List<DownloadPick> picks}) async {
+    if (state.running || picks.isEmpty) return;
     _stop = false;
     final ctrl = ref.read(appProvider.notifier);
     final scope = OfflineStore.scopeOf(ref.read(appProvider));
-    state = DownloadState(running: true, media: media, stage: 'Getting your classes...', version: state.version);
+    state = DownloadState(running: true, media: media, stage: 'Getting your weeks...', version: state.version);
 
-    var pairsCount = 0, notes = 0, topicsSeen = 0, mediaFiles = 0, mediaBytes = 0, mediaTotal = 0, mediaDone = 0;
-    var termName = '';
+    var pairsCount = 0, topicsSeen = 0, mediaFiles = 0, mediaBytes = 0, mediaTotal = 0, mediaDone = 0;
     var complete = false;
     try {
-      final cls = Map<String, dynamic>.from(await ctrl.authed('GET', 'lessons/classes') as Map);
-      await LessonPack.put(scope, LessonPack.key('lessons/classes', null), cls);
-      final classes = _maps(cls['classes']);
-      final termId = (cls['current_term_id'] as num?)?.toInt();
-      for (final t in _maps(cls['terms'])) {
-        if ((t['id'] as num?)?.toInt() == termId) termName = '${t['name']}';
-      }
-
-      final pairs = <_Pair>[];
-      for (final c in classes) {
-        _check();
-        final cid = (c['id'] as num).toInt();
-        final q = {'class_id': cid};
-        final sd = Map<String, dynamic>.from(await ctrl.authed('GET', 'lessons/subjects', query: q) as Map);
-        await LessonPack.put(scope, LessonPack.key('lessons/subjects', q), sd);
-        for (final s in _maps(sd['subjects'])) {
-          pairs.add(_Pair(cid, '${c['name']}', (s['id'] as num).toInt(), '${s['name']}'));
-        }
-      }
+      final pairs = picks;
       pairsCount = pairs.length;
       state = state.copy(
         stage: 'Finding your weeks...',
@@ -336,7 +345,7 @@ class LessonDownloader extends Notifier<DownloadState> {
         final q = {'class_id': p.classId, 'subject_id': p.subjectId, 'term_id': termId};
         final wd = Map<String, dynamic>.from(await ctrl.authed('GET', 'lessons/weeks', query: q) as Map);
         await LessonPack.put(scope, LessonPack.key('lessons/weeks', q), wd);
-        final w = _maps(wd['weeks']);
+        final w = _maps(wd['weeks']).where((e) => p.weeks == null || p.weeks!.contains((e['week_number'] as num?)?.toInt())).toList();
         weeksOf.add(w);
         final n = w.fold<int>(0, (a, e) => a + ((e['topic_count'] as num?)?.toInt() ?? 0));
         total += n;
@@ -362,7 +371,6 @@ class LessonDownloader extends Notifier<DownloadState> {
             final lists = await Future.wait(chunk.map((t) => _mediaList(ctrl, scope, (t['topic_id'] as num).toInt())));
             for (var j = 0; j < chunk.length; j++) {
               topicsSeen++;
-              if ((chunk[j]['text'] ?? '').toString().isNotEmpty) notes++;
               if (media) {
                 for (final m in lists[j]) {
                   if ('${m['type']}' == 'youtube') continue;
@@ -395,7 +403,7 @@ class LessonDownloader extends Notifier<DownloadState> {
       state = state.copy(
         running: false,
         stage: 'Done',
-        result: 'Saved $notes lesson notes from $pairsCount subjects'
+        result: 'Saved $pairsCount ${pairsCount == 1 ? 'subject' : 'subjects'}'
             '${mediaFiles > 0 ? ' and $mediaFiles video and audio files' : ''}. You can now open them without internet.',
       );
     } on _Stopped {
@@ -412,14 +420,11 @@ class LessonDownloader extends Notifier<DownloadState> {
       state = state.copy(running: false, stage: 'Stopped', error: 'Something went wrong. What was saved so far is kept. Please try again.');
     }
     if (pairsCount > 0) {
+      final prev = await LessonPack.summary(scope);
+      final names = <String>{...prev.term.split(', ').where((x) => x.isNotEmpty), if (termName.isNotEmpty) termName};
       await LessonPack.setMeta(scope, {
         'saved_at': DateTime.now().millisecondsSinceEpoch,
-        'subjects': pairsCount,
-        'notes': notes,
-        'topics': topicsSeen,
-        'media_files': mediaFiles,
-        'media_bytes': mediaBytes,
-        'term': termName,
+        'term': names.join(', '),
         'complete': complete,
       });
     }

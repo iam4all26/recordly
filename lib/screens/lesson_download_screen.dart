@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/api.dart';
 import '../core/lesson_pack.dart';
 import '../core/offline.dart';
 import '../core/state.dart';
@@ -54,10 +55,9 @@ Widget _ldHeader(BuildContext context) {
   );
 }
 
-/// Downloads every lesson of the teacher's classes and subjects so they can be opened without internet.
+/// The teacher chooses what to save (term, classes, subjects, weeks) and nothing is downloaded until Download is tapped.
 class LessonDownloadScreen extends ConsumerStatefulWidget {
-  final bool autoStart;
-  const LessonDownloadScreen({super.key, this.autoStart = false});
+  const LessonDownloadScreen({super.key});
 
   @override
   ConsumerState<LessonDownloadScreen> createState() => _LessonDownloadScreenState();
@@ -65,15 +65,174 @@ class LessonDownloadScreen extends ConsumerStatefulWidget {
 
 class _LessonDownloadScreenState extends ConsumerState<LessonDownloadScreen> {
   bool _media = true;
+  bool _loading = true;
+  String? _loadError;
+  List<Map<String, dynamic>> _classes = [];
+  List<Map<String, dynamic>> _terms = [];
+  int? _termId;
+  final Map<int, List<Map<String, dynamic>>> _subjects = {};
+  final Set<String> _picked = {}; // 'classId:subjectId'
+  bool _allWeeks = true;
+  bool _loadingWeeks = false;
+  List<int> _weekNumbers = [];
+  final Set<int> _weeks = {};
 
   @override
   void initState() {
     super.initState();
-    if (widget.autoStart) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.read(lessonDownloadProvider.notifier).start(media: _media);
-      });
+    _load();
+  }
+
+  List<Map<String, dynamic>> _maps(dynamic l) =>
+      ((l as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    final ctrl = ref.read(appProvider.notifier);
+    final scope = OfflineStore.scopeOf(ref.read(appProvider));
+    try {
+      final cls = Map<String, dynamic>.from(await ctrl.authed('GET', 'lessons/classes') as Map);
+      await LessonPack.put(scope, LessonPack.key('lessons/classes', null), cls);
+      _classes = _maps(cls['classes']);
+      _terms = _maps(cls['terms']);
+      _termId = (cls['current_term_id'] as num?)?.toInt() ?? (_terms.isEmpty ? null : (_terms.first['id'] as num).toInt());
+      for (final c in _classes) {
+        final cid = (c['id'] as num).toInt();
+        final q = {'class_id': cid};
+        final sd = Map<String, dynamic>.from(await ctrl.authed('GET', 'lessons/subjects', query: q) as Map);
+        await LessonPack.put(scope, LessonPack.key('lessons/subjects', q), sd);
+        _subjects[cid] = _maps(sd['subjects']);
+      }
+      await LessonPack.save(scope);
+      if (mounted) setState(() => _loading = false);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = e.isNetwork ? 'No connection. Connect to the internet to choose and download lessons.' : e.message;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _loadError = 'Could not load your classes. Please try again.';
+        });
+      }
     }
+  }
+
+  String _termName() {
+    for (final t in _terms) {
+      if ((t['id'] as num?)?.toInt() == _termId) return '${t['name']}';
+    }
+    return '';
+  }
+
+  List<DownloadPick> _picks() {
+    final out = <DownloadPick>[];
+    for (final c in _classes) {
+      final cid = (c['id'] as num).toInt();
+      for (final s in _subjects[cid] ?? const <Map<String, dynamic>>[]) {
+        final sid = (s['id'] as num).toInt();
+        if (_picked.contains('$cid:$sid')) {
+          out.add(DownloadPick(cid, '${c['name']}', sid, '${s['name']}', weeks: _allWeeks ? null : {..._weeks}));
+        }
+      }
+    }
+    return out;
+  }
+
+  void _togglePick(int cid, int sid, bool on) {
+    setState(() {
+      on ? _picked.add('$cid:$sid') : _picked.remove('$cid:$sid');
+      _weekNumbers = [];
+      _weeks.clear();
+    });
+    if (!_allWeeks) _loadWeekNumbers();
+  }
+
+  bool _classAll(int cid) {
+    final l = _subjects[cid] ?? const <Map<String, dynamic>>[];
+    return l.isNotEmpty && l.every((s) => _picked.contains('$cid:${(s['id'] as num).toInt()}'));
+  }
+
+  void _toggleClass(int cid, bool on) {
+    setState(() {
+      for (final s in _subjects[cid] ?? const <Map<String, dynamic>>[]) {
+        final k = '$cid:${(s['id'] as num).toInt()}';
+        on ? _picked.add(k) : _picked.remove(k);
+      }
+      _weekNumbers = [];
+      _weeks.clear();
+    });
+    if (!_allWeeks) _loadWeekNumbers();
+  }
+
+  void _selectEverything(bool on) {
+    setState(() {
+      _picked.clear();
+      if (on) {
+        for (final c in _classes) {
+          final cid = (c['id'] as num).toInt();
+          for (final s in _subjects[cid] ?? const <Map<String, dynamic>>[]) {
+            _picked.add('$cid:${(s['id'] as num).toInt()}');
+          }
+        }
+      }
+      _weekNumbers = [];
+      _weeks.clear();
+    });
+    if (!_allWeeks) _loadWeekNumbers();
+  }
+
+  /// The week numbers that exist for the chosen subjects, so the teacher can tick the ones to save.
+  Future<void> _loadWeekNumbers() async {
+    final picks = _picks();
+    if (picks.isEmpty || _termId == null) {
+      setState(() {
+        _weekNumbers = [];
+        _loadingWeeks = false;
+      });
+      return;
+    }
+    setState(() => _loadingWeeks = true);
+    final ctrl = ref.read(appProvider.notifier);
+    final found = <int>{};
+    try {
+      for (var i = 0; i < picks.length; i += 4) {
+        final chunk = picks.skip(i).take(4).toList();
+        final res = await Future.wait(chunk.map((p) => ctrl.authed('GET', 'lessons/weeks',
+            query: {'class_id': p.classId, 'subject_id': p.subjectId, 'term_id': _termId})));
+        for (final r in res) {
+          for (final w in _maps((r as Map)['weeks'])) {
+            final n = (w['week_number'] as num?)?.toInt();
+            if (n != null) found.add(n);
+          }
+        }
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _weekNumbers = found.toList()..sort();
+      _weeks.removeWhere((w) => !found.contains(w));
+      _loadingWeeks = false;
+    });
+  }
+
+  Future<void> _download() async {
+    final picks = _picks();
+    if (picks.isEmpty || _termId == null) return;
+    if (!_allWeeks && _weeks.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Choose at least one week, or switch to All weeks.')));
+      return;
+    }
+    await ref.read(lessonDownloadProvider.notifier).start(media: _media, termId: _termId!, termName: _termName(), picks: picks);
   }
 
   Future<void> _remove() async {
@@ -129,8 +288,8 @@ class _LessonDownloadScreenState extends ConsumerState<LessonDownloadScreen> {
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               Text(
                   empty
-                      ? 'Download your lessons to read them without internet.'
-                      : (s.complete ? 'You can open these lessons without internet.' : 'The last download did not finish. Tap Update to finish it.'),
+                      ? 'Choose the classes, subjects and weeks to read without internet.'
+                      : (s.complete ? 'You can open these lessons without internet.' : 'The last download did not finish. Choose it again below to finish it.'),
                   style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
             ]),
           ),
@@ -232,11 +391,118 @@ class _LessonDownloadScreenState extends ConsumerState<LessonDownloadScreen> {
     );
   }
 
+  Widget _chooser(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (_loading) {
+      return const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: CircularProgressIndicator()));
+    }
+    if (_loadError != null) {
+      return Column(children: [
+        ErrorBox(_loadError!),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+      ]);
+    }
+    if (_classes.isEmpty) {
+      return const InfoChip('You have no classes or subjects assigned yet, so there is nothing to download.');
+    }
+    final total = _subjects.values.fold<int>(0, (a, l) => a + l.length);
+    final allOn = total > 0 && _picked.length == total;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_termName().isNotEmpty) InfoChip('Term: ${_termName()} (the term your school has set for lessons)'),
+      const SizedBox(height: 12),
+      Row(children: [
+        const Expanded(child: Text('Classes and subjects', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+        TextButton(onPressed: () => _selectEverything(!allOn), child: Text(allOn ? 'Clear all' : 'Select all')),
+      ]),
+      for (final c in _classes)
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: cs.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+          ),
+          child: Column(children: [
+            CheckboxListTile(
+              value: _classAll((c['id'] as num).toInt()),
+              onChanged: (_subjects[(c['id'] as num).toInt()] ?? const []).isEmpty ? null : (v) => _toggleClass((c['id'] as num).toInt(), v == true),
+              title: Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('${(_subjects[(c['id'] as num).toInt()] ?? const []).length} subjects', style: const TextStyle(fontSize: 12)),
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
+            for (final sub in _subjects[(c['id'] as num).toInt()] ?? const <Map<String, dynamic>>[])
+              CheckboxListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.only(left: 36, right: 16),
+                value: _picked.contains('${(c['id'] as num).toInt()}:${(sub['id'] as num).toInt()}'),
+                onChanged: (v) => _togglePick((c['id'] as num).toInt(), (sub['id'] as num).toInt(), v == true),
+                title: Text('${sub['name']}'),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+          ]),
+        ),
+      const SizedBox(height: 6),
+      const Text('Weeks', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, children: [
+        ChoiceChip(
+          label: const Text('All weeks'),
+          selected: _allWeeks,
+          onSelected: (_) => setState(() => _allWeeks = true),
+        ),
+        ChoiceChip(
+          label: const Text('Choose weeks'),
+          selected: !_allWeeks,
+          onSelected: (_) {
+            setState(() => _allWeeks = false);
+            _loadWeekNumbers();
+          },
+        ),
+      ]),
+      if (!_allWeeks) ...[
+        const SizedBox(height: 10),
+        if (_picked.isEmpty)
+          Text('Choose at least one subject above to see its weeks.', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))
+        else if (_loadingWeeks)
+          const Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)))
+        else if (_weekNumbers.isEmpty)
+          Text('No weeks have been created for these subjects yet.', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant))
+        else
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final n in _weekNumbers)
+              FilterChip(
+                label: Text('Week $n'),
+                selected: _weeks.contains(n),
+                onSelected: (v) => setState(() => v ? _weeks.add(n) : _weeks.remove(n)),
+              ),
+          ]),
+      ],
+      const SizedBox(height: 14),
+      SettingsGroup(
+        title: 'What to save',
+        hint: 'Lesson notes are always saved. Choose whether to include the files too.',
+        icon: Icons.tune,
+        children: [
+          SwitchRow(
+            title: 'Videos and audio files',
+            subtitle: 'Uses more data and storage. YouTube links are kept as links and still need internet.',
+            icon: Icons.smart_display_outlined,
+            value: _media,
+            onChanged: (v) => setState(() => _media = v),
+          ),
+        ],
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = ref.watch(lessonDownloadProvider);
     final sum = ref.watch(lessonPackSummaryProvider).valueOrNull;
     final hasSaved = sum != null && !sum.isEmpty;
+    final cs = Theme.of(context).colorScheme;
+    final count = _picked.length;
     return Scaffold(
       body: Column(children: [
         _ldHeader(context),
@@ -244,44 +510,36 @@ class _LessonDownloadScreenState extends ConsumerState<LessonDownloadScreen> {
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
             _savedCard(sum),
             const SizedBox(height: 14),
-            SettingsGroup(
-              title: 'What to save',
-              hint: 'Every lesson note for your classes and subjects is saved. Choose whether to include the files too.',
-              icon: Icons.tune,
-              children: [
-                SwitchRow(
-                  title: 'Videos and audio files',
-                  subtitle: 'Uses more data and storage. YouTube links are kept as links and still need internet.',
-                  icon: Icons.smart_display_outlined,
-                  value: _media,
-                  onChanged: d.running ? null : (v) => setState(() => _media = v),
-                ),
-              ],
-            ),
             if (d.error != null) ...[ErrorBox(d.error!), const SizedBox(height: 12)],
             if (d.result != null && !d.running) ...[InfoChip(d.result!), const SizedBox(height: 12)],
-            if (d.running)
+            if (d.running) ...[
               OutlinedButton.icon(
                 onPressed: () => ref.read(lessonDownloadProvider.notifier).stop(),
                 icon: const Icon(Icons.stop_circle_outlined),
                 label: const Text('Stop'),
-              )
-            else
-              FilledButton.icon(
-                onPressed: () => ref.read(lessonDownloadProvider.notifier).start(media: _media),
-                icon: const Icon(Icons.download),
-                label: Text(hasSaved ? 'Update my downloads' : 'Download all my lessons'),
               ),
-            const SizedBox(height: 6),
-            Text('Keep the app open and stay connected while it downloads. Lessons already saved are kept if it stops.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              const SizedBox(height: 6),
+              Text('Keep the app open and stay connected while it downloads.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            ] else ...[
+              _chooser(context),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: (count == 0 || _loading || _loadError != null) ? null : _download,
+                icon: const Icon(Icons.download),
+                label: Text(count == 0 ? 'Choose what to download' : 'Download $count ${count == 1 ? 'subject' : 'subjects'}'),
+              ),
+              const SizedBox(height: 6),
+              Text('Lessons already saved are kept. Downloading more adds to them.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            ],
             if (d.subjects.isNotEmpty) ...[const SizedBox(height: 16), _progressCard(d)],
             if (hasSaved && !d.running) ...[
               const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: _remove,
-                icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-                label: Text('Remove downloads from this phone', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                icon: Icon(Icons.delete_outline, color: cs.error),
+                label: Text('Remove downloads from this phone', style: TextStyle(color: cs.error)),
               ),
             ],
           ]),

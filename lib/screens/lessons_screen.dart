@@ -292,18 +292,18 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
       final go = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(s.isEmpty ? 'Download your lessons?' : 'Update your downloaded lessons?'),
+          title: Text(s.isEmpty ? 'Save lessons for offline?' : 'Update your downloaded lessons?'),
           content: Text(s.isEmpty
-              ? 'Save all your lesson notes, videos and audio for your classes and subjects on this phone, so you can use them without internet. You can update them any time from the Offline lessons card.'
+              ? 'You can save lessons on this phone to use without internet. You will choose the classes, subjects and weeks, and nothing downloads until you tap Download.'
               : 'Your saved lessons are ${s.complete ? 'more than two weeks old' : 'not complete'}. Update them so you have the latest lessons without internet.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Later')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(s.isEmpty ? 'Download now' : 'Update now')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Choose lessons')),
           ],
         ),
       );
       if (go == true && mounted) {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonDownloadScreen(autoStart: true)));
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LessonDownloadScreen()));
       }
     });
   }
