@@ -10,6 +10,7 @@ import 'settings_locations_screen.dart';
 import 'settings_payments_screen.dart';
 import 'settings_appearance_screen.dart';
 import 'hubs.dart';
+import 'referral_screen.dart';
 
 /// Admin hub: every school setting opens from here, in the same layout as the other hubs.
 class SettingsHubScreen extends StatelessWidget {
@@ -27,6 +28,7 @@ class SettingsHubScreen extends StatelessWidget {
       HubCard('Voice assistant', 'Spoken welcome briefing on the website', Icons.record_voice_over, () => const VoiceSettingsScreen()),
       HubCard('Public website', 'Headings, about text, contacts and social links', Icons.public, () => const PublicWebsiteScreen()),
       HubCard('Appearance', 'School colour', Icons.palette, () => const SettingsAppearanceScreen()),
+      HubCard('Referral and rewards', 'Wallet, coupons and referrals', Icons.card_giftcard, () => const ReferralScreen()),
     ]);
     return HubScreen(hub: hub, color: Theme.of(context).colorScheme.primary);
   }

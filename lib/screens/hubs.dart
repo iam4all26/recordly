@@ -46,6 +46,8 @@ import 'duty_roster_screen.dart';
 import 'staff_manual_attendance_screen.dart';
 import 'staff_rules_screen.dart';
 import 'parents_screens.dart';
+import 'passport_manager_screen.dart';
+import 'gate_log_screen.dart';
 import 'timetable_screens.dart';
 import 'pins_screen.dart';
 import 'scheme_screens.dart';
@@ -116,6 +118,7 @@ final List<Hub> adminHubs = [
     HubCard('Student logins', 'Rename, move class or reset passwords', Icons.key, () => const StudentLoginsScreen()),
     HubCard('Prefects', 'Appoint and manage prefects', Icons.star, () => const PrefectsScreen()),
     HubCard('Student ID cards', 'Print student ID cards', Icons.badge, () => const StudentIdCardsScreen()),
+    HubCard('Passport manager', 'Add or replace student passports', Icons.person_pin, () => const PassportManagerScreen()),
     HubCard('Smart gender sync', 'Fill in student gender from first names', Icons.auto_fix_high, () => const GenderSyncScreen()),
   ]),
   Hub('Staff and payroll', 'Staff accounts, salaries, loans and leave', Icons.badge, [
@@ -200,7 +203,7 @@ final List<Hub> adminHubs = [
     HubCard('Transport', 'Routes and subscriptions', Icons.directions_bus),
     HubCard('Library', 'Books and loans', Icons.local_library),
     HubCard('Store', 'Items, stock and sales', Icons.inventory_2, () => const StoreScreen()),
-    HubCard('Security gate', 'Gate entry and exit log', Icons.security),
+    HubCard('Security gate', 'Gate entry and exit log', Icons.security, () => const GateLogScreen()),
   ]),
 ];
 
