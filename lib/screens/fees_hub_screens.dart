@@ -321,8 +321,12 @@ class _DebtorsHubScreenState extends ConsumerState<DebtorsHubScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Debtors')),
-        body: _error != null ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)) : const Center(child: CircularProgressIndicator()),
+        body: Column(children: [
+          _auHeader(context, 'Debtors', 'Outstanding fees this term'),
+          Expanded(
+            child: _error != null ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!)) : const Center(child: CircularProgressIndicator()),
+          ),
+        ]),
       );
 }
 

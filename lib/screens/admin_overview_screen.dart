@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/state.dart';
 import 'admin_leaves_screen.dart';
 import 'fees_screen.dart' show naira;
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 class AdminOverviewScreen extends ConsumerStatefulWidget {
@@ -45,10 +46,10 @@ class _AdminOverviewScreenState extends ConsumerState<AdminOverviewScreen> {
     final cs = Theme.of(c).colorScheme;
     final t = Theme.of(c).textTheme;
     final pct = (d['attendance_pct'] is num) ? (d['attendance_pct'] as num).toDouble() : 0.0;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(children: [
+    return RkCard(
+      margin: EdgeInsets.zero,
+      padding: const EdgeInsets.all(18),
+      child: Row(children: [
           SizedBox(
             width: 72,
             height: 72,
@@ -76,7 +77,6 @@ class _AdminOverviewScreenState extends ConsumerState<AdminOverviewScreen> {
             ]),
           ),
         ]),
-      ),
     );
   }
 
@@ -84,17 +84,20 @@ class _AdminOverviewScreenState extends ConsumerState<AdminOverviewScreen> {
     final cs = Theme.of(c).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Card(
+      child: RkCard(
+        margin: EdgeInsets.zero,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        onTap: onTap,
         child: ListTile(
+          contentPadding: EdgeInsets.zero,
           leading: AccentIcon(icon, color: color, size: 40),
-          title: Text(label),
+          title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(20)),
             child: Text('$count',
                 style: TextStyle(fontWeight: FontWeight.w800, color: cs.onPrimaryContainer)),
           ),
-          onTap: onTap,
         ),
       ),
     );
@@ -107,7 +110,7 @@ class _AdminOverviewScreenState extends ConsumerState<AdminOverviewScreen> {
     if (_loading && d == null) {
       body = const Center(child: CircularProgressIndicator());
     } else {
-      body = ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+      body = ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
         if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 12)],
         if (d != null) ...[
           _attendanceCard(context, d),
@@ -136,8 +139,15 @@ class _AdminOverviewScreenState extends ConsumerState<AdminOverviewScreen> {
       ]);
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('School overview')),
-      body: RefreshIndicator(onRefresh: _load, child: body),
+      body: Column(children: [
+        RkHeader('School overview',
+            subtitle: 'Today at a glance',
+            trailing: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Icon(Icons.dashboard_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            )),
+        Expanded(child: RefreshIndicator(onRefresh: _load, child: body)),
+      ]),
     );
   }
 }
