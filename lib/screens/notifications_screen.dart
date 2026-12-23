@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/push.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 /// Push status and a test button for every staff member; admins can also send a notice to staff.
@@ -115,9 +116,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final push = ref.watch(pushProvider);
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(
+      body: Column(children: [
+      RkHeader('Notifications', subtitle: 'Alerts on this phone', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.notifications_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+      Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+        RkCard(
+          margin: EdgeInsets.zero,
+          padding: EdgeInsets.zero,
           child: ListTile(
             leading: AccentIcon(
                 push.ready && !push.blocked ? Icons.notifications_active : Icons.notifications_off,
@@ -172,6 +179,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 : const Text('Send notification'),
           ),
         ],
+      ])),
       ]),
     );
   }

@@ -10,6 +10,7 @@ import '../core/api.dart';
 import '../core/background_sync.dart';
 import '../core/offline.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 /// Staff sign in and sign out that works with no connection.
@@ -557,7 +558,9 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
           ),
         Text('Today, $today', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
-        Card(
+        RkCard(
+          margin: EdgeInsets.zero,
+          padding: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -605,8 +608,13 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
       ]);
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Staff sign in')),
-      body: RefreshIndicator(onRefresh: _refresh, child: body),
+      body: Column(children: [
+        RkHeader('Staff sign in', subtitle: 'Mark your attendance for today', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.how_to_reg_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+        Expanded(child: RefreshIndicator(onRefresh: _refresh, child: body)),
+      ]),
     );
   }
 }

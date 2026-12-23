@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 
 /// Warns a staff member who still uses the factory password 123456 and offers to change it.
 Future<void> showDefaultPasswordPrompt(BuildContext context) async {
@@ -112,8 +113,12 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Change password')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: Column(children: [
+      RkHeader('Change password', subtitle: 'Use 6 digits', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.lock_outline, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+      Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
         Text('Use exactly 6 digits. Numbers only: no letters, no spaces.', style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: 16),
         _field(_current, 'Current password', digits: false),
@@ -130,6 +135,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
           onPressed: _busy ? null : _save,
           child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Change password'),
         ),
+      ])),
       ]),
     );
   }

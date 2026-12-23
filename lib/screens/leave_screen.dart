@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 Color _leaveColor(String s) {
@@ -96,7 +97,6 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My leave')),
       floatingActionButton: (_loading || _error != null || _hasPending)
           ? null
           : FloatingActionButton.extended(
@@ -104,7 +104,12 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
               icon: const Icon(Icons.add),
               label: const Text('Request leave'),
             ),
-      body: RefreshIndicator(
+      body: Column(children: [
+        RkHeader('My leave', subtitle: 'Your leave requests this term', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.beach_access_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+        Expanded(child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -146,7 +151,8 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
             ],
           ],
         ),
-      ),
+      )),
+      ]),
     );
   }
 }
@@ -159,8 +165,9 @@ class _LeaveCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = (l['status'] ?? 'pending').toString();
     final c = _leaveColor(s);
-    return Card(
+    return RkCard(
       margin: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

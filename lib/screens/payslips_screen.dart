@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/pdf_export.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 String _money(num? v) {
@@ -86,8 +87,12 @@ class _PayslipsScreenState extends ConsumerState<PayslipsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My payslips')),
-      body: RefreshIndicator(
+      body: Column(children: [
+        RkHeader('My payslips', subtitle: 'Pay history by term', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.receipt_long_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+        Expanded(child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -123,7 +128,9 @@ class _PayslipsScreenState extends ConsumerState<PayslipsScreen> {
               ),
             const SizedBox(height: 12),
             if (_levelName != null)
-              Card(
+              RkCard(
+                margin: EdgeInsets.zero,
+                padding: EdgeInsets.zero,
                 child: ListTile(
                   leading: AccentIcon(Icons.workspace_premium, color: accentAt(3), size: 40),
                   title: Text(_levelName!),
@@ -148,7 +155,8 @@ class _PayslipsScreenState extends ConsumerState<PayslipsScreen> {
               for (final p in _payrolls) _PayslipCard(p),
           ],
         ),
-      ),
+      )),
+      ]),
     );
   }
 }
@@ -165,8 +173,9 @@ class _PayslipCard extends StatelessWidget {
     final deds = ((p['deductions'] as List?) ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
-    return Card(
+    return RkCard(
       margin: const EdgeInsets.only(top: 12),
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
