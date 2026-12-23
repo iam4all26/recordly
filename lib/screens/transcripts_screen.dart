@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/downloads.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 /// Academic transcripts: find a student by name or reg number (or list a class) and save the transcript as a PDF.
@@ -91,8 +92,11 @@ class _TranscriptsScreenState extends ConsumerState<TranscriptsScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Transcripts')),
       body: Column(children: [
+        RkHeader('Transcripts', subtitle: 'Search a student and save the PDF', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.school_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
         if (_loading || _busyId != null) const LinearProgressIndicator(minHeight: 3),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -140,8 +144,9 @@ class _TranscriptsScreenState extends ConsumerState<TranscriptsScreen> {
             for (final s in _students)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
+                child: RkCard(
                   margin: EdgeInsets.zero,
+                  padding: EdgeInsets.zero,
                   child: ListTile(
                     title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text([

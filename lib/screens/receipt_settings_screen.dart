@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdfx/pdfx.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -152,8 +153,10 @@ class _ReceiptSettingsScreenState extends ConsumerState<ReceiptSettingsScreen> w
   void _openFull(List<Uint8List> pages) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => Scaffold(
-        appBar: AppBar(title: const Text('Sample receipt')),
-        body: InteractiveViewer(minScale: 1, maxScale: 5, child: ListView(children: [for (final b in pages) Image.memory(b, fit: BoxFit.fitWidth)])),
+        body: Column(children: [
+          RkHeader('Sample receipt', subtitle: 'Pinch to zoom'),
+          Expanded(child: InteractiveViewer(minScale: 1, maxScale: 5, child: ListView(children: [for (final b in pages) Image.memory(b, fit: BoxFit.fitWidth)]))),
+        ]),
       ),
     ));
   }

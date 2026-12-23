@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'fees_screen.dart' show naira;
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -16,7 +17,9 @@ String _methodName(String m) => m == 'credit_student_account' ? 'On student acco
 
 Widget _stat(BuildContext context, IconData icon, int accent, String value, String label) {
   final t = Theme.of(context).textTheme;
-  return Card(
+  return RkCard(
+    margin: const EdgeInsets.only(bottom: 4),
+    padding: EdgeInsets.zero,
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -334,15 +337,20 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     return DefaultTabController(
       length: 4,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Store'),
-          bottom: const TabBar(tabs: [Tab(text: 'Overview'), Tab(text: 'Sell'), Tab(text: 'Items'), Tab(text: 'Sales')]),
-        ),
-        body: TabBarView(children: [
-          _StoreOverview(key: ValueKey('o$_tick')),
-          _StoreSell(key: ValueKey('s$_tick'), onChanged: () => setState(() => _tick++)),
-          _StoreItems(key: ValueKey('i$_tick'), onChanged: () => setState(() => _tick++)),
-          _StoreSales(key: ValueKey('h$_tick')),
+        body: Column(children: [
+          RkHeader('Store', subtitle: 'Sell items and track stock', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.storefront_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+          const TabBar(tabs: [Tab(text: 'Overview'), Tab(text: 'Sell'), Tab(text: 'Items'), Tab(text: 'Sales')]),
+          Expanded(
+            child: TabBarView(children: [
+              _StoreOverview(key: ValueKey('o$_tick')),
+              _StoreSell(key: ValueKey('s$_tick'), onChanged: () => setState(() => _tick++)),
+              _StoreItems(key: ValueKey('i$_tick'), onChanged: () => setState(() => _tick++)),
+              _StoreSales(key: ValueKey('h$_tick')),
+            ]),
+          ),
         ]),
       ),
     );
@@ -408,7 +416,9 @@ class _StoreOverviewState extends ConsumerState<_StoreOverview> {
         const SizedBox(height: 8),
         if (_maps(_d['recent']).isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No sales yet this term.')),
         for (final s in _maps(_d['recent']))
-          Card(
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: EdgeInsets.zero,
             child: ListTile(
               title: Text('${s['buyer']}', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text('${s['ref']}  |  ${_methodName('${s['method']}')}  |  ${'${s['date']}'.split(' ').first}'),
@@ -635,7 +645,9 @@ class _StoreSellState extends ConsumerState<_StoreSell> {
         const SizedBox(height: 10),
         if (shown.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No items. Add some in the Items tab.'))),
         for (final i in shown)
-          Card(
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: EdgeInsets.zero,
             child: ListTile(
               title: Text('${i['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text('${naira(i['selling_price'] as num)}  |  ${i['quantity']} in stock', style: TextStyle(color: (i['quantity'] as num) <= 0 ? cs.error : null)),
@@ -867,7 +879,9 @@ class _StoreItemsState extends ConsumerState<_StoreItems> {
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Only items low on stock'), value: _lowOnly, onChanged: (v) => setState(() => _lowOnly = v)),
         if (shown.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No items to show.'))),
         for (final i in shown)
-          Card(
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: EdgeInsets.zero,
             child: ListTile(
               title: Text('${i['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text([
@@ -1008,7 +1022,9 @@ class _StoreSalesState extends ConsumerState<_StoreSales> {
           const SizedBox(height: 10),
           if (_sales.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No sales in this term.'))),
           for (final s in _sales)
-            Card(
+            RkCard(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: EdgeInsets.zero,
               child: ExpansionTile(
                 title: Text('${s['buyer']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${s['ref']}  |  ${'${s['date']}'.split(' ').first}  |  ${_methodName('${s['method']}')}'),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/downloads.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 /// Files saved from the app (report cards, ID cards, transcripts and so on), for quick access.
@@ -83,8 +84,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Recent downloads')),
-      body: _loading
+      body: Column(children: [
+      RkHeader('Recent downloads', subtitle: 'Files saved from the app', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.download_done_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+      Expanded(child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
               ? const Center(
@@ -100,7 +105,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     itemCount: _items.length,
                     itemBuilder: (_, i) {
                       final d = _items[i];
-                      return Card(
+                      return RkCard(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: EdgeInsets.zero,
                         child: ListTile(
                           leading: AccentIcon(_icon(d.name), color: cs.primary, size: 42),
                           title: Text(d.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -115,6 +122,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     },
                   ),
                 ),
+      ),
+      ]),
     );
   }
 }

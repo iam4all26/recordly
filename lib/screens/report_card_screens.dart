@@ -6,6 +6,7 @@ import 'package:pdfx/pdfx.dart';
 import '../core/api.dart';
 import '../core/downloads.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -303,12 +304,16 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
   void _openFull(List<Uint8List> pages) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => Scaffold(
-        appBar: AppBar(title: const Text('Sample report sheet')),
-        body: InteractiveViewer(
-          minScale: 1,
-          maxScale: 5,
-          child: ListView(children: [for (final b in pages) Image.memory(b, fit: BoxFit.fitWidth)]),
-        ),
+        body: Column(children: [
+          RkHeader('Sample report sheet', subtitle: 'Pinch to zoom'),
+          Expanded(
+            child: InteractiveViewer(
+              minScale: 1,
+              maxScale: 5,
+              child: ListView(children: [for (final b in pages) Image.memory(b, fit: BoxFit.fitWidth)]),
+            ),
+          ),
+        ]),
       ),
     ));
   }
@@ -892,7 +897,9 @@ class _ReportCardPreviewScreenState extends ConsumerState<ReportCardPreviewScree
   }
 
   Widget _ratings(BuildContext context, String title, List<Map<String, dynamic>> items) {
-    return Card(
+    return RkCard(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -929,12 +936,18 @@ class _ReportCardPreviewScreenState extends ConsumerState<ReportCardPreviewScree
     final d = _d;
     final usesCa2 = d != null && (d['limits'] as Map)['uses_ca2'] == true;
     return Scaffold(
-      appBar: AppBar(title: Text(d == null ? 'Report card' : '${(d['student'] as Map)['name']}')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: Column(children: [
+      RkHeader(d == null ? 'Report card' : '${(d['student'] as Map)['name']}', subtitle: d == null ? '' : '${d['term']} term, ${d['session']}', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.assignment_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+      Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
         if (_error != null) ErrorBox(_error!),
         if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
         if (d != null) ...[
-          Card(
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -972,7 +985,9 @@ class _ReportCardPreviewScreenState extends ConsumerState<ReportCardPreviewScree
             ),
           ),
           const SizedBox(height: 8),
-          Card(
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Text(
@@ -983,7 +998,9 @@ class _ReportCardPreviewScreenState extends ConsumerState<ReportCardPreviewScree
           ),
           if (d['affective'] != null) _ratings(context, 'Character traits', _maps(d['affective'])),
           if (d['psychomotor'] != null) _ratings(context, 'Practical skills', _maps(d['psychomotor'])),
-          Card(
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1007,6 +1024,7 @@ class _ReportCardPreviewScreenState extends ConsumerState<ReportCardPreviewScree
             label: const Text('Save as PDF'),
           ),
         ],
+      ])),
       ]),
     );
   }
