@@ -60,6 +60,7 @@ import 'attendance_tools_screens.dart';
 import 'payroll_hub_screen.dart';
 import 'ai_exam_screen.dart';
 import 'question_bank_screen.dart';
+import 'cbt_screens.dart';
 import 'widgets.dart';
 
 /// One page inside a hub. [build] is null while the page is not in the app yet.
@@ -192,7 +193,8 @@ final List<Hub> adminHubs = [
     HubCard('Archived reports', 'Report cards saved earlier, as PDF', Icons.archive, () => const ArchivedReportsScreen()),
     HubCard('AI exam generator', 'Make objective, theory or mixed exams with answers', Icons.auto_awesome, () => const AiExamScreen()),
     HubCard('Question bank', 'Saved AI exams: view, print or delete', Icons.history, () => const QuestionBankScreen()),
-    const HubCard('CBT exams', 'Create and schedule computer-based exams', Icons.computer),
+    HubCard('CBT exams', 'Create exams and add questions', Icons.computer, () => const CbtExamsScreen()),
+    HubCard('CBT schedule', 'Exam dates, times and availability', Icons.event, () => const CbtScheduleScreen()),
   ]),
   Hub('Messages and SMS', 'Talk to parents and staff', Icons.chat, [
     HubCard('Notifications', 'Alerts sent to you', Icons.notifications, () => const NotificationsScreen()),
