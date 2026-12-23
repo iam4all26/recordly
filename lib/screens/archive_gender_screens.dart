@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/downloads.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -80,10 +81,18 @@ class _ArchivedReportsScreenState extends ConsumerState<ArchivedReportsScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Archived reports')),
-      body: RefreshIndicator(
+      body: Column(children: [
+        RkHeader('Archived reports', subtitle: 'Saved report cards, open one as a PDF', trailing: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Icon(Icons.inventory_2_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            )),
+        Expanded(
+      child: RefreshIndicator(
         onRefresh: _load,
-        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+          RkCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Report cards that were saved earlier. Open one to save it as a PDF.', style: t.bodyMedium),
           const SizedBox(height: 12),
           PickField<int?>(
@@ -131,14 +140,17 @@ class _ArchivedReportsScreenState extends ConsumerState<ArchivedReportsScreen> {
             onChanged: (v) => _q = v,
             onSubmitted: (_) => _load(),
           ),
-          const SizedBox(height: 14),
+            ]),
+          ),
           if (_error != null) ErrorBox(_error!),
           if (_loading)
             const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
           else ...[
             if (_rows.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No archived reports for these filters.'))),
             for (final r in _rows)
-              Card(
+              RkCard(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
                   title: Text('${r['student_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(['${r['class_name']}', '${r['term_name']}', '${r['generated_at']}'.split(' ').first].where((e) => e.isNotEmpty).join('  |  ')),
@@ -150,6 +162,8 @@ class _ArchivedReportsScreenState extends ConsumerState<ArchivedReportsScreen> {
           ],
         ]),
       ),
+        ),
+      ]),
     );
   }
 }

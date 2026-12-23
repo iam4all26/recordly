@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 /// Gate scanner: a school phone scans staff ID cards (the card QR holds the staff id) and records the sign in or sign out.
@@ -58,8 +59,13 @@ class _GateScannerScreenState extends ConsumerState<GateScannerScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Gate scanner')),
-      body: Padding(
+      body: Column(children: [
+        RkHeader('Gate scanner', subtitle: 'Scan staff ID cards to sign in or out', trailing: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Icon(Icons.qr_code_scanner, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            )),
+        Expanded(
+      child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SegmentedButton<String>(
@@ -106,6 +112,8 @@ class _GateScannerScreenState extends ConsumerState<GateScannerScreen> {
             Text('Hold a staff ID card in front of the camera.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
         ]),
       ),
+        ),
+      ]),
     );
   }
 }
@@ -164,9 +172,11 @@ class _AttendanceRuleScreenState extends ConsumerState<AttendanceRuleScreen> {
     final selected = _enforce == value;
     final cs = Theme.of(context).colorScheme;
     return Card(
+      elevation: 0,
+      color: selected ? cs.primary.withValues(alpha: 0.07) : cs.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: selected ? cs.primary : cs.outlineVariant, width: selected ? 2 : 1),
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: selected ? cs.primary : cs.outlineVariant.withValues(alpha: 0.6), width: selected ? 2 : 1),
       ),
       child: ListTile(
         onTap: () => setState(() => _enforce = value),
@@ -180,8 +190,13 @@ class _AttendanceRuleScreenState extends ConsumerState<AttendanceRuleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Attendance rule')),
-      body: _loading
+      body: Column(children: [
+        RkHeader('Attendance rule', subtitle: 'What happens when staff sign in off-site', trailing: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Icon(Icons.location_on_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            )),
+        Expanded(
+      child: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [
               Text('When a staff member signs in and the phone says they are outside the school. Signing out never needs a location.',
@@ -195,6 +210,8 @@ class _AttendanceRuleScreenState extends ConsumerState<AttendanceRuleScreen> {
                 Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_saved!, style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w700))),
               FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving...' : 'Save')),
             ]),
+        ),
+      ]),
     );
   }
 }
