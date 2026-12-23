@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'parent_sms_screens.dart' show BuySmsScreen;
+import 'rk_kit.dart' show RkHeader;
 import 'settings_widgets.dart';
 import 'widgets.dart';
 
@@ -187,8 +188,15 @@ class _SettingsSmsScreenState extends ConsumerState<SettingsSmsScreen> {
         if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('SMS settings')),
-        body: _loading
+        body: Column(children: [
+          RkHeader('SMS settings',
+              subtitle: 'Sender name, delivery and balance',
+              trailing: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Icon(Icons.sms_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+              )),
+          Expanded(
+            child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
                 ? Padding(
@@ -298,7 +306,9 @@ class _SettingsSmsScreenState extends ConsumerState<SettingsSmsScreen> {
                               ),
                           ]),
                     ],
-                  ),
+                  )
+          ),
+        ]),
         bottomNavigationBar: _loading || _error != null
             ? null
             : SafeArea(

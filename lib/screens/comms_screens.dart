@@ -610,52 +610,89 @@ class _ComposeAnnouncementScreenState extends ConsumerState<_ComposeAnnouncement
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    Widget title(String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(text, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        );
     return Scaffold(
-      appBar: AppBar(title: Text(_editing ? 'Edit announcement' : 'New announcement')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (!_editing) ...[
-          _AudienceBox(audience: _aud, allowStudents: true, classes: widget.classes, staff: widget.staff, roles: widget.roles, onChanged: () => setState(() {})),
-          const SizedBox(height: 16),
-        ] else
-          const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('The audience cannot be changed. To reach different people, send a new announcement.')),
-        TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title')),
-        const SizedBox(height: 12),
-        TextField(controller: _message, maxLines: 5, decoration: const InputDecoration(labelText: 'Message')),
-        const SizedBox(height: 12),
-        PickField<String>(
-          value: _type,
-          decoration: const InputDecoration(labelText: 'Style'),
-          items: const [
-            DropdownMenuItem(value: 'info', child: Text('Information')),
-            DropdownMenuItem(value: 'success', child: Text('Good news')),
-            DropdownMenuItem(value: 'warning', child: Text('Warning')),
-            DropdownMenuItem(value: 'danger', child: Text('Urgent')),
-          ],
-          onChanged: (v) => setState(() => _type = v ?? 'info'),
+      body: Column(children: [
+        RkHeader(_editing ? 'Edit announcement' : 'New announcement',
+            subtitle: _editing ? 'Change it and send it again' : 'Write a notice for your school',
+            trailing: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Icon(Icons.campaign_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            )),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+            if (!_editing) ...[
+              _AudienceBox(audience: _aud, allowStudents: true, classes: widget.classes, staff: widget.staff, roles: widget.roles, onChanged: () => setState(() {})),
+              const SizedBox(height: 16),
+            ] else
+              RkCard(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.info_outline, size: 20, color: cs.primary),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('The audience cannot be changed. To reach different people, send a new announcement.', style: t.bodySmall)),
+                ]),
+              ),
+            RkCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                title('Message'),
+                TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title')),
+                const SizedBox(height: 12),
+                TextField(controller: _message, maxLines: 5, decoration: const InputDecoration(labelText: 'Message')),
+                const SizedBox(height: 12),
+                PickField<String>(
+                  value: _type,
+                  decoration: const InputDecoration(labelText: 'Style'),
+                  items: const [
+                    DropdownMenuItem(value: 'info', child: Text('Information')),
+                    DropdownMenuItem(value: 'success', child: Text('Good news')),
+                    DropdownMenuItem(value: 'warning', child: Text('Warning')),
+                    DropdownMenuItem(value: 'danger', child: Text('Urgent')),
+                  ],
+                  onChanged: (v) => setState(() => _type = v ?? 'info'),
+                ),
+              ]),
+            ),
+            RkCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                title('Reading and expiry'),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Must read before continuing'), value: _must, onChanged: (v) => setState(() => _must = v)),
+                if (_must)
+                  PickField<int>(
+                    value: _timer,
+                    decoration: const InputDecoration(labelText: 'Minimum reading time'),
+                    items: const [0, 5, 10, 20, 30, 60].map((s) => DropdownMenuItem<int>(value: s, child: Text(s == 0 ? 'No wait' : '$s seconds'))).toList(),
+                    onChanged: (v) => setState(() => _timer = v ?? 0),
+                  ),
+                const SizedBox(height: 12),
+                InkWell(
+                  onTap: _pickExpiry,
+                  child: InputDecorator(
+                    decoration: InputDecoration(labelText: 'Expires (optional)', suffixIcon: _expires == null ? const Icon(Icons.calendar_today_outlined, size: 20) : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _expires = null))),
+                    child: Text(_expires == null ? 'Never' : _expires!.toIso8601String().substring(0, 10)),
+                  ),
+                ),
+              ]),
+            ),
+            RkCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                title('Action button (optional)'),
+                TextField(controller: _btnText, decoration: const InputDecoration(labelText: 'Button text (optional)')),
+                const SizedBox(height: 12),
+                TextField(controller: _btnLink, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Button link (https://...)')),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _send, child: Text(_editing ? 'Update and resend' : 'Send announcement'))),
+          ]),
         ),
-        const SizedBox(height: 8),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Must read before continuing'), value: _must, onChanged: (v) => setState(() => _must = v)),
-        if (_must)
-          PickField<int>(
-            value: _timer,
-            decoration: const InputDecoration(labelText: 'Minimum reading time'),
-            items: const [0, 5, 10, 20, 30, 60].map((s) => DropdownMenuItem<int>(value: s, child: Text(s == 0 ? 'No wait' : '$s seconds'))).toList(),
-            onChanged: (v) => setState(() => _timer = v ?? 0),
-          ),
-        const SizedBox(height: 12),
-        InkWell(
-          onTap: _pickExpiry,
-          child: InputDecorator(
-            decoration: InputDecoration(labelText: 'Expires (optional)', suffixIcon: _expires == null ? const Icon(Icons.calendar_today_outlined, size: 20) : IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _expires = null))),
-            child: Text(_expires == null ? 'Never' : _expires!.toIso8601String().substring(0, 10)),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(controller: _btnText, decoration: const InputDecoration(labelText: 'Button text (optional)')),
-        const SizedBox(height: 12),
-        TextField(controller: _btnLink, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Button link (https://...)')),
-        const SizedBox(height: 20),
-        SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _send, child: Text(_editing ? 'Update and resend' : 'Send announcement'))),
       ]),
     );
   }
