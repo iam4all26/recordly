@@ -24,7 +24,9 @@ String _nice(String? s) {
 
 /// The school calendar (term dates and holidays on a month view) and the holidays list. Admin only.
 class SettingsCalendarScreen extends ConsumerStatefulWidget {
-  const SettingsCalendarScreen({super.key});
+  /// True for everyone except the admin: the same calendar, with no add, edit, delete or PDF buttons.
+  final bool readOnly;
+  const SettingsCalendarScreen({super.key, this.readOnly = false});
 
   @override
   ConsumerState<SettingsCalendarScreen> createState() => _SettingsCalendarScreenState();
@@ -197,11 +199,12 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
                   ],
                 ]),
               ),
-              IconButton(
-                tooltip: 'Edit activity',
-                icon: Icon(Icons.edit_outlined, size: 20, color: cs.primary),
-                onPressed: _busy ? null : () => _editWeek(w),
-              ),
+              if (!widget.readOnly)
+                IconButton(
+                  tooltip: 'Edit activity',
+                  icon: Icon(Icons.edit_outlined, size: 20, color: cs.primary),
+                  onPressed: _busy ? null : () => _editWeek(w),
+                ),
             ]),
           ),
     ]);
@@ -246,16 +249,17 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
                 Text('Attendance cannot be taken on a holiday.', style: t.bodySmall),
                 const SizedBox(height: 12),
               ],
-              Row(children: [
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _holidayForm(list.first);
-                  },
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit'),
-                ),
-              ]),
+              if (!widget.readOnly)
+                Row(children: [
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _holidayForm(list.first);
+                    },
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit'),
+                  ),
+                ]),
             ]),
           ),
         );
@@ -361,13 +365,15 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
             const Text('No holidays in this term.', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             Text('Attendance cannot be taken on a holiday.', style: TextStyle(color: cs.onSurfaceVariant)),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(200, 50)),
-              onPressed: _busy ? null : () => _holidayForm(),
-              icon: const Icon(Icons.add),
-              label: const Text('Add holiday'),
-            ),
+            if (!widget.readOnly) ...[
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(200, 50)),
+                onPressed: _busy ? null : () => _holidayForm(),
+                icon: const Icon(Icons.add),
+                label: const Text('Add holiday'),
+              ),
+            ],
           ]),
         )
       else ...[
@@ -395,14 +401,15 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
                   ),
                 ]),
               ),
-              PopupMenuButton<String>(
-                enabled: !_busy,
-                onSelected: (v) => v == 'edit' ? _holidayForm(h) : _deleteHoliday(h),
-                itemBuilder: (_) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: cs.error))),
-                ],
-              ),
+              if (!widget.readOnly)
+                PopupMenuButton<String>(
+                  enabled: !_busy,
+                  onSelected: (v) => v == 'edit' ? _holidayForm(h) : _deleteHoliday(h),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: cs.error))),
+                  ],
+                ),
             ]),
           ),
         Row(children: [
@@ -649,7 +656,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
     final onHolidays = _tabs.index == 1;
     const labels = ['Calendar', 'Holidays', 'Weekly'];
     return Scaffold(
-      floatingActionButton: (_loading || _error != null || !onHolidays || _holidays.isEmpty)
+      floatingActionButton: (widget.readOnly || _loading || _error != null || !onHolidays || _holidays.isEmpty)
           ? null
           : FloatingActionButton.extended(
               onPressed: _busy ? null : () => _holidayForm(),
@@ -676,6 +683,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
                 ),
                 const SizedBox(width: 14),
                 const Expanded(child: Text('School Calendar', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800))),
+                if (!widget.readOnly)
                 Container(
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
                   child: PdfButton(color: Colors.white, 

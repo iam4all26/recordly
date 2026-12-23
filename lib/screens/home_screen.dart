@@ -32,6 +32,7 @@ import 'hubs.dart';
 import 'manage_staff_screen.dart';
 import 'manage_students_screen.dart';
 import 'promote_students_screen.dart';
+import 'settings_calendar_screen.dart';
 import 'term_reminder.dart';
 import 'widgets.dart';
 
@@ -93,6 +94,7 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('announcements.view', 'Announcements', Icons.campaign),
     _Tile('', 'Scheme of work', Icons.checklist),
     _Tile('', 'Rules and regulations', Icons.gavel),
+    _Tile('', 'School calendar', Icons.event),
     _Tile('', 'Notifications', Icons.notifications),
     _Tile('messages.use', 'Messages', Icons.chat),
     _Tile('facility.library', 'Library', Icons.local_library),
@@ -106,7 +108,7 @@ List<_Tile> _tilesFor(Profile p) {
   final staffAcct = p.type == 'staff';
   // admins review leave on the website, so they do not get the request tile
   return all
-      .where((t) => (t.cap.isEmpty ? p.type == 'staff' : p.can(t.cap)) && !(t.cap == 'leave.request' && p.isAdmin) && !(t.label == 'My loans' && p.isAdmin) && !(t.label == 'Scheme of work' && !p.roles.any(const {'admin', 'head_teacher', 'teacher', 'ict_officer'}.contains)) && _screenFor(t, staffAcct) != null && seen.add(t.label))
+      .where((t) => (t.cap.isEmpty ? (p.type == 'staff' || t.label == 'School calendar') : p.can(t.cap)) && !(t.label == 'School calendar' && p.isAdmin) && !(t.cap == 'leave.request' && p.isAdmin) && !(t.label == 'My loans' && p.isAdmin) && !(t.label == 'Scheme of work' && !p.roles.any(const {'admin', 'head_teacher', 'teacher', 'ict_officer'}.contains)) && _screenFor(t, staffAcct) != null && seen.add(t.label))
       .toList();
 }
 
@@ -115,6 +117,7 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
   if (tile.cap == 'attendance.mark') return const AttendanceScreen();
   if (tile.cap == 'scores.enter') return const ScoresScreen();
   if (tile.cap.isEmpty && tile.label == 'Notifications') return const NotificationsScreen();
+  if (tile.label == 'School calendar') return const SettingsCalendarScreen(readOnly: true);
   if (!isStaff) return null;
   if (tile.label == 'Rules and regulations') return const StaffRulesScreen();
   if (tile.label == 'My loans') return const MyLoansScreen();
@@ -655,6 +658,15 @@ class _HomeTab extends ConsumerWidget {
                       _TileCard(tiles[i], color: accentAt(i), isStaff: isStaff),
                   ],
                 ),
+                if (!isStaff)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Text(
+                      'More of the ${profile.type == 'parent' ? 'parent' : 'student'} portal is coming soon to the app. For now, please use the school website.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ),
               ],
             ])),
           ),
