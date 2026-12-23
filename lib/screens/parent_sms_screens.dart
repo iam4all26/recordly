@@ -31,6 +31,39 @@ void _say(BuildContext context, String m) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(m)));
 
+Widget _pmHeader(BuildContext context, String title, String subtitle, IconData icon, {Widget? leading}) {
+  return CurvedHeader(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+    curve: 24,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(children: [
+          Material(
+            color: Colors.white.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.of(context).maybePop(),
+              child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+          Icon(icon, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+          const SizedBox(width: 8),
+        ]),
+      ),
+    ),
+  );
+}
+
 // ---------------------------------------------------------------- Parent messages
 
 class ParentMessagesScreen extends ConsumerStatefulWidget {
@@ -71,38 +104,74 @@ class _ParentMessagesScreenState extends ConsumerState<ParentMessagesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final unread = _rows.fold<int>(0, (a, r) => a + _i(r['unread']));
     return Scaffold(
-      appBar: AppBar(title: const Text('Parent messages')),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          if (_error != null) ErrorBox(_error!),
-          if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (!_loading && _rows.isEmpty && _error == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No messages from parents yet.'))),
-          for (final r in _rows)
-            Card(
-              child: ListTile(
-                onTap: () async {
-                  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ParentThreadScreen(parentId: _i(r['parent_id']), name: '${r['name']}')));
-                  _load();
-                },
-                title: Text('${r['name']}', style: t.titleSmall?.copyWith(fontWeight: _i(r['unread']) > 0 ? FontWeight.w800 : FontWeight.w600)),
-                subtitle: Text('${r['last_message']}', maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(_day(r['last_date']).replaceFirst(RegExp(r'^\d{4}-'), ''), style: t.bodySmall),
-                  if (_i(r['unread']) > 0)
-                    Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(10)),
-                      child: Text('${r['unread']}', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 12, fontWeight: FontWeight.w700)),
+      body: Column(children: [
+        _pmHeader(context, 'Parent messages', _loading ? 'Messages from parents' : (unread > 0 ? '$unread unread' : 'All caught up'), Icons.mail),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+              if (_error != null) ErrorBox(_error!),
+              if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+              if (!_loading && _rows.isEmpty && _error == null)
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(children: [
+                    Icon(Icons.mark_email_unread_outlined, size: 48, color: cs.onSurfaceVariant.withValues(alpha: 0.5)),
+                    const SizedBox(height: 10),
+                    Text('No messages from parents yet.', style: TextStyle(color: cs.onSurfaceVariant)),
+                  ]),
+                ),
+              for (final r in _rows)
+                Builder(builder: (context) {
+                  final n = _i(r['unread']);
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: n > 0 ? cs.primary.withValues(alpha: 0.07) : cs.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: n > 0 ? cs.primary.withValues(alpha: 0.5) : cs.outlineVariant.withValues(alpha: 0.6)),
                     ),
-                ]),
-              ),
-            ),
-        ]),
-      ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () async {
+                        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ParentThreadScreen(parentId: _i(r['parent_id']), name: '${r['name']}')));
+                        _load();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(children: [
+                          PersonAvatar(name: '${r['name']}', radius: 24),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: n > 0 ? FontWeight.w800 : FontWeight.w700)),
+                              const SizedBox(height: 3),
+                              Text('${r['last_message']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, fontWeight: n > 0 ? FontWeight.w600 : FontWeight.w400)),
+                            ]),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            Text(_day(r['last_date']).replaceFirst(RegExp(r'^\d{4}-'), ''), style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                            if (n > 0)
+                              Container(
+                                margin: const EdgeInsets.only(top: 6),
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(12)),
+                                child: Text('$n', style: TextStyle(color: cs.onPrimary, fontSize: 12, fontWeight: FontWeight.w800)),
+                              ),
+                          ]),
+                        ]),
+                      ),
+                    ),
+                  );
+                }),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -179,55 +248,72 @@ class _ParentThreadScreenState extends ConsumerState<ParentThreadScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.name)),
       body: Column(children: [
+        _pmHeader(context, widget.name, 'Conversation with parent', Icons.forum),
         Expanded(
           child: ListView(controller: _scroll, padding: const EdgeInsets.all(16), children: [
             if (_error != null) ErrorBox(_error!),
             if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
             for (final m in _msgs)
-              Align(
-                alignment: m['from_school'] == true ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: m['from_school'] == true ? cs.primaryContainer : cs.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(14),
+              Builder(builder: (context) {
+                final mine = m['from_school'] == true;
+                return Align(
+                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                    decoration: BoxDecoration(
+                      color: mine ? cs.primary : cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(20),
+                        topRight: const Radius.circular(20),
+                        bottomLeft: Radius.circular(mine ? 20 : 4),
+                        bottomRight: Radius.circular(mine ? 4 : 20),
+                      ),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if ('${m['subject']}'.isNotEmpty && !mine)
+                        Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('${m['subject']}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                      Text('${m['message']}', style: TextStyle(height: 1.3, color: mine ? cs.onPrimary : cs.onSurface)),
+                      const SizedBox(height: 4),
+                      Text(_day(m['created_at']), style: TextStyle(fontSize: 10.5, color: (mine ? cs.onPrimary : cs.onSurfaceVariant).withValues(alpha: 0.75))),
+                    ]),
                   ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if ('${m['subject']}'.isNotEmpty && m['from_school'] != true)
-                      Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('${m['subject']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                    Text('${m['message']}'),
-                    const SizedBox(height: 4),
-                    Text(_day(m['created_at']), style: Theme.of(context).textTheme.bodySmall),
-                  ]),
-                ),
-              ),
+                );
+              }),
           ]),
         ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(
-                child: TextField(
-                  controller: _reply,
-                  minLines: 1,
-                  maxLines: 5,
-                  maxLength: 5000,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(hintText: 'Write a reply', counterText: ''),
+        Container(
+          decoration: BoxDecoration(color: cs.surface, border: Border(top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)))),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(
+                  child: TextField(
+                    controller: _reply,
+                    minLines: 1,
+                    maxLines: 5,
+                    maxLength: 5000,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: InputDecoration(
+                      hintText: 'Write a reply',
+                      counterText: '',
+                      filled: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: _sending ? null : _send,
-                icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
-              ),
-            ]),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  onPressed: _sending ? null : _send,
+                  icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
+                ),
+              ]),
+            ),
           ),
         ),
       ]),
