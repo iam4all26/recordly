@@ -11,6 +11,7 @@ import 'settings_payments_screen.dart';
 import 'settings_appearance_screen.dart';
 import 'hubs.dart';
 import 'referral_screen.dart';
+import 'microsite_screens.dart';
 
 /// Admin hub: every school setting opens from here, in the same layout as the other hubs.
 class SettingsHubScreen extends StatelessWidget {
@@ -27,6 +28,10 @@ class SettingsHubScreen extends StatelessWidget {
       HubCard('Email system', 'Check that school emails are being delivered', Icons.mail_outline, () => const EmailSettingsScreen()),
       HubCard('Voice assistant', 'Spoken welcome briefing on the website', Icons.record_voice_over, () => const VoiceSettingsScreen()),
       HubCard('Public website', 'Headings, about text, contacts and social links', Icons.public, () => const PublicWebsiteScreen()),
+      HubCard('Website builder', 'Pictures, stages, campus life, milestones and testimonials', Icons.web, () => const MicrositeBuilderScreen()),
+      HubCard('Website pages', 'About Us, admissions policy and other pages', Icons.article, () => const MicrositePagesScreen()),
+      HubCard('Website gallery', 'Photos shown on the public website', Icons.photo_library, () => const MicrositeGalleryScreen()),
+      HubCard('App install (PWA)', 'Install-as-app name, icon and popup', Icons.phone_android, () => const PwaSettingsScreen()),
       HubCard('Appearance', 'School colour', Icons.palette, () => const SettingsAppearanceScreen()),
       HubCard('Referral and rewards', 'Wallet, coupons and referrals', Icons.card_giftcard, () => const ReferralScreen()),
     ]);
