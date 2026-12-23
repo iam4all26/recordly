@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
 import '../core/theme_mode.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -52,12 +53,18 @@ class SettingsScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Column(children: [
+        RkHeader('Settings', subtitle: 'Your account and this phone', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.settings_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+        Expanded(child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           if (p != null)
-            Card(
+            RkCard(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(children: [
@@ -96,7 +103,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
           if (school != null) ...[
             const SectionTitle('School'),
-            Card(
+            RkCard(
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: EdgeInsets.zero,
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 leading: SchoolLogo(url: school.logoUrl, size: 44),
@@ -106,7 +115,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ],
           const SectionTitle('Display'),
-          Card(
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -131,7 +142,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SectionTitle('Account'),
-          Card(
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: EdgeInsets.zero,
             child: Column(children: [
               ListTile(
                 leading: AccentIcon(Icons.swap_horiz, color: accentAt(0), size: 38),
@@ -171,7 +184,8 @@ class SettingsScreen extends ConsumerWidget {
             ]),
           ),
         ],
-      ),
+      )),
+      ]),
     );
   }
 }

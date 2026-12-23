@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 /// Lists the school setup steps. Setting them up is done on the school website for now.
@@ -13,8 +14,12 @@ class SetupScreen extends ConsumerWidget {
     final school = ref.watch(appProvider).school;
     final host = school == null ? '' : '${school.code}.recordly.ng';
     return Scaffold(
-      appBar: AppBar(title: const Text('School setup')),
-      body: status.when(
+      body: Column(children: [
+        RkHeader('School setup', subtitle: 'Steps to get your school ready', trailing: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.checklist, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+        )),
+        Expanded(child: status.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Padding(
           padding: const EdgeInsets.all(16),
@@ -37,7 +42,9 @@ class SetupScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               if (s.steps.isNotEmpty) ...[
-                Card(
+                RkCard(
+                  margin: const EdgeInsets.only(bottom: 4),
+                  padding: EdgeInsets.zero,
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -62,7 +69,9 @@ class SetupScreen extends ConsumerWidget {
               for (final step in s.steps)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
+                  child: RkCard(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    padding: EdgeInsets.zero,
                     child: ListTile(
                       leading: Icon(
                         step.done ? Icons.check_circle : Icons.radio_button_unchecked,
@@ -85,7 +94,8 @@ class SetupScreen extends ConsumerWidget {
             ],
           );
         },
-      ),
+      )),
+      ]),
     );
   }
 }
