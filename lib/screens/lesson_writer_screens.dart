@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/state.dart';
 import 'lesson_media_screen.dart';
 import 'lessons_screen.dart' show LessonMetaBox;
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 Color _stColor(BuildContext c, String? s) {
@@ -99,8 +100,13 @@ class _LessonPlannerScreenState extends ConsumerState<LessonPlannerScreen> {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_termName.isEmpty ? 'Lesson planner' : 'Lesson planner: $_termName')),
-        body: _loading
+        body: Column(children: [
+        RkHeader('Lesson planner', subtitle: _termName.isEmpty ? 'Pick a week to write its note' : _termName, trailing: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Icon(Icons.event_note_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            )),
+        Expanded(
+        child: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
                 ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
@@ -118,7 +124,9 @@ class _LessonPlannerScreenState extends ConsumerState<LessonPlannerScreen> {
                           itemBuilder: (_, i) {
                             final it = _items[i];
                             final st = it['status']?.toString();
-                            return Card(
+                            return RkCard(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                              margin: EdgeInsets.zero,
                               child: ListTile(
                                 leading: CircleAvatar(child: Text('${it['week']}')),
                                 title: Text(it['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -132,6 +140,8 @@ class _LessonPlannerScreenState extends ConsumerState<LessonPlannerScreen> {
                           },
                         ),
                       ),
+        ),
+        ]),
       ),
     );
   }
@@ -233,21 +243,25 @@ class _LessonEditorScreenState extends ConsumerState<LessonEditorScreen> {
     final t = Theme.of(context).textTheme;
     final editable = _note == null || _note!['editable'] == true;
     return Scaffold(
-      appBar: AppBar(title: const Text('Lesson note'), actions: [
-        if (_topic != null)
-          IconButton(
-            tooltip: 'Videos and audio',
-            icon: const Icon(Icons.video_library_outlined),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => LessonMediaScreen(topicId: widget.topicId, title: _topic!['title'].toString()))),
-          ),
-        if (_note != null) IconButton(tooltip: 'Delete this version', icon: const Icon(Icons.delete_outline), onPressed: _delete),
-      ]),
-      body: _loading
+      body: Column(children: [
+      RkHeader('Lesson note', subtitle: _topic == null ? 'Write or edit the note' : _topic!['title'].toString(),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (_topic != null)
+              IconButton(
+                tooltip: 'Videos and audio',
+                color: Colors.white,
+                icon: const Icon(Icons.video_library_outlined),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => LessonMediaScreen(topicId: widget.topicId, title: _topic!['title'].toString()))),
+              ),
+            if (_note != null) IconButton(tooltip: 'Delete this version', color: Colors.white, icon: const Icon(Icons.delete_outline), onPressed: _delete),
+          ])),
+      Expanded(
+      child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
-              : ListView(padding: const EdgeInsets.all(16), children: [
+              : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
                   Text('Topic', style: t.bodySmall),
                   Text(_topic!['title'].toString(), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),
@@ -297,6 +311,8 @@ class _LessonEditorScreenState extends ConsumerState<LessonEditorScreen> {
                     ],
                   ],
                 ]),
+      ),
+      ]),
     );
   }
 }

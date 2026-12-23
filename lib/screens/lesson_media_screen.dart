@@ -7,6 +7,7 @@ import '../core/api.dart';
 import '../core/lesson_pack.dart';
 import '../core/offline.dart';
 import '../core/state.dart';
+import 'rk_kit.dart' show RkHeader, RkCard;
 import 'widgets.dart';
 
 /// Videos, audio and YouTube links attached to one lesson topic. Same list as the website's Lesson Media panel.
@@ -179,14 +180,19 @@ class _LessonMediaScreenState extends ConsumerState<LessonMediaScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Lesson media')),
-      body: _loading
+      body: Column(children: [
+        RkHeader('Lesson media', subtitle: 'Videos, audio and links', trailing: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Icon(Icons.video_library_outlined, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            )),
+        Expanded(
+      child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
               : RefreshIndicator(
                   onRefresh: _load,
-                  child: ListView(padding: const EdgeInsets.all(16), children: [
+                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
                     Text(widget.title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
                     Text('Videos, audio and YouTube links for this topic.', style: t.bodySmall),
@@ -207,9 +213,11 @@ class _LessonMediaScreenState extends ConsumerState<LessonMediaScreen> {
                       const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: Text('Nothing has been added to this lesson yet.')))
                     else
                       for (final m in _items)
-                        Card(
+                        RkCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
-                            leading: Icon(_icon(m['type']?.toString())),
+                            leading: Icon(_icon(m['type']?.toString()), color: Theme.of(context).colorScheme.primary),
                             title: Text(m['title'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
                             subtitle: Text([
                               if (m['type'] == 'youtube') 'YouTube' else if (m['type'] == 'audio') 'Audio' else 'Video',
@@ -225,6 +233,8 @@ class _LessonMediaScreenState extends ConsumerState<LessonMediaScreen> {
                         ),
                   ]),
                 ),
+        ),
+      ]),
     );
   }
 }
