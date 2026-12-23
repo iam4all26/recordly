@@ -132,21 +132,121 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
     }
   }
 
-  Widget _fact(String label, String value) {
-    final t = Theme.of(context).textTheme;
+  Widget _hdrChip(String text, {Color? color}) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(color: (color ?? Colors.white).withValues(alpha: color == null ? 0.20 : 1), borderRadius: BorderRadius.circular(20)),
+        child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color == null ? Colors.white : Colors.white)),
+      );
+
+  Widget _tile(IconData icon, VoidCallback? onTap) => Material(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: SizedBox(width: 44, height: 44, child: Icon(icon, color: Colors.white)),
+        ),
+      );
+
+  Widget _header(String status) {
+    final cs = Theme.of(context).colorScheme;
+    final sName = '${_s['name'] ?? widget.name}';
+    final cls = '${_s['class_name'] ?? ''}';
+    final reg = '${_s['reg_number'] ?? ''}';
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(children: [
+            Row(children: [
+              _tile(Icons.arrow_back, () => Navigator.of(context).maybePop()),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Text('Student profile', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              ),
+              if (!_loading && _error == null) _tile(Icons.edit_outlined, () => Navigator.pop(context, 'edit')),
+              const SizedBox(width: 8),
+            ]),
+            if (!_loading && _error == null) ...[
+              const SizedBox(height: 16),
+              Stack(children: [
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: PersonAvatar(photoUrl: _s['photo_url'] as String?, name: sName, radius: 46),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Material(
+                    color: cs.primary,
+                    shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 2)),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: _busy ? null : _photo,
+                      child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.photo_camera, size: 18, color: cs.onPrimary)),
+                    ),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              Text(sName, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, children: [
+                if (cls.isNotEmpty) _hdrChip(cls),
+                if (reg.isNotEmpty) _hdrChip(reg),
+                _hdrChip(status.isEmpty ? 'Active' : status[0].toUpperCase() + status.substring(1), color: status == 'active' ? Colors.green.shade600 : Colors.orange.shade700),
+              ]),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _card(List<Widget> children, {EdgeInsets padding = const EdgeInsets.all(16)}) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: padding,
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+    );
+  }
+
+  Widget _fact(IconData icon, String label, String value) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 110, child: Text(label, style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant))),
-        Expanded(child: Text(value.isEmpty ? '-' : value, style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, size: 18, color: cs.primary),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
+            const SizedBox(height: 1),
+            Text(value.isEmpty || value == 'null' ? '-' : value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+          ]),
+        ),
       ]),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final status = (_s['status'] ?? 'active').toString();
     final canToggle = status == 'active' || status == 'inactive';
@@ -156,117 +256,90 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
         if (!didPop) Navigator.pop(context, _changed ? 'changed' : null);
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Student profile'),
-          actions: [
-            if (!_loading && _error == null)
-              IconButton(
-                tooltip: 'Edit details',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => Navigator.pop(context, 'edit'),
-              ),
-          ],
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
-                : RefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                      children: [
-                        if (_busy) const LinearProgressIndicator(minHeight: 3),
-                        const SizedBox(height: 8),
-                        Center(
-                          child: Stack(children: [
-                            PersonAvatar(photoUrl: _s['photo_url'] as String?, name: '${_s['name']}', radius: 54),
-                            Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Material(
-                                color: cs.primary,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: _busy ? null : _photo,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: Icon(Icons.photo_camera, size: 18, color: cs.onPrimary),
-                                  ),
+        body: Column(children: [
+          _header(status),
+          if (_busy) const LinearProgressIndicator(minHeight: 3),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                    ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
+                    : RefreshIndicator(
+                        onRefresh: _load,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                          children: [
+                            _card([
+                              _fact(Icons.tag, 'Reg. number', '${_s['reg_number']}'),
+                              _fact(Icons.school_outlined, 'Class', '${_s['class_name']}'),
+                              _fact(Icons.wc, 'Gender', '${_s['gender']}'),
+                              _fact(Icons.cake_outlined, 'Date of birth', '${_s['dob']}'),
+                              _fact(Icons.phone_outlined, 'Contact', '${_s['contact']}'),
+                              _fact(Icons.home_outlined, 'Address', '${_s['address']}'),
+                              _fact(Icons.workspace_premium_outlined, 'Type', '${_s['student_type']}' == 'scholarship' ? 'Scholarship' : 'Regular'),
+                            ]),
+                            if (canToggle)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 14),
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(minimumSize: const Size(96, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                                  onPressed: _busy ? null : _toggle,
+                                  icon: Icon(status == 'active' ? Icons.block : Icons.check_circle_outline),
+                                  label: Text(status == 'active' ? 'Deactivate student' : 'Reactivate student'),
                                 ),
                               ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6, bottom: 10),
+                              child: Text('Payment history', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cs.onSurface)),
                             ),
-                          ]),
-                        ),
-                        const SizedBox(height: 12),
-                        Center(child: Text('${_s['name']}', textAlign: TextAlign.center, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
-                        const SizedBox(height: 6),
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: (status == 'active' ? Colors.green : Colors.orange).withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              status.isEmpty ? 'Active' : status[0].toUpperCase() + status.substring(1),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: status == 'active' ? Colors.green.shade800 : Colors.orange.shade900,
+                            if (_payments.isNotEmpty)
+                              Container(
+                                width: double.infinity,
+                                margin: const EdgeInsets.only(bottom: 14),
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(22)),
+                                child: Row(children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(14)),
+                                    child: Icon(Icons.payments_outlined, color: cs.onPrimary),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text('Total paid', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
+                                      Text(_naira(_total), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: cs.primary)),
+                                    ]),
+                                  ),
+                                  Text('${_payments.length} payment${_payments.length == 1 ? '' : 's'}', style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                                ]),
                               ),
-                            ),
-                          ),
+                            if (_payments.isEmpty)
+                              _card([
+                                Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('No payment history found for this student.', style: TextStyle(color: cs.onSurfaceVariant)))),
+                              ])
+                            else
+                              for (final p in _payments)
+                                _card(padding: const EdgeInsets.all(14), [
+                                  Row(children: [
+                                    Expanded(child: Text(_naira((p['amount'] as num?) ?? 0), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                                    Text('${p['date']}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                                  ]),
+                                  const SizedBox(height: 4),
+                                  Text('${p['type']}  |  ${p['term']} (${p['session']})', style: const TextStyle(fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(20)),
+                                    child: Text('Receipt #${p['receipt']}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                                  ),
+                                ]),
+                          ],
                         ),
-                        const SizedBox(height: 12),
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                            child: Column(children: [
-                              _fact('Reg. number', '${_s['reg_number']}'),
-                              _fact('Class', '${_s['class_name']}'),
-                              _fact('Gender', '${_s['gender']}'),
-                              _fact('Date of birth', '${_s['dob']}'),
-                              _fact('Contact', '${_s['contact']}'),
-                              _fact('Address', '${_s['address']}'),
-                              _fact('Type', '${_s['student_type']}' == 'scholarship' ? 'Scholarship' : 'Regular'),
-                            ]),
-                          ),
-                        ),
-                        if (canToggle) ...[
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(minimumSize: const Size(96, 44)),
-                            onPressed: _busy ? null : _toggle,
-                            icon: Icon(status == 'active' ? Icons.block : Icons.check_circle_outline),
-                            label: Text(status == 'active' ? 'Deactivate student' : 'Reactivate student'),
-                          ),
-                        ],
-                        const SizedBox(height: 20),
-                        Row(children: [
-                          Expanded(child: Text('Payment history', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-                          if (_payments.isNotEmpty)
-                            Text('Total ${_naira(_total)}', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
-                        ]),
-                        const SizedBox(height: 6),
-                        if (_payments.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            child: Text('No payment history found for this student.', style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-                          )
-                        else
-                          for (final p in _payments)
-                            Card(
-                              child: ListTile(
-                                title: Text(_naira((p['amount'] as num?) ?? 0), style: const TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: Text('${p['type']} - ${p['term']} (${p['session']})\nReceipt #${p['receipt']}'),
-                                isThreeLine: true,
-                                trailing: Text('${p['date']}', style: t.bodySmall),
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
+                      ),
+          ),
+        ]),
       ),
     );
   }

@@ -126,17 +126,65 @@ class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Widget _card(List<Widget> children) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+    );
+  }
+
+  Widget _header() {
+    return CurvedHeader(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+      curve: 24,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Split $_fromName', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                const Text('Move students into a new or existing class', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            Icon(Icons.call_split, size: 44, color: Colors.white.withValues(alpha: 0.30)),
+            const SizedBox(width: 8),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final others = widget.classes.where((c) => (c['id'] as num).toInt() != widget.fromClassId).toList();
     return Scaffold(
-      appBar: AppBar(title: Text('Split $_fromName')),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton.icon(
+            style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
             onPressed: _busy ? null : _move,
             icon: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -150,84 +198,112 @@ class _SplitClassScreenState extends ConsumerState<SplitClassScreen> {
           ),
         ),
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
-        if (_error != null) ErrorBox(_error!),
-        SegmentedButton<bool>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: true, label: Text('New class B')),
-            ButtonSegment(value: false, label: Text('Existing class')),
-          ],
-          selected: {_createNew},
-          onSelectionChanged: _busy ? null : (v) => setState(() {
-                _createNew = v.first;
-                _error = null;
-              }),
-        ),
-        const SizedBox(height: 12),
-        if (_createNew) ...[
-          Text(
-            _endsAbc
-                ? 'The name "$_fromName" already ends in A, B or C. Type the names you want for this class and the new class.'
-                : '$_fromName will become ${_nameA.text.trim().isEmpty ? '...' : _nameA.text.trim()}. A new class ${_nameB.text.trim().isEmpty ? '...' : _nameB.text.trim()} will be created with the same section and settings.',
-            style: tt.bodyMedium,
-          ),
-          const SizedBox(height: 10),
-          TextField(controller: _nameA, enabled: !_busy, maxLength: 50, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'This class becomes', counterText: '')),
-          const SizedBox(height: 10),
-          TextField(controller: _nameB, enabled: !_busy, maxLength: 50, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'New class', counterText: '')),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _copyAssign,
-            onChanged: _busy ? null : (v) => setState(() => _copyAssign = v),
-            title: const Text('Copy subject teachers'),
-            subtitle: const Text('Recommended. Scores only show on a class sheet for subjects that have a teacher.'),
-          ),
-          Text('The new class gets the same subjects, and the students move with all their scores. The class teacher and the timetable are not copied: assign a class teacher and generate its timetable afterwards.',
-              style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-        ] else
-          PickField<int>(
-            value: _toClassId,
-            decoration: const InputDecoration(labelText: 'Move the selected students into'),
-            items: others.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
-            onChanged: (v) => setState(() {
-              _toClassId = v;
-              _error = null;
-            }),
-          ),
-        const SizedBox(height: 8),
-        Text('Only the class changes. Scores, attendance, fees and parents stay exactly as they are, and past sessions are not touched.',
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: Text('${_picked.length} of ${widget.students.length} selected', style: tt.titleSmall)),
-          TextButton(onPressed: () => _toggleAll(!_allPicked), child: Text(_allPicked ? 'Clear all' : 'Select all')),
-        ]),
-        const SizedBox(height: 4),
-        for (final s in widget.students)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              margin: EdgeInsets.zero,
-              child: CheckboxListTile(
-                value: _picked.contains((s['id'] as num).toInt()),
-                onChanged: _busy
-                    ? null
-                    : (v) => setState(() {
-                          final id = (s['id'] as num).toInt();
-                          if (v == true) {
-                            _picked.add(id);
-                          } else {
-                            _picked.remove(id);
-                          }
-                          _error = null;
-                        }),
-                title: Text('${s['name']}'),
-                subtitle: ('${s['reg_number'] ?? ''}').isEmpty ? null : Text('${s['reg_number']}'),
-                controlAffinity: ListTileControlAffinity.leading,
+      body: Column(children: [
+        _header(),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 16), children: [
+            if (_error != null) ErrorBox(_error!),
+            _card([
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: true, label: Text('New class B')),
+                    ButtonSegment(value: false, label: Text('Existing class')),
+                  ],
+                  selected: {_createNew},
+                  onSelectionChanged: _busy
+                      ? null
+                      : (v) => setState(() {
+                            _createNew = v.first;
+                            _error = null;
+                          }),
+                ),
               ),
+              const SizedBox(height: 14),
+              if (_createNew) ...[
+                Text(
+                  _endsAbc
+                      ? 'The name "$_fromName" already ends in A, B or C. Type the names you want for this class and the new class.'
+                      : '$_fromName will become ${_nameA.text.trim().isEmpty ? '...' : _nameA.text.trim()}. A new class ${_nameB.text.trim().isEmpty ? '...' : _nameB.text.trim()} will be created with the same section and settings.',
+                  style: tt.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                TextField(controller: _nameA, enabled: !_busy, maxLength: 50, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'This class becomes', counterText: '')),
+                const SizedBox(height: 12),
+                TextField(controller: _nameB, enabled: !_busy, maxLength: 50, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'New class', counterText: '')),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _copyAssign,
+                  onChanged: _busy ? null : (v) => setState(() => _copyAssign = v),
+                  title: const Text('Copy subject teachers', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Recommended. Scores only show on a class sheet for subjects that have a teacher.'),
+                ),
+                Text('The new class gets the same subjects, and the students move with all their scores. The class teacher and the timetable are not copied: assign a class teacher and generate its timetable afterwards.',
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              ] else
+                PickField<int>(
+                  value: _toClassId,
+                  decoration: const InputDecoration(labelText: 'Move the selected students into'),
+                  items: others.map((c) => DropdownMenuItem(value: (c['id'] as num).toInt(), child: Text('${c['name']}'))).toList(),
+                  onChanged: (v) => setState(() {
+                    _toClassId = v;
+                    _error = null;
+                  }),
+                ),
+            ]),
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(18)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.info_outline, size: 20, color: cs.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('Only the class changes. Scores, attendance, fees and parents stay exactly as they are, and past sessions are not touched.',
+                      style: tt.bodySmall?.copyWith(color: cs.onSurface)),
+                ),
+              ]),
             ),
-          ),
+            Row(children: [
+              Expanded(child: Text('${_picked.length} of ${widget.students.length} selected', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+              TextButton(onPressed: () => _toggleAll(!_allPicked), child: Text(_allPicked ? 'Clear all' : 'Select all')),
+            ]),
+            const SizedBox(height: 4),
+            for (final s in widget.students)
+              Builder(builder: (context) {
+                final id = (s['id'] as num).toInt();
+                final on = _picked.contains(id);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  decoration: BoxDecoration(
+                    color: on ? cs.primary.withValues(alpha: 0.08) : cs.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: on ? cs.primary : cs.outlineVariant.withValues(alpha: 0.6), width: on ? 1.5 : 1),
+                  ),
+                  child: CheckboxListTile(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    value: on,
+                    onChanged: _busy
+                        ? null
+                        : (v) => setState(() {
+                              if (v == true) {
+                                _picked.add(id);
+                              } else {
+                                _picked.remove(id);
+                              }
+                              _error = null;
+                            }),
+                    title: Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: ('${s['reg_number'] ?? ''}').isEmpty ? null : Text('${s['reg_number']}'),
+                    controlAffinity: ListTileControlAffinity.trailing,
+                    secondary: PersonAvatar(photoUrl: s['photo_url'] as String?, name: '${s['name']}', radius: 20),
+                  ),
+                );
+              }),
+          ]),
+        ),
       ]),
     );
   }
