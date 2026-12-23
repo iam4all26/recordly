@@ -29,6 +29,8 @@ import 'admin_leaves_screen.dart';
 import 'admit_student_screen.dart';
 import 'downloads_screen.dart';
 import 'hubs.dart';
+import 'home_celebrations.dart';
+import 'voice_briefing.dart';
 import 'manage_staff_screen.dart';
 import 'manage_students_screen.dart';
 import 'promote_students_screen.dart';
@@ -543,6 +545,14 @@ class _HomeTab extends ConsumerWidget {
                         onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const NotificationsScreen())),
                       ),
+                    if (isStaff && profile.isAdmin)
+                      IconButton(
+                        tooltip: 'Voice briefing',
+                        visualDensity: VisualDensity.compact,
+                        color: Colors.white,
+                        icon: const Icon(Icons.mic_none, size: 26),
+                        onPressed: () => openVoiceBriefing(context, ref),
+                      ),
                     IconButton(
                       tooltip: 'Sign out',
                       visualDensity: VisualDensity.compact,
@@ -608,6 +618,7 @@ class _HomeTab extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             child: FadeSlideIn(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (isStaff) const HomeCelebrations(),
               if (isStaff && profile.can('admin.overview')) const _AdminStats(),
               if (isStaff && profile.isAdmin) const TermOverdueBanner(),
               const SyncBanner(),

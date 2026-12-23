@@ -28,6 +28,7 @@ dependencies:
   webview_flutter: ^4.10.0
   pdfx: ^2.9.2
   mobile_scanner: ^5.2.3
+  flutter_tts: ^4.2.0
 
 dev_dependencies:
   flutter_test:
