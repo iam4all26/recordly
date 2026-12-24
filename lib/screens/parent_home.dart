@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
 import 'fees_screen.dart' show naira;
+import 'parent_attendance_screen.dart';
 import 'parent_fees_screen.dart';
+import 'parent_messages_screen.dart';
 import 'parent_payments_screen.dart';
 import 'rk_kit.dart' show RkCard, RkPill, RkTile, RkEmpty;
 import 'settings_calendar_screen.dart';
@@ -63,6 +65,46 @@ class ParentHome extends ConsumerWidget {
           const SectionTitle('Quick links'),
           RkCard(
             margin: const EdgeInsets.only(bottom: 10),
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentMessagesScreen()));
+              ref.invalidate(parentUnreadProvider);
+            },
+            child: Row(children: [
+              RkTile(Icons.mail_outline, color: accentAt(1)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Messages', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('Messages from the school and your replies', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ]),
+              ),
+              if ((ref.watch(parentUnreadProvider).valueOrNull ?? 0) > 0)
+                Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: cs.primary, borderRadius: BorderRadius.circular(20)),
+                  child: Text('${ref.watch(parentUnreadProvider).valueOrNull}', style: TextStyle(color: cs.onPrimary, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                ),
+              Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+            ]),
+          ),
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 10),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParentAttendanceScreen(studentId: kids.isEmpty ? 0 : _n(kids.first['id']).toInt()))),
+            child: Row(children: [
+              RkTile(Icons.fact_check, color: accentAt(4)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Attendance', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('Days present, late and absent', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ]),
+              ),
+              Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+            ]),
+          ),
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 10),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentPaymentsScreen())),
             child: Row(children: [
               RkTile(Icons.receipt_long, color: accentAt(2)),
@@ -93,7 +135,7 @@ class ParentHome extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.only(top: 14),
-            child: Text('Messages, results and attendance for parents are coming soon to the app. For now, please use the school website.',
+            child: Text('Results and the timetable for parents are coming soon to the app. For now, please use the school website.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
           ),
         ]);
