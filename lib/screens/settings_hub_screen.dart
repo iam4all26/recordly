@@ -33,7 +33,7 @@ class SettingsHubScreen extends StatelessWidget {
       HubCard('Website pages', 'About Us, admissions policy and other pages', Icons.article, () => const MicrositePagesScreen()),
       HubCard('Website gallery', 'Photos shown on the public website', Icons.photo_library, () => const MicrositeGalleryScreen()),
       HubCard('App install (PWA)', 'Install-as-app name, icon and popup', Icons.phone_android, () => const PwaSettingsScreen()),
-      HubCard('Parent results', 'Free, PIN or free for the current term', Icons.family_restroom, () => const ParentResultsSettingsScreen()),
+      HubCard('Parent portal', 'Result access (free or PIN) and timetable for parents', Icons.family_restroom, () => const ParentResultsSettingsScreen()),
       HubCard('Appearance', 'School colour', Icons.palette, () => const SettingsAppearanceScreen()),
       HubCard('Referral and rewards', 'Wallet, coupons and referrals', Icons.card_giftcard, () => const ReferralScreen()),
     ]);

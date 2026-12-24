@@ -15,6 +15,7 @@ class ParentResultsSettingsScreen extends ConsumerStatefulWidget {
 
 class _ParentResultsSettingsScreenState extends ConsumerState<ParentResultsSettingsScreen> {
   String _mode = 'pin';
+  bool _timetable = false;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -35,6 +36,7 @@ class _ParentResultsSettingsScreenState extends ConsumerState<ParentResultsSetti
     try {
       final d = await ref.read(appProvider.notifier).authed('GET', 'settings/parent-results') as Map;
       _mode = '${d['results_access']}';
+      _timetable = d['timetable'] == true;
     } on ApiException catch (e) {
       _error = e.message;
     } catch (_) {
@@ -47,7 +49,7 @@ class _ParentResultsSettingsScreenState extends ConsumerState<ParentResultsSetti
     setState(() => _saving = true);
     String msg;
     try {
-      await ref.read(appProvider.notifier).authed('POST', 'settings/parent-results/save', body: {'results_access': _mode});
+      await ref.read(appProvider.notifier).authed('POST', 'settings/parent-results/save', body: {'results_access': _mode, 'timetable': _timetable});
       msg = 'Saved.';
     } on ApiException catch (e) {
       msg = e.message;
@@ -67,7 +69,7 @@ class _ParentResultsSettingsScreenState extends ConsumerState<ParentResultsSetti
     final t = Theme.of(context).textTheme;
     return Scaffold(
       body: ListView(padding: EdgeInsets.zero, children: [
-        const RkHeader('Parent results', subtitle: 'How parents open their child\'s report sheet in the app'),
+        const RkHeader('Parent portal', subtitle: 'What parents can open in the app'),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           child: _loading
@@ -92,7 +94,22 @@ class _ParentResultsSettingsScreenState extends ConsumerState<ParentResultsSetti
                             Icon(_mode == o[0] ? Icons.radio_button_checked : Icons.radio_button_off, color: _mode == o[0] ? cs.primary : cs.outline),
                           ]),
                         ),
-                      const RkInfo('This applies to the parent app. The website result checker still uses PINs.', icon: Icons.info_outline),
+                      const SizedBox(height: 4),
+                      RkCard(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Row(children: [
+                          RkTile(Icons.calendar_view_week, color: _timetable ? cs.primary : cs.outline),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('Parents can see the timetable', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                              Text('Shows each child\'s class timetable. Off by default.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                            ]),
+                          ),
+                          Switch(value: _timetable, onChanged: (v) => setState(() => _timetable = v)),
+                        ]),
+                      ),
+                      const RkInfo('Results options apply to the parent app. The website result checker still uses PINs.', icon: Icons.info_outline),
                       const SizedBox(height: 14),
                       RkButton('Save', icon: Icons.check, busy: _saving, onPressed: _save),
                     ]),

@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/downloads.dart';
 import '../core/state.dart';
 import 'fees_screen.dart' show naira;
 import 'rk_kit.dart' show RkHeader, RkCard, RkPill, RkTile, RkEmpty, RkPillTabs;
@@ -53,6 +55,30 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
   }
 
   List<Map<String, dynamic>> _list(String k) => (_d?[k] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+
+  Future<void> _receipt(Map<String, dynamic> p) async {
+    final m = ScaffoldMessenger.of(context);
+    String? err;
+    try {
+      final d = await _ctrl.authed('GET', 'parent/receipt/pdf', query: {'number': '${p['receipt_number']}'}) as Map;
+      final saved = await saveDownload(
+        dialogTitle: 'Save receipt',
+        fileName: '${d['filename']}',
+        allowedExtensions: const ['pdf'],
+        bytes: base64Decode('${d['pdf']}'),
+      );
+      if (saved == null) err = 'Not saved.';
+    } on ApiException catch (e) {
+      err = e.message;
+    } catch (_) {
+      err = 'The receipt could not be opened. Check your connection.';
+    }
+    if (err != null) {
+      m
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(err)));
+    }
+  }
 
   Color _statusColor(String s, ColorScheme cs) {
     switch (s) {
@@ -163,7 +189,15 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
                         const Spacer(),
                         Text('${p['date']}'.split(' ').first, style: t.bodySmall),
                       ]),
-                      if ('${p['receipt_number']}'.isNotEmpty) Text('Receipt ${p['receipt_number']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                      if ('${p['receipt_number']}'.isNotEmpty)
+                        Row(children: [
+                          Expanded(child: Text('Receipt ${p['receipt_number']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant))),
+                          TextButton.icon(
+                            onPressed: () => _receipt(p),
+                            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                            label: const Text('Receipt'),
+                          ),
+                        ]),
                     ]),
                   ),
               ],
