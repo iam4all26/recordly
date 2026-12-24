@@ -13,6 +13,7 @@ import 'fee_report_screen.dart';
 import 'fees_screen.dart';
 import 'ai_exam_screen.dart';
 import 'lessons_screen.dart';
+import 'library_screens.dart';
 import 'question_bank_screen.dart';
 import 'my_loans_screen.dart';
 import 'scheme_screens.dart';
@@ -161,6 +162,8 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
       return const ReportsEntryScreen();
     case 'expenses.manage':
       return const ExpensesScreen();
+    case 'facility.library':
+      return const LibraryScreen();
     case 'facility.store':
       return const StoreScreen();
     case 'facility.gate':
@@ -185,6 +188,7 @@ const _shortLabels = {
   'leave.approve': 'Leave',
   'scores.enter': 'Scores',
   'lessons.view': 'Lessons',
+  'facility.library': 'Library',
   'fees.collect': 'Fees',
   'fees.reports': 'Reports',
   'expenses.manage': 'Expenses',
@@ -194,7 +198,9 @@ const _shortLabels = {
 List<_Tile> _shortcutsFor(Profile p, List<_Tile> tiles, bool isStaff) {
   final order = p.isAdmin
       ? ['fees.collect', 'fees.reports', 'leave.approve', 'expenses.manage']
-      : p.roles.contains('bursar')
+      : p.roles.contains('librarian')
+          ? ['facility.library', 'attendance.mark', 'scores.enter']
+          : p.roles.contains('bursar')
           ? ['fees.collect', 'fees.reports', 'expenses.manage', 'attendance.mark']
           : ['attendance.mark', 'scores.enter', 'lessons.view', 'fees.collect', 'fees.reports', 'expenses.manage'];
   final out = <_Tile>[];
