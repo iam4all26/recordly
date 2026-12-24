@@ -29,6 +29,7 @@ import 'admin_leaves_screen.dart';
 import 'admit_student_screen.dart';
 import 'downloads_screen.dart';
 import 'hubs.dart';
+import 'parent_home.dart';
 import 'home_celebrations.dart';
 import 'voice_briefing.dart';
 import 'manage_staff_screen.dart';
@@ -496,6 +497,7 @@ class _HomeTab extends ConsumerWidget {
         ref.invalidate(_adminSummaryProvider);
         ref.invalidate(_myClassesProvider);
         ref.invalidate(_myDutyProvider);
+        ref.invalidate(parentChildrenProvider);
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -628,7 +630,7 @@ class _HomeTab extends ConsumerWidget {
               if (isStaff && profile.isAdmin) const PlatformNotice(),
               if (isStaff && !profile.isAdmin && profile.can('attendance.mark'))
                 const _TeacherStats(),
-              if (quick.isNotEmpty && !(isStaff && profile.isAdmin)) ...[
+              if (quick.isNotEmpty && !(isStaff && profile.isAdmin) && profile.type != 'parent') ...[
                 const SectionTitle('Quick actions'),
                 Row(children: [
                   for (var i = 0; i < 4; i++) ...[
@@ -641,7 +643,9 @@ class _HomeTab extends ConsumerWidget {
                   ],
                 ]),
               ],
-              if (isStaff && profile.isAdmin)
+              if (profile.type == 'parent')
+                const ParentHome()
+              else if (isStaff && profile.isAdmin)
                 const AdminHubs()
               else if (tiles.isEmpty)
                 Padding(
