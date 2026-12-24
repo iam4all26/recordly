@@ -6,6 +6,7 @@ import 'parent_attendance_screen.dart';
 import 'parent_fees_screen.dart';
 import 'parent_messages_screen.dart';
 import 'parent_payments_screen.dart';
+import 'parent_results_screen.dart';
 import 'rk_kit.dart' show RkCard, RkPill, RkTile, RkEmpty;
 import 'settings_calendar_screen.dart';
 import 'widgets.dart';
@@ -105,6 +106,21 @@ class ParentHome extends ConsumerWidget {
           ),
           RkCard(
             margin: const EdgeInsets.only(bottom: 10),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParentResultsScreen(studentId: kids.isEmpty ? 0 : _n(kids.first['id']).toInt()))),
+            child: Row(children: [
+              RkTile(Icons.description, color: accentAt(5)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Results', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  Text('Report sheets for each term', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ]),
+              ),
+              Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+            ]),
+          ),
+          RkCard(
+            margin: const EdgeInsets.only(bottom: 10),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentPaymentsScreen())),
             child: Row(children: [
               RkTile(Icons.receipt_long, color: accentAt(2)),
@@ -135,7 +151,7 @@ class ParentHome extends ConsumerWidget {
           ),
           Padding(
             padding: const EdgeInsets.only(top: 14),
-            child: Text('Results and the timetable for parents are coming soon to the app. For now, please use the school website.',
+            child: Text('The timetable and receipts for parents are coming soon to the app. For now, please use the school website.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
           ),
         ]);
