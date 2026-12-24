@@ -62,6 +62,7 @@ import 'ai_exam_screen.dart';
 import 'question_bank_screen.dart';
 import 'cbt_screens.dart';
 import 'hostel_screens.dart';
+import 'class_merge_screen.dart';
 import 'transport_screens.dart';
 import 'library_screens.dart';
 import 'widgets.dart';
@@ -174,6 +175,7 @@ final List<Hub> adminHubs = [
   ]),
   Hub('Classes and timetable', 'Classes, subjects, teachers, lessons and timetable', Icons.class_, [
     HubCard('Sections, classes and subjects', 'Set up how the school is organised', Icons.account_tree, () => const SettingsStructureScreen()),
+    HubCard('Merge classes', 'Remove an old or duplicate class safely', Icons.merge_type, () => const ClassMergeScreen()),
     HubCard('Lesson notes', "Teachers' lesson notes", Icons.menu_book, () => const LessonsScreen()),
     HubCard('Scheme of work', 'Weekly topics for each subject', Icons.checklist, () => const SchemeScreen()),
     HubCard('Assign teachers', 'Who teaches which subject each term', Icons.person_pin, () => const AssignTeachersScreen()),
