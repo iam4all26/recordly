@@ -129,7 +129,7 @@ class _ParentResultsScreenState extends ConsumerState<ParentResultsScreen> {
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(padding: EdgeInsets.zero, children: [
-          RkHeader('Results', subtitle: _d == null ? 'Your child\'s report sheets' : '${(_d!['child'] as Map)['name']}'),
+          RkHeader('Results', subtitle: _d == null ? 'Report sheets' : '${(_d!['child'] as Map)['name']}'),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
             child: _loading
@@ -161,7 +161,7 @@ class _ParentResultsScreenState extends ConsumerState<ParentResultsScreen> {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        if (results.isEmpty) const RkEmpty('No report sheet has been published for this child yet.', icon: Icons.description_outlined),
+                        if (results.isEmpty) const RkEmpty('No report sheet has been published yet.', icon: Icons.description_outlined),
                         for (final r in results)
                           RkCard(
                             margin: const EdgeInsets.only(bottom: 10),

@@ -185,7 +185,7 @@ class _ParentFeesScreenState extends ConsumerState<ParentFeesScreen> {
               ),
               if (fee['section_set'] != true) ...[
                 const SizedBox(height: 12),
-                const RkInfo('This child\'s class has no fee section yet. Please ask the school.', icon: Icons.warning_amber_rounded),
+                const RkInfo('The class has no fee section yet. Please ask the school.', icon: Icons.warning_amber_rounded),
               ],
             ]),
           ),
