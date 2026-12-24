@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/downloads.dart';
 import '../core/state.dart';
+import 'parent_pin_screen.dart';
 import 'rk_kit.dart' show RkHeader, RkCard, RkPill, RkTile, RkEmpty, RkPillTabs, RkInfo;
 import 'widgets.dart';
 
@@ -107,7 +108,7 @@ class _ParentResultsScreenState extends ConsumerState<ParentResultsScreen> {
             textCapitalization: TextCapitalization.characters,
             decoration: const InputDecoration(hintText: 'PIN', border: OutlineInputBorder()),
           ),
-          Text('A PIN opens one child\'s result for one term, up to 5 times. Get a PIN from the school.', style: Theme.of(ctx).textTheme.bodySmall),
+          Text('A PIN opens one child\'s result for one term, up to 5 times. Need one? Close this and tap Buy a result PIN.', style: Theme.of(ctx).textTheme.bodySmall),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -151,7 +152,15 @@ class _ParentResultsScreenState extends ConsumerState<ParentResultsScreen> {
                           const RkInfo('A result PIN is needed for each term.', icon: Icons.pin)
                         else if (mode == 'free_current')
                           const RkInfo('The current term is free. Earlier terms need a result PIN.', icon: Icons.pin),
-                        if (mode != 'free') const SizedBox(height: 12),
+                        if (mode != 'free') ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentPinScreen())).then((_) => _load()),
+                            icon: const Icon(Icons.shopping_cart_outlined),
+                            label: const Text('Buy a result PIN'),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         if (results.isEmpty) const RkEmpty('No report sheet has been published for this child yet.', icon: Icons.description_outlined),
                         for (final r in results)
                           RkCard(

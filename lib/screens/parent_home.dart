@@ -166,11 +166,6 @@ class ParentHome extends ConsumerWidget {
               Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
             ]),
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Text('Online card payment for parents is coming soon to the app. For now, please use the school website.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
-          ),
         ]);
       },
     );

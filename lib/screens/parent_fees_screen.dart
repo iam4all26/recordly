@@ -6,6 +6,7 @@ import '../core/api.dart';
 import '../core/state.dart';
 import 'fees_screen.dart' show naira;
 import 'parent_home.dart' show parentChildrenProvider;
+import 'parent_pay.dart';
 import 'parent_payments_screen.dart';
 import 'rk_kit.dart' show RkHeader, RkCard, RkPill, RkTile, RkButton, RkInfo, RkSection, rkConfirm;
 import 'widgets.dart';
@@ -90,6 +91,24 @@ class _ParentFeesScreenState extends ConsumerState<ParentFeesScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _payOnline(String gateway, String label, double balance) async {
+    if (_busy) return;
+    final ok = await rkConfirm(context,
+        title: 'Pay with $label?',
+        text: 'You will pay ${naira(balance)}, the full balance for ${widget.name}, on the secure $label page. The fee is recorded when the payment is confirmed.',
+        action: 'Continue',
+        icon: Icons.credit_card);
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final r = await parentPayOnline(context, _ctrl, startPath: 'parent/pay/start', body: {'student_id': widget.studentId, 'gateway': gateway}, title: 'Pay with $label');
+    if (r != null) {
+      _say('${r['message']}  Receipt number ${r['receipt_number']}.');
+      ref.invalidate(parentChildrenProvider);
+      await _load();
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   Widget _copyRow(BuildContext context, String label, String value) {
     final cs = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
@@ -131,6 +150,7 @@ class _ParentFeesScreenState extends ConsumerState<ParentFeesScreen> {
       final paid = _n(fee['paid']).toDouble();
       final balance = _n(fee['balance']).toDouble();
       final bank = d['bank'] is Map ? Map<String, dynamic>.from(d['bank'] as Map) : null;
+      final gateways = (d['gateways'] as List? ?? const []).whereType<Map>().toList();
       final waiting = (d['waiting'] as List? ?? const []).whereType<Map>().toList();
       final pct = total > 0 ? (paid / total).clamp(0.0, 1.0) : 0.0;
       body = Padding(
@@ -186,6 +206,17 @@ class _ParentFeesScreenState extends ConsumerState<ParentFeesScreen> {
                 ]),
               ),
           ],
+          if (balance > 0 && gateways.isNotEmpty) ...[
+            const RkSection('Pay online'),
+            const RkInfo('Pay the full balance with your card or bank on a secure page. Your receipt is ready as soon as the payment is confirmed.', icon: Icons.lock_outline),
+            const SizedBox(height: 12),
+            for (final g in gateways)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: RkButton('Pay ${naira(balance)} with ${g['name']}', icon: Icons.credit_card, busy: _busy, onPressed: () => _payOnline('${g['id']}', '${g['name']}', balance)),
+              ),
+            const SizedBox(height: 4),
+          ],
           if (balance > 0 && bank != null) ...[
             const RkSection('Pay by bank transfer'),
             RkCard(
@@ -200,8 +231,8 @@ class _ParentFeesScreenState extends ConsumerState<ParentFeesScreen> {
             RkInfo('Transfer ${naira(balance)}, then upload your receipt (photo or PDF) so the school can confirm it.', icon: Icons.info_outline),
             const SizedBox(height: 12),
             RkButton('Upload proof of payment', icon: Icons.upload_file, busy: _busy, onPressed: () => _upload(balance)),
-          ] else if (balance > 0) ...[
-            const RkInfo('Online payment is coming to the app soon. For now, please pay on the school website or at the school.', icon: Icons.schedule),
+          ] else if (balance > 0 && gateways.isEmpty) ...[
+            const RkInfo('The school has not switched on online or bank payment yet. Please pay at the school.', icon: Icons.info_outline),
           ],
           const SizedBox(height: 16),
           OutlinedButton.icon(
