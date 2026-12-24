@@ -434,14 +434,81 @@ Widget _tileRows(List<(int, Widget)> items) {
   });
 }
 
+/// Three live figures per hub (GET admin/hub-stats). When they cannot be loaded the hub shows its page counts instead.
+final _hubStatsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  try {
+    final d = await ref.read(appProvider.notifier).authed('GET', 'admin/hub-stats');
+    return d is Map ? Map<String, dynamic>.from(d) : <String, dynamic>{};
+  } catch (_) {
+    return <String, dynamic>{};
+  }
+});
+
+String _statValue(Map m) {
+  final v = m['value'];
+  if (m['kind'] == 'money') {
+    final n = v is num ? v.toDouble() : (double.tryParse('$v') ?? 0);
+    String c(double x, String u) => '${x.toStringAsFixed(x >= 100 || x == x.roundToDouble() ? 0 : 1)}$u';
+    if (n >= 1e9) return '\u20A6${c(n / 1e9, 'B')}';
+    if (n >= 1e6) return '\u20A6${c(n / 1e6, 'M')}';
+    if (n >= 1e4) return '\u20A6${c(n / 1e3, 'K')}';
+    return '\u20A6${n.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (x) => ',')}';
+  }
+  if (v is num) return v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (x) => ',');
+  return '$v';
+}
+
+IconData _statIcon(String k) {
+  switch (k) {
+    case 'people':
+      return Icons.groups;
+    case 'pending':
+      return Icons.hourglass_top;
+    case 'new':
+      return Icons.person_add_alt_1;
+    case 'leave':
+      return Icons.beach_access;
+    case 'money':
+      return Icons.payments;
+    case 'expense':
+      return Icons.receipt_long;
+    case 'calendar':
+      return Icons.calendar_month;
+    case 'holiday':
+      return Icons.celebration;
+    case 'class':
+      return Icons.class_;
+    case 'book':
+      return Icons.menu_book;
+    case 'score':
+      return Icons.grading;
+    case 'exam':
+      return Icons.quiz;
+    case 'sms':
+      return Icons.sms;
+    case 'announce':
+      return Icons.campaign;
+    case 'chat':
+      return Icons.chat_bubble;
+    case 'hotel':
+      return Icons.hotel;
+    case 'stock':
+      return Icons.inventory_2;
+    default:
+      return Icons.bar_chart;
+  }
+}
+
 /// The pages of one hub: a gradient header, a few figures, then one big row per page.
-class HubScreen extends StatelessWidget {
+class HubScreen extends ConsumerWidget {
   final Hub hub;
   final Color color;
   const HubScreen({super.key, required this.hub, required this.color});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final statsAsync = ref.watch(_hubStatsProvider);
+    final liveStats = (statsAsync.valueOrNull?['stats'] is Map ? (statsAsync.valueOrNull!['stats'] as Map)[hub.title] : null) as List?;
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final ready = hub.cards.where((c) => c.ready).toList();
@@ -455,8 +522,8 @@ class HubScreen extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ColorTile(icon, color: c, size: 32),
                 const SizedBox(height: 6),
-                Text(value, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelSmall),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: t.labelSmall),
               ]),
             ),
           ),
@@ -551,15 +618,24 @@ class HubScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               FadeSlideIn(
-                child: Row(children: [
-                  stat(Icons.apps, cs.primary, '${hub.cards.length}', 'Pages'),
-                  const SizedBox(width: 10),
-                  stat(Icons.check_circle, accentAt(1), '${ready.length}', 'Ready'),
-                  if (soon.isNotEmpty) ...[
-                    const SizedBox(width: 10),
-                    stat(Icons.schedule, accentAt(2), '${soon.length}', 'Coming soon'),
-                  ],
-                ]),
+                child: statsAsync.isLoading
+                    ? const SizedBox(height: 92)
+                    : liveStats != null && liveStats.isNotEmpty
+                        ? Row(children: [
+                            for (var i = 0; i < liveStats.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 10),
+                              stat(_statIcon('${(liveStats[i] as Map)['icon']}'), i == 0 ? cs.primary : accentAt(i), _statValue(liveStats[i] as Map), '${(liveStats[i] as Map)['label']}'),
+                            ],
+                          ])
+                        : Row(children: [
+                            stat(Icons.apps, cs.primary, '${hub.cards.length}', 'Pages'),
+                            const SizedBox(width: 10),
+                            stat(Icons.check_circle, accentAt(1), '${ready.length}', 'Ready'),
+                            if (soon.isNotEmpty) ...[
+                              const SizedBox(width: 10),
+                              stat(Icons.schedule, accentAt(2), '${soon.length}', 'Coming soon'),
+                            ],
+                          ]),
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 18, bottom: 12),
