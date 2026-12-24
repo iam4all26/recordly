@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -442,12 +443,30 @@ Widget _tileRows(List<(int, Widget)> items) {
 }
 
 /// Three live figures per hub (GET admin/hub-stats). When they cannot be loaded the hub shows its page counts instead.
-final _hubStatsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+final _hubStatsProvider = StreamProvider.autoDispose<Map<String, dynamic>>((ref) async* {
+  const key = 'hub_stats_cache_v1';
+  Map<String, dynamic>? cached;
+  try {
+    final raw = ref.read(prefsProvider).getString(key);
+    if (raw != null) {
+      final d = jsonDecode(raw);
+      if (d is Map) cached = Map<String, dynamic>.from(d);
+    }
+  } catch (_) {}
+  if (cached != null) yield cached;
   try {
     final d = await ref.read(appProvider.notifier).authed('GET', 'admin/hub-stats');
-    return d is Map ? Map<String, dynamic>.from(d) : <String, dynamic>{};
+    if (d is Map && d['stats'] is Map) {
+      final m = Map<String, dynamic>.from(d);
+      try {
+        await ref.read(prefsProvider).setString(key, jsonEncode(m));
+      } catch (_) {}
+      yield m;
+    } else if (cached == null) {
+      yield <String, dynamic>{};
+    }
   } catch (_) {
-    return <String, dynamic>{};
+    if (cached == null) yield <String, dynamic>{};
   }
 });
 
@@ -522,16 +541,34 @@ class HubScreen extends ConsumerWidget {
     final soon = hub.cards.where((c) => !c.ready).toList();
 
     Widget stat(IconData icon, Color c, String value, String label) => Expanded(
-          child: Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                ColorTile(icon, color: c, size: 32),
-                const SizedBox(height: 6),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-                Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: t.labelSmall),
-              ]),
+          child: SizedBox(
+            height: 112,
+            child: Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  ColorTile(icon, color: c, size: 32),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 24,
+                    width: double.infinity,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(value, maxLines: 1, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                  ),
+                  const SizedBox(height: 2),
+                  SizedBox(
+                    height: 28,
+                    width: double.infinity,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 96),
+                        child: Text(label, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: t.labelSmall),
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
             ),
           ),
         );
