@@ -62,6 +62,7 @@ import 'ai_exam_screen.dart';
 import 'question_bank_screen.dart';
 import 'cbt_screens.dart';
 import 'hostel_screens.dart';
+import 'transport_screens.dart';
 import 'library_screens.dart';
 import 'widgets.dart';
 
@@ -208,7 +209,7 @@ final List<Hub> adminHubs = [
   ]),
   Hub('Facilities', 'Hostel, transport, library, store and gate', Icons.domain, [
     HubCard('Hostel', 'Rooms and allocation', Icons.hotel, () => const HostelScreen()),
-    HubCard('Transport', 'Routes and subscriptions', Icons.directions_bus),
+    HubCard('Transport', 'Routes and subscriptions', Icons.directions_bus, () => const TransportScreen()),
     HubCard('Library', 'Books and loans', Icons.local_library, () => const LibraryScreen()),
     HubCard('Store', 'Items, stock and sales', Icons.inventory_2, () => const StoreScreen()),
     HubCard('Security gate', 'Gate entry and exit log', Icons.security, () => const GateLogScreen()),
