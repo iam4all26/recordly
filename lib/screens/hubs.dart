@@ -63,6 +63,7 @@ import 'question_bank_screen.dart';
 import 'cbt_screens.dart';
 import 'hostel_screens.dart';
 import 'class_merge_screen.dart';
+import 'session_tools_screens.dart';
 import 'transport_screens.dart';
 import 'library_screens.dart';
 import 'widgets.dart';
@@ -170,6 +171,9 @@ final List<Hub> adminHubs = [
   reportsHub,
   Hub('Academic', 'Sessions, terms, the school calendar and holidays', Icons.calendar_month, [
     HubCard('Session and term', 'Create sessions and set the current term', Icons.calendar_month, () => const SettingsSessionsScreen()),
+    HubCard('Carry to session', 'Give this session a class for every student', Icons.copy_all, () => const CarrySessionScreen()),
+    HubCard('Move term scores', 'Make scores follow students moved to a new class', Icons.swap_horiz, () => const MoveTermScoresScreen()),
+    HubCard('Move term to session', 'Fix a term that sits in the wrong session', Icons.drive_file_move_outline, () => const MoveTermSessionScreen()),
     HubCard('School calendar and holidays', 'Term dates on a calendar, and school holidays', Icons.event, () => const SettingsCalendarScreen()),
     HubCard('Document factory', 'Letter and form templates, printed as PDF', Icons.description_outlined, () => const DocumentsScreen()),
   ]),
