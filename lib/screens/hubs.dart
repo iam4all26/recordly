@@ -65,6 +65,7 @@ import 'cbt_screens.dart';
 import 'hostel_screens.dart';
 import 'class_merge_screen.dart';
 import 'session_tools_screens.dart';
+import 'score_history_screen.dart';
 import 'transport_screens.dart';
 import 'library_screens.dart';
 import 'widgets.dart';
@@ -194,6 +195,7 @@ final List<Hub> adminHubs = [
     HubCard('View scores', 'Check scores that were entered', Icons.visibility, () => const ViewScoresScreen()),
     HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart, () => const BroadsheetScreen()),
     HubCard('Report sheets', 'Preview and save report cards as PDF', Icons.description, () => const ReportCardsScreen()),
+    HubCard('Score history', 'Who changed which score, and put marks back', Icons.history_edu, () => const ScoreHistoryScreen()),
     HubCard('Report settings', 'Resumption date, next term fees and what to show', Icons.tune, () => const ReportSettingsScreen()),
     HubCard('Skills and behaviour', 'Rate character traits and practical skills', Icons.emoji_people, () => const SkillsScreen()),
     HubCard('Top students', 'Best performers by class', Icons.emoji_events, () => const TopStudentsScreen()),
