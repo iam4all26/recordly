@@ -10,6 +10,7 @@ import 'settings_locations_screen.dart';
 import 'settings_payments_screen.dart';
 import 'settings_appearance_screen.dart';
 import 'hubs.dart';
+import 'subscription_screen.dart';
 import 'parent_results_settings_screen.dart';
 import 'referral_screen.dart';
 import 'microsite_screens.dart';
@@ -35,6 +36,7 @@ class SettingsHubScreen extends StatelessWidget {
       HubCard('App install (PWA)', 'Install-as-app name, icon and popup', Icons.phone_android, () => const PwaSettingsScreen()),
       HubCard('Parent portal', 'Result access (free or PIN) and timetable for parents', Icons.family_restroom, () => const ParentResultsSettingsScreen()),
       HubCard('Appearance', 'School colour', Icons.palette, () => const SettingsAppearanceScreen()),
+      HubCard('Subscription', 'Renew or upgrade your school plan and pay in the app', Icons.workspace_premium, () => const SubscriptionScreen()),
       HubCard('Referral and rewards', 'Wallet, coupons and referrals', Icons.card_giftcard, () => const ReferralScreen()),
     ]);
     return HubScreen(hub: hub, color: Theme.of(context).colorScheme.primary);

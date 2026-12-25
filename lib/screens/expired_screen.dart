@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/state.dart';
+import 'subscription_screen.dart';
 
 /// Shown instead of the home screen when the school's subscription has expired.
 /// The wording changes with who is signed in: admins get renew and contact options, everyone else a plain message.
@@ -89,12 +90,19 @@ class _ExpiredScreenState extends ConsumerState<ExpiredScreen> {
                 Text(body, textAlign: TextAlign.center, style: tt.bodyLarge),
                 const SizedBox(height: 28),
                 if (admin) ...[
-                  if (renew.isNotEmpty && renew != 'null')
-                    FilledButton.icon(
+                  FilledButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SubscriptionScreen())),
+                    icon: const Icon(Icons.autorenew),
+                    label: const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Renew subscription')),
+                  ),
+                  if (renew.isNotEmpty && renew != 'null') ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
                       onPressed: () => _open(renew, renew),
-                      icon: const Icon(Icons.autorenew),
-                      label: const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Renew subscription')),
+                      icon: const Icon(Icons.open_in_browser),
+                      label: const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('Renew on the website')),
                     ),
+                  ],
                   if (wa.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
