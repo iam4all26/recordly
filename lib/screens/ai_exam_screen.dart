@@ -42,6 +42,24 @@ Widget _aiHeader(BuildContext context, String title, String subtitle, IconData i
   );
 }
 
+/// Asks the server for the exam paper as a Word file (same paper and answer key as the website's Word export) and saves it.
+Future<String?> aiExamSaveWord(WidgetRef ref, String method, {Map<String, dynamic>? query, Map<String, dynamic>? body}) async {
+  try {
+    final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed(method, 'ai/questions/word', query: query, body: body) as Map);
+    final saved = await saveDownload(
+      dialogTitle: 'Save exam (Word)',
+      fileName: '${d['filename']}',
+      allowedExtensions: const ['docx'],
+      bytes: base64Decode('${d['file']}'),
+    );
+    return saved == null ? 'Not saved.' : null;
+  } on ApiException catch (e) {
+    return e.isNetwork ? 'No connection. Check your internet and try again.' : e.message;
+  } catch (_) {
+    return 'The Word file could not be saved.';
+  }
+}
+
 /// Asks the server for the exam paper PDF (same paper and answer key as the website) and saves it.
 Future<String?> aiExamSavePdf(WidgetRef ref, String method, {Map<String, dynamic>? query, Map<String, dynamic>? body}) async {
   try {
@@ -319,6 +337,14 @@ class _AiExamScreenState extends ConsumerState<AiExamScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? 'PDF saved.')));
   }
 
+  Future<void> _word() async {
+    final r = _result;
+    if (r == null) return;
+    final err = await aiExamSaveWord(ref, 'POST', body: {'questions': r['questions'], 'subject': r['subject'], 'class': r['class'], 'type': r['type']});
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? 'Word file saved.')));
+  }
+
   Widget _card(List<Widget> children) {
     final cs = Theme.of(context).colorScheme;
     return Container(
@@ -547,6 +573,8 @@ class _AiExamScreenState extends ConsumerState<AiExamScreen> {
                       ),
                       const SizedBox(width: 10),
                       Expanded(child: OutlinedButton.icon(onPressed: _pdf, icon: const Icon(Icons.picture_as_pdf), label: const Text('PDF'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: OutlinedButton.icon(onPressed: _word, icon: const Icon(Icons.description_outlined), label: const Text('Word'))),
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlinedButton.icon(

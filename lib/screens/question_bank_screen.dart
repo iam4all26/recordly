@@ -111,6 +111,11 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     if (mounted) _snack(err ?? 'PDF saved.');
   }
 
+  Future<void> _word(Map<String, dynamic> it) async {
+    final err = await aiExamSaveWord(ref, 'GET', query: {'id': it['id']});
+    if (mounted) _snack(err ?? 'Word file saved.');
+  }
+
   Future<void> _delete(Map<String, dynamic> it) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -170,6 +175,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           const SizedBox(height: 8),
           Row(children: [
             TextButton.icon(onPressed: () => _pdf(it), icon: const Icon(Icons.picture_as_pdf, size: 18), label: const Text('PDF')),
+            TextButton.icon(onPressed: () => _word(it), icon: const Icon(Icons.description_outlined, size: 18), label: const Text('Word')),
             const Spacer(),
             IconButton(onPressed: () => _delete(it), icon: Icon(Icons.delete_outline, color: Colors.red.shade700)),
           ]),
@@ -285,6 +291,11 @@ class _ExamViewScreenState extends ConsumerState<_ExamViewScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? 'PDF saved.')));
   }
 
+  Future<void> _word() async {
+    final err = await aiExamSaveWord(ref, 'GET', query: {'id': widget.id});
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? 'Word file saved.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = _d;
@@ -300,6 +311,11 @@ class _ExamViewScreenState extends ConsumerState<_ExamViewScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(onPressed: _pdf, icon: const Icon(Icons.picture_as_pdf), label: const Text('Download PDF')),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(onPressed: _word, icon: const Icon(Icons.description_outlined), label: const Text('Download Word')),
                     ),
                     const SizedBox(height: 14),
                     ExamQuestionsView(questions: d['questions']),
