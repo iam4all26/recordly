@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/file_export.dart';
 import '../core/pdf_export.dart';
 import '../core/state.dart';
 import 'widgets.dart';
@@ -381,16 +382,30 @@ class _BroadsheetScreenState extends ConsumerState<BroadsheetScreen> {
           'Whole-class results on one sheet.',
           trailing: Container(
             decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(14)),
-            child: PdfButton(color: Colors.white, 
-              path: 'results/broadsheet/pdf',
-              dialogTitle: 'Save broadsheet',
-              enabled: _f.classId != null && _rows.isNotEmpty,
-              query: () => {
-                'class_id': _f.classId,
-                if (_f.sessionId != null) 'session_id': _f.sessionId,
-                if (_f.termId != null) 'term_id': _f.termId,
-              },
-            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              FileExportButton(
+                color: Colors.white,
+                path: 'results/broadsheet/xls',
+                dialogTitle: 'Save broadsheet (Excel)',
+                enabled: _f.classId != null && _rows.isNotEmpty,
+                query: () => {
+                  'class_id': _f.classId,
+                  if (_f.sessionId != null) 'session_id': _f.sessionId,
+                  if (_f.termId != null) 'term_id': _f.termId,
+                },
+              ),
+              PdfButton(
+                color: Colors.white,
+                path: 'results/broadsheet/pdf',
+                dialogTitle: 'Save broadsheet',
+                enabled: _f.classId != null && _rows.isNotEmpty,
+                query: () => {
+                  'class_id': _f.classId,
+                  if (_f.sessionId != null) 'session_id': _f.sessionId,
+                  if (_f.termId != null) 'term_id': _f.termId,
+                },
+              ),
+            ]),
           ),
         ),
         Expanded(
