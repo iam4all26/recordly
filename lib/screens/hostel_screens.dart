@@ -62,13 +62,22 @@ class _HostelScreenState extends ConsumerState<HostelScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _addBlock() async {
-    final r = await showAppSheet<Map<String, String>>(
+  Future<void> _addBlock({Map<String, dynamic>? edit}) async {
+    final r = await showAppSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => const _BlockSheet(),
+      builder: (_) => _BlockSheet(edit: edit),
     );
     if (r != null) await _post('hostel/blocks/save', r);
+  }
+
+  Future<void> _editRoom(Map<String, dynamic> room, int blockId) async {
+    final r = await showAppSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _RoomSheet(blocks: _blocks, edit: room, editBlockId: blockId),
+    );
+    if (r != null) await _post('hostel/rooms/save', r);
   }
 
   Future<void> _addRoom() async {
@@ -109,7 +118,7 @@ class _HostelScreenState extends ConsumerState<HostelScreen> {
     if (ok) await _post('hostel/vacate', {'id': a['id']}, fallback: 'Could not vacate.');
   }
 
-  Widget _roomRow(Map<String, dynamic> r) {
+  Widget _roomRow(Map<String, dynamic> r, int blockId) {
     final cs = Theme.of(context).colorScheme;
     final cap = (r['capacity'] as num).toInt();
     final occ = (r['occupied'] as num).toInt();
@@ -137,6 +146,7 @@ class _HostelScreenState extends ConsumerState<HostelScreen> {
           ),
           const SizedBox(width: 6),
           RkPill(full ? 'Full' : 'Open', full ? Colors.red.shade700 : Colors.green.shade700),
+          IconButton(tooltip: 'Edit room', icon: const Icon(Icons.edit_outlined), onPressed: _busy ? null : () => _editRoom(r, blockId)),
           IconButton(tooltip: 'Delete room', icon: Icon(Icons.delete_outline, color: Colors.red.shade700), onPressed: _busy ? null : () => _deleteRoom(r)),
         ]),
       ),
@@ -152,7 +162,7 @@ class _HostelScreenState extends ConsumerState<HostelScreen> {
         Row(children: [
           Expanded(child: Text('${b['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
           RkPill('${b['type']}', cs.primary),
-          const SizedBox(width: 6),
+          IconButton(tooltip: 'Edit block', icon: const Icon(Icons.edit_outlined), onPressed: _busy ? null : () => _addBlock(edit: b)),
         ]),
         const SizedBox(height: 2),
         Text('${b['occupied']} of ${b['capacity']} beds taken  |  ${rooms.length} ${rooms.length == 1 ? 'room' : 'rooms'}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
@@ -160,7 +170,7 @@ class _HostelScreenState extends ConsumerState<HostelScreen> {
         if (rooms.isEmpty)
           Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('No rooms yet. Add one with the Add room button.', style: TextStyle(color: cs.onSurfaceVariant)))
         else
-          for (final r in rooms) _roomRow(r),
+          for (final r in rooms) _roomRow(r, (b['id'] as num).toInt()),
       ]),
     );
   }
@@ -238,7 +248,8 @@ Widget _sheetPad(BuildContext ctx, List<Widget> children) => Padding(
     );
 
 class _BlockSheet extends StatefulWidget {
-  const _BlockSheet();
+  final Map<String, dynamic>? edit;
+  const _BlockSheet({this.edit});
 
   @override
   State<_BlockSheet> createState() => _BlockSheetState();
@@ -249,18 +260,29 @@ class _BlockSheetState extends State<_BlockSheet> {
   String _type = 'Male';
   String? _error;
 
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.edit;
+    if (e != null) {
+      _name.text = '${e['name']}';
+      final t = '${e['type']}';
+      if (['Male', 'Female', 'Mixed'].contains(t)) _type = t;
+    }
+  }
+
   void _save() {
     if (_name.text.trim().isEmpty) {
       setState(() => _error = 'Type the block name.');
       return;
     }
-    Navigator.pop(context, {'name': _name.text.trim(), 'type': _type});
+    Navigator.pop(context, {if (widget.edit != null) 'id': widget.edit!['id'], 'name': _name.text.trim(), 'type': _type});
   }
 
   @override
   Widget build(BuildContext context) {
     return _sheetPad(context, [
-      const RkSheetTop(Icons.apartment, 'Add hostel block', subtitle: 'A building such as Sardauna Hall'),
+      RkSheetTop(Icons.apartment, widget.edit == null ? 'Add hostel block' : 'Edit hostel block', subtitle: 'A building such as Sardauna Hall'),
       const SizedBox(height: 14),
       TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Block name')),
       const SizedBox(height: 12),
@@ -276,14 +298,16 @@ class _BlockSheetState extends State<_BlockSheet> {
       ),
       if (_error != null) ...[const SizedBox(height: 10), ErrorBox(_error!)],
       const SizedBox(height: 16),
-      RkButton('Add block', icon: Icons.check, onPressed: _save),
+      RkButton(widget.edit == null ? 'Add block' : 'Save changes', icon: Icons.check, onPressed: _save),
     ]);
   }
 }
 
 class _RoomSheet extends StatefulWidget {
   final List<Map<String, dynamic>> blocks;
-  const _RoomSheet({required this.blocks});
+  final Map<String, dynamic>? edit;
+  final int? editBlockId;
+  const _RoomSheet({required this.blocks, this.edit, this.editBlockId});
 
   @override
   State<_RoomSheet> createState() => _RoomSheetState();
@@ -300,6 +324,14 @@ class _RoomSheetState extends State<_RoomSheet> {
   void initState() {
     super.initState();
     if (widget.blocks.length == 1) _block = (widget.blocks.first['id'] as num).toInt();
+    final e = widget.edit;
+    if (e != null) {
+      _block = widget.editBlockId;
+      _num.text = '${e['room_number']}';
+      _cap.text = '${(e['capacity'] as num).toInt()}';
+      final f = (e['fee_per_term'] as num).toDouble();
+      _fee.text = f == f.roundToDouble() ? f.toStringAsFixed(0) : '$f';
+    }
   }
 
   void _save() {
@@ -309,19 +341,19 @@ class _RoomSheetState extends State<_RoomSheet> {
     if (_num.text.trim().isEmpty) return setState(() => _error = 'Type the room number.');
     if (cap < 1) return setState(() => _error = 'Capacity must be at least 1.');
     if (fee < 0) return setState(() => _error = 'Enter a valid fee.');
-    Navigator.pop(context, {'hostel_id': _block, 'room_number': _num.text.trim(), 'capacity': cap, 'fee': fee});
+    Navigator.pop(context, {if (widget.edit != null) 'id': widget.edit!['id'], 'hostel_id': _block, 'room_number': _num.text.trim(), 'capacity': cap, 'fee': fee});
   }
 
   @override
   Widget build(BuildContext context) {
     return _sheetPad(context, [
-      const RkSheetTop(Icons.meeting_room_outlined, 'Add room', subtitle: 'A room inside a hostel block'),
+      RkSheetTop(Icons.meeting_room_outlined, widget.edit == null ? 'Add room' : 'Edit room', subtitle: 'A room inside a hostel block'),
       const SizedBox(height: 14),
       PickField<int>(
         value: _block,
         decoration: const InputDecoration(labelText: 'Hostel block'),
         items: [for (final b in widget.blocks) DropdownMenuItem<int>(value: (b['id'] as num).toInt(), child: Text('${b['name']} (${b['type']})'))],
-        onChanged: (v) => setState(() => _block = v),
+        onChanged: widget.edit != null ? null : (v) => setState(() => _block = v),
       ),
       const SizedBox(height: 12),
       TextField(controller: _num, decoration: const InputDecoration(labelText: 'Room number')),
@@ -333,7 +365,7 @@ class _RoomSheetState extends State<_RoomSheet> {
       ]),
       if (_error != null) ...[const SizedBox(height: 10), ErrorBox(_error!)],
       const SizedBox(height: 16),
-      RkButton('Add room', icon: Icons.check, onPressed: _save),
+      RkButton(widget.edit == null ? 'Add room' : 'Save changes', icon: Icons.check, onPressed: _save),
     ]);
   }
 }
