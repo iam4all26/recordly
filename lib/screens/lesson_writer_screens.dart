@@ -163,6 +163,7 @@ class _LessonEditorScreenState extends ConsumerState<LessonEditorScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _dirty = false;
+  bool _aiBusy = false;
   String? _error;
 
   AppController get _ctrl => ref.read(appProvider.notifier);
@@ -215,6 +216,38 @@ class _LessonEditorScreenState extends ConsumerState<LessonEditorScreen> {
       _say(e.message);
     }
     if (mounted) setState(() => _saving = false);
+  }
+
+  Future<void> _writeWithAi() async {
+    if (_text.text.trim().isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Replace what you wrote?'),
+          content: const Text('The AI note will replace the text in the box. You can still edit it before saving.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Replace')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    setState(() => _aiBusy = true);
+    try {
+      final d = Map<String, dynamic>.from(await _ctrl.authed('POST', 'lessons/ai', body: {'topic_id': widget.topicId}) as Map);
+      final txt = '${d['text'] ?? ''}'.trim();
+      if (txt.isNotEmpty) {
+        _text.text = txt;
+        _dirty = true;
+        _say('The AI note is ready. Read it, edit it, then save.');
+      }
+    } on ApiException catch (e) {
+      _say(e.message);
+    } catch (_) {
+      _say('Could not write the note. Please try again.');
+    }
+    if (mounted) setState(() => _aiBusy = false);
   }
 
   Future<void> _delete() async {
@@ -290,6 +323,12 @@ class _LessonEditorScreenState extends ConsumerState<LessonEditorScreen> {
                   if (!editable)
                     ErrorBox(_note!['reason']?.toString() ?? 'This note can only be edited on the website.')
                   else ...[
+                    OutlinedButton.icon(
+                      onPressed: (_aiBusy || _saving) ? null : _writeWithAi,
+                      icon: _aiBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
+                      label: Text(_aiBusy ? 'Writing the note...' : 'Write with AI'),
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: _text,
                       minLines: 12,
