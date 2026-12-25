@@ -25,6 +25,8 @@ class _ArchivedReportsScreenState extends ConsumerState<ArchivedReportsScreen> {
   bool _loading = true, _limited = false;
   int? _busyId;
   String? _error;
+  final Set<int> _picked = {};
+  bool _zipping = false;
 
   @override
   void initState() {
@@ -36,6 +38,7 @@ class _ArchivedReportsScreenState extends ConsumerState<ArchivedReportsScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _picked.clear();
     });
     try {
       final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'archived-reports', query: {
@@ -75,6 +78,28 @@ class _ArchivedReportsScreenState extends ConsumerState<ArchivedReportsScreen> {
     if (!mounted) return;
     setState(() => _busyId = null);
     if (err != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+  }
+
+  Future<void> _zip() async {
+    if (_picked.isEmpty) return;
+    setState(() => _zipping = true);
+    String? msg;
+    try {
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('POST', 'archived-reports/zip', body: {'ids': _picked.toList()}) as Map);
+      final saved = await saveDownload(dialogTitle: 'Save report cards (ZIP)', fileName: '${d['filename']}', allowedExtensions: const ['zip'], bytes: base64Decode('${d['file']}'));
+      if (saved == null) {
+        msg = 'Not saved.';
+      } else if ((d['skipped'] as num?) != null && (d['skipped'] as num) > 0) {
+        msg = '${d['added']} report(s) saved. ${d['skipped']} file(s) were missing on the server.';
+      }
+    } on ApiException catch (e) {
+      msg = e.message;
+    } catch (_) {
+      msg = 'The ZIP could not be saved.';
+    }
+    if (!mounted) return;
+    setState(() => _zipping = false);
+    if (msg != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
@@ -147,11 +172,45 @@ class _ArchivedReportsScreenState extends ConsumerState<ArchivedReportsScreen> {
             const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
           else ...[
             if (_rows.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No archived reports for these filters.'))),
+            if (_rows.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(children: [
+                  Expanded(
+                    child: CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(_picked.isEmpty ? 'Select all' : '${_picked.length} selected'),
+                      value: _picked.length == _rows.length ? true : (_picked.isEmpty ? false : null),
+                      tristate: true,
+                      onChanged: (_) => setState(() {
+                        if (_picked.length == _rows.length) {
+                          _picked.clear();
+                        } else {
+                          _picked
+                            ..clear()
+                            ..addAll(_rows.map((r) => (r['id'] as num).toInt()).take(60));
+                        }
+                      }),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: (_picked.isEmpty || _zipping) ? null : _zip,
+                    icon: _zipping ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.folder_zip_outlined, size: 18),
+                    label: const Text('Download ZIP'),
+                  ),
+                ]),
+              ),
             for (final r in _rows)
               RkCard(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
+                  leading: Checkbox(
+                    value: _picked.contains((r['id'] as num).toInt()),
+                    onChanged: (v) => setState(() => v == true ? (_picked.length < 60 ? _picked.add((r['id'] as num).toInt()) : null) : _picked.remove((r['id'] as num).toInt())),
+                  ),
                   title: Text('${r['student_name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(['${r['class_name']}', '${r['term_name']}', '${r['generated_at']}'.split(' ').first].where((e) => e.isNotEmpty).join('  |  ')),
                   trailing: _busyId == r['id'] ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.picture_as_pdf_outlined, size: 20, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 4), Text('Save as PDF', maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary))]),
@@ -159,6 +218,7 @@ class _ArchivedReportsScreenState extends ConsumerState<ArchivedReportsScreen> {
                 ),
               ),
             if (_limited) Text('Showing the latest 300. Narrow the filters to see others.', style: t.bodySmall),
+            Text('Tick up to 60 report cards, then download them together as one ZIP.', style: t.bodySmall),
           ],
         ]),
       ),
