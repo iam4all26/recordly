@@ -11,7 +11,10 @@ class _Row {
   final TextEditingController ca1;
   final TextEditingController ca2;
   final TextEditingController exam;
-  _Row(this.id, this.name, int? a, int? b, int? c)
+  final bool cbt1;
+  final bool cbt2;
+  final bool cbtExam;
+  _Row(this.id, this.name, int? a, int? b, int? c, {this.cbt1 = false, this.cbt2 = false, this.cbtExam = false})
       : ca1 = TextEditingController(text: a?.toString() ?? ''),
         ca2 = TextEditingController(text: b?.toString() ?? ''),
         exam = TextEditingController(text: c?.toString() ?? '');
@@ -184,10 +187,12 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
           query: {'class_id': _classId, 'subject_id': _subjectId, ..._periodQuery()});
       final m = Map<String, dynamic>.from(d as Map);
       _applyLimits(m['limits']);
+      _cbtLocked = m['cbt_locked'] == true;
       _rows = ((m['students'] as List?) ?? const []).map((e) {
         final r = Map<String, dynamic>.from(e as Map);
         return _Row(r['id'] as int, r['name'].toString(), (r['ca1'] as num?)?.toInt(),
-            (r['ca2'] as num?)?.toInt(), (r['exam'] as num?)?.toInt());
+            (r['ca2'] as num?)?.toInt(), (r['exam'] as num?)?.toInt(),
+            cbt1: r['ca1_src'] == 'cbt', cbt2: r['ca2_src'] == 'cbt', cbtExam: r['exam_src'] == 'cbt');
       }).toList();
     } on ApiException catch (e) {
       _error = e.message;
@@ -280,11 +285,15 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
       ..showSnackBar(SnackBar(content: Text(m)));
   }
 
-  Widget _field(TextEditingController c, String label, int max) {
+  // true when teachers may not change marks recorded by a CBT
+  bool _cbtLocked = false;
+
+  Widget _field(TextEditingController c, String label, int max, {bool cbt = false}) {
+    final locked = cbt && _cbtLocked;
     return Expanded(
       child: TextField(
         controller: c,
-        enabled: !_saving,
+        enabled: !_saving && !locked,
         keyboardType: TextInputType.number,
         textInputAction: TextInputAction.next,
         textAlign: TextAlign.center,
@@ -293,6 +302,8 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
         decoration: InputDecoration(
           labelText: label,
           suffixText: '/$max',
+          helperText: cbt ? 'CBT' : null,
+          helperStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
           floatingLabelBehavior: FloatingLabelBehavior.always,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
@@ -491,10 +502,10 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
             ]),
             const SizedBox(height: 12),
             Row(children: [
-              _field(r.ca1, _usesCa2 ? '1st CA' : 'Test', _maxCa1),
-              if (_usesCa2) ...[const SizedBox(width: 8), _field(r.ca2, '2nd CA', _maxCa2)],
+              _field(r.ca1, _usesCa2 ? '1st CA' : 'Test', _maxCa1, cbt: r.cbt1),
+              if (_usesCa2) ...[const SizedBox(width: 8), _field(r.ca2, '2nd CA', _maxCa2, cbt: r.cbt2)],
               const SizedBox(width: 8),
-              _field(r.exam, 'Exam', _maxExam),
+              _field(r.exam, 'Exam', _maxExam, cbt: r.cbtExam),
             ]),
           ]),
         ),

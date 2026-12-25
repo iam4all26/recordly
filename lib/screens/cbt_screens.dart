@@ -144,8 +144,9 @@ class CbtExamsScreen extends ConsumerStatefulWidget {
 class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
   bool _loading = true;
   String? _error;
-  List<Map<String, dynamic>> _sessions = [], _terms = [], _exams = [];
+  List<Map<String, dynamic>> _sessions = [], _terms = [], _exams = [], _targets = [];
   int? _sessionId, _termId;
+  bool _lockCbt = true;
 
   @override
   void initState() {
@@ -167,6 +168,8 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
       _sessions = _cbtList(d['sessions']);
       _terms = _cbtList(d['terms']);
       _exams = _cbtList(d['exams']);
+      _targets = _cbtList(d['targets']);
+      _lockCbt = d['lock_cbt_marks'] != false;
       _sessionId = (d['session_id'] as num?)?.toInt();
       final t = (d['term_id'] as num?)?.toInt() ?? 0;
       _termId = t > 0 ? t : null;
@@ -183,11 +186,22 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _CreateExamSheet(terms: _terms, termId: _termId),
+      builder: (_) => _CreateExamSheet(terms: _terms, termId: _termId, targets: _targets),
     );
     if (id == null || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => CbtQuestionsScreen(examId: id)));
     _load();
+  }
+
+  Future<void> _setLock(bool v) async {
+    final old = _lockCbt;
+    setState(() => _lockCbt = v);
+    try {
+      await ref.read(appProvider.notifier).authed('POST', 'cbt/settings', body: {'lock_cbt_marks': v});
+    } catch (e) {
+      if (mounted) setState(() => _lockCbt = old);
+      _snack(_cbtMsg(e, 'Could not save. Please try again.'));
+    }
   }
 
   Future<void> _schedule(Map<String, dynamic> e) async {
@@ -209,6 +223,11 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
     }
   }
 
+  String _names(Map<String, dynamic> e) {
+    final l = ((e['subjects'] as List?) ?? const []).map((x) => '${(x as Map)['name']}').toList();
+    return l.isEmpty ? '${e['subject']}' : l.join(', ');
+  }
+
   Widget _exam(Map<String, dynamic> e) {
     final cs = Theme.of(context).colorScheme;
     final have = (e['question_count'] as num?)?.toInt() ?? 0, need = (e['total_questions'] as num?)?.toInt() ?? 0;
@@ -225,9 +244,9 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
           _cbtChip(e['scheduled'] == true ? 'Scheduled' : 'Not scheduled', e['scheduled'] == true ? Colors.green.shade700 : Colors.orange.shade800),
         ]),
         const SizedBox(height: 4),
-        Text('${e['subject']}  |  ${e['class']}  |  ${e['term']}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+        Text('${_names(e)}  |  ${e['class']}  |  ${e['term']}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
         const SizedBox(height: 8),
-        Text('$have / $need questions  |  ${e['duration']} mins  |  ${e['total_marks']} marks',
+        Text('$have / $need questions  |  ${e['duration']} mins${('${e['record_label'] ?? ''}').isEmpty ? '' : '  |  Records to ${e['record_label']} (${e['max_mark']})'}',
             style: TextStyle(fontWeight: FontWeight.w700, color: full ? Colors.green.shade700 : cs.onSurface)),
         if (e['scheduled'] == true) ...[
           const SizedBox(height: 4),
@@ -287,7 +306,14 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
                 height: 50,
                 child: FilledButton.icon(onPressed: _terms.isEmpty ? null : _create, icon: const Icon(Icons.add), label: const Text('Create new exam')),
               ),
-              const SizedBox(height: 16),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: !_lockCbt,
+                onChanged: _loading ? null : (v) => _setLock(!v),
+                title: const Text('Teachers can change marks recorded by a CBT'),
+                subtitle: const Text('Off by default. Admins can always change them.'),
+              ),
+              const SizedBox(height: 8),
               if (_error != null) ErrorBox(_error!),
               if (_loading)
                 const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
@@ -309,7 +335,8 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
 class _CreateExamSheet extends ConsumerStatefulWidget {
   final List<Map<String, dynamic>> terms;
   final int? termId;
-  const _CreateExamSheet({required this.terms, required this.termId});
+  final List<Map<String, dynamic>> targets;
+  const _CreateExamSheet({required this.terms, required this.termId, required this.targets});
 
   @override
   ConsumerState<_CreateExamSheet> createState() => _CreateExamSheetState();
@@ -317,11 +344,12 @@ class _CreateExamSheet extends ConsumerStatefulWidget {
 
 class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
   List<Map<String, dynamic>> _classes = [], _subjects = [];
-  int? _termId, _classId, _subjectId;
+  int? _termId, _classId;
+  String? _recordTo;
+  // subject id -> number of questions (ticked subjects only)
+  final Map<int, TextEditingController> _picked = {};
   final _title = TextEditingController();
   final _mins = TextEditingController(text: '40');
-  final _qs = TextEditingController(text: '20');
-  final _marks = TextEditingController(text: '20');
   bool _show = false, _busy = false;
   String? _error;
 
@@ -336,8 +364,9 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
   void dispose() {
     _title.dispose();
     _mins.dispose();
-    _qs.dispose();
-    _marks.dispose();
+    for (final c in _picked.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -354,7 +383,10 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
   Future<void> _pickClass(int? id) async {
     setState(() {
       _classId = id;
-      _subjectId = null;
+      for (final c in _picked.values) {
+        c.dispose();
+      }
+      _picked.clear();
       _subjects = [];
     });
     if (id == null) return;
@@ -368,9 +400,16 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
   }
 
   Future<void> _save() async {
-    final mins = int.tryParse(_mins.text.trim()) ?? 0, qs = int.tryParse(_qs.text.trim()) ?? 0, marks = int.tryParse(_marks.text.trim()) ?? 0;
-    if (_termId == null || _classId == null || _subjectId == null || _title.text.trim().isEmpty || mins < 1 || qs < 1 || marks < 1) {
+    final mins = int.tryParse(_mins.text.trim()) ?? 0;
+    final subjects = [
+      for (final e in _picked.entries) {'subject_id': e.key, 'q_count': int.tryParse(e.value.text.trim()) ?? 0}
+    ];
+    if (_termId == null || _classId == null || _recordTo == null || _title.text.trim().isEmpty || mins < 1) {
       setState(() => _error = 'All fields are required.');
+      return;
+    }
+    if (subjects.isEmpty || subjects.any((x) => (x['q_count'] as int) < 1)) {
+      setState(() => _error = 'Tick at least one subject and set its number of questions.');
       return;
     }
     setState(() {
@@ -381,11 +420,10 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
       final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('POST', 'cbt/exams', body: {
         'term_id': _termId,
         'class_id': _classId,
-        'subject_id': _subjectId,
+        'record_to': _recordTo,
+        'subjects': subjects,
         'title': _title.text.trim(),
         'duration': mins,
-        'total_questions': qs,
-        'total_marks': marks,
         'show_result': _show,
       }) as Map);
       if (mounted) Navigator.pop(context, (d['id'] as num).toInt());
@@ -421,16 +459,44 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
             onChanged: _pickClass,
           ),
           const SizedBox(height: 12),
-          PickField<int>(
-            value: _subjectId,
-            decoration: InputDecoration(labelText: 'Subject', helperText: _classId == null ? 'Choose a class first' : null),
-            items: [for (final s in _subjects) DropdownMenuItem<int>(value: (s['id'] as num).toInt(), child: Text('${s['name']}'))],
-            onChanged: _classId == null ? null : (v) => setState(() => _subjectId = v),
+          PickField<String>(
+            value: _recordTo,
+            decoration: const InputDecoration(labelText: 'Record result to', helperText: 'The score goes to the score sheet by itself'),
+            items: [for (final t in widget.targets) DropdownMenuItem<String>(value: '${t['key']}', child: Text('${t['label']} (out of ${t['max']})'))],
+            onChanged: (v) => setState(() => _recordTo = v),
           ),
+          const SizedBox(height: 12),
+          Text('Subjects', style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          if (_classId == null) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Choose a class first')),
+          for (final sj in _subjects)
+            Row(children: [
+              Checkbox(
+                value: _picked.containsKey((sj['id'] as num).toInt()),
+                onChanged: (v) => setState(() {
+                  final id = (sj['id'] as num).toInt();
+                  if (v == true) {
+                    _picked[id] = TextEditingController(text: '20');
+                  } else {
+                    _picked.remove(id)?.dispose();
+                  }
+                }),
+              ),
+              Expanded(child: Text('${sj['name']}')),
+              if (_picked.containsKey((sj['id'] as num).toInt()))
+                SizedBox(
+                  width: 84,
+                  child: TextField(
+                    controller: _picked[(sj['id'] as num).toInt()],
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(labelText: 'Questions', isDense: true),
+                  ),
+                ),
+            ]),
           const SizedBox(height: 12),
           TextField(controller: _title, decoration: const InputDecoration(labelText: 'Exam title', hintText: 'e.g. 2nd CA Assessment')),
           const SizedBox(height: 12),
-          Row(children: [_num(_mins, 'Minutes'), const SizedBox(width: 10), _num(_qs, 'Questions'), const SizedBox(width: 10), _num(_marks, 'Marks')]),
+          Row(children: [_num(_mins, 'Minutes')]),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _show,
@@ -464,6 +530,7 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
   String? _error;
   Map<String, dynamic> _exam = {};
   List<Map<String, dynamic>> _qs = [], _batches = [];
+  int? _subjectId; // the subject being worked on
 
   @override
   void initState() {
@@ -473,7 +540,8 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
 
   Future<void> _load() async {
     try {
-      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'cbt/questions', query: {'exam_id': widget.examId}) as Map);
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'cbt/questions', query: {'exam_id': widget.examId, if (_subjectId != null) 'subject_id': _subjectId}) as Map);
+      _subjectId = (d['subject_id'] as num?)?.toInt();
       _exam = Map<String, dynamic>.from(d['exam'] as Map);
       _qs = _cbtList(d['questions']);
       _batches = _cbtList(d['batches']);
@@ -486,7 +554,15 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
 
   void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  bool get _full => _qs.length >= ((_exam['total_questions'] as num?)?.toInt() ?? 0);
+  Map<String, dynamic> get _activeSubject {
+    for (final x in (_exam['subjects'] as List?) ?? const []) {
+      if ((x as Map)['id'] == _subjectId) return Map<String, dynamic>.from(x);
+    }
+    return {};
+  }
+
+  int get _need => (_activeSubject['q_count'] as num?)?.toInt() ?? 0;
+  bool get _full => _qs.length >= _need;
 
   Future<void> _post(String path, Map<String, dynamic> body, String okMsg) async {
     setState(() => _busy = true);
@@ -501,38 +577,6 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _ai() async {
-    final topic = TextEditingController();
-    var count = 10;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: const Text('Generate questions'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: topic, decoration: const InputDecoration(labelText: 'Topic', hintText: 'e.g. Weed Control')),
-            const SizedBox(height: 12),
-            PickField<int>(
-              value: count,
-              decoration: const InputDecoration(labelText: 'Quantity'),
-              items: const [5, 10, 15, 20].map((n) => DropdownMenuItem<int>(value: n, child: Text('$n'))).toList(),
-              onChanged: (v) => set(() => count = v ?? 10),
-            ),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Start generation')),
-          ],
-        ),
-      ),
-    );
-    final t = topic.text.trim();
-    topic.dispose();
-    if (go != true) return;
-    if (t.isEmpty) return _snack('Enter a topic.');
-    await _post('cbt/questions/ai', {'exam_id': widget.examId, 'topic': t, 'count': count}, 'Question added successfully!');
-  }
-
   Future<void> _import() async {
     final id = await showModalBottomSheet<int>(
       context: context,
@@ -541,9 +585,9 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
           const Text('Import from Question Bank', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          const Text('Saved AI batches for this class and subject. Objective questions are added in random order until the exam is full.', style: TextStyle(fontSize: 12)),
+          const Text('Question bank batches for this subject. Objective questions are added in random order until the subject is full.', style: TextStyle(fontSize: 12)),
           const SizedBox(height: 10),
-          if (_batches.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No saved batches for this class and subject yet.')),
+          if (_batches.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No question bank for this subject yet. Create one in the AI question generator first.')),
           for (final b in _batches)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -556,18 +600,7 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
       ),
     );
     if (id == null) return;
-    await _post('cbt/questions/import', {'exam_id': widget.examId, 'bank_id': id}, 'Questions imported successfully!');
-  }
-
-  Future<void> _add() async {
-    final body = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const _AddQuestionSheet(),
-    );
-    if (body == null) return;
-    await _post('cbt/questions/add', {'exam_id': widget.examId, ...body}, 'Question added successfully!');
+    await _post('cbt/questions/import', {'exam_id': widget.examId, 'subject_id': _subjectId, 'bank_id': id}, 'Questions imported successfully!');
   }
 
   Future<void> _delete(Map<String, dynamic> q) async {
@@ -600,16 +633,30 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final need = (_exam['total_questions'] as num?)?.toInt() ?? 0;
+    final need = _need;
     return Scaffold(
       body: Column(children: [
-        _cbtHeader(context, 'Exam questions', _exam.isEmpty ? '' : '${_exam['title']}  |  ${_exam['subject']}  |  ${_exam['class']}', Icons.quiz),
+        _cbtHeader(context, 'Exam questions', _exam.isEmpty ? '' : '${_exam['title']}  |  ${_exam['class']}${('${_exam['record_label'] ?? ''}').isEmpty ? '' : '  |  Records to ${_exam['record_label']}'}', Icons.quiz),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
                   if (_error != null) ErrorBox(_error!),
                   if (_exam.isNotEmpty) ...[
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final x in (_exam['subjects'] as List? ?? const []))
+                        ChoiceChip(
+                          label: Text('${(x as Map)['name']}  ${x['have']}/${x['q_count']}'),
+                          selected: x['id'] == _subjectId,
+                          onSelected: _busy
+                              ? null
+                              : (_) async {
+                                  setState(() => _subjectId = (x['id'] as num).toInt());
+                                  await _load();
+                                },
+                        ),
+                    ]),
+                    const SizedBox(height: 12),
                     _cbtCard(context, [
                       Row(children: [
                         Text('PROGRESS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
@@ -620,18 +667,12 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
                       Text('${_qs.length} / $need questions', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: _full ? Colors.green.shade700 : cs.onSurface)),
                     ]),
                     if (!_full) ...[
-                      Row(children: [
-                        Expanded(child: FilledButton.icon(onPressed: _busy ? null : _ai, icon: const Icon(Icons.auto_awesome, size: 18), label: const Text('AI generate'))),
-                        const SizedBox(width: 10),
-                        Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _import, icon: const Icon(Icons.download, size: 18), label: const Text('From bank'))),
-                      ]),
-                      const SizedBox(height: 10),
-                      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _busy ? null : _add, icon: const Icon(Icons.edit, size: 18), label: const Text('Type a question'))),
+                      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _busy ? null : _import, icon: const Icon(Icons.download, size: 18), label: const Text('Import from question bank'))),
                     ] else
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
-                        child: const Row(children: [Icon(Icons.check_circle, color: Colors.green), SizedBox(width: 10), Expanded(child: Text('Exam complete. Delete a question to add another.'))]),
+                        child: const Row(children: [Icon(Icons.check_circle, color: Colors.green), SizedBox(width: 10), Expanded(child: Text('This subject is complete. Delete a question to add another.'))]),
                       ),
                     if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
                     const SizedBox(height: 16),
@@ -643,72 +684,6 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
                 ]),
         ),
       ]),
-    );
-  }
-}
-
-class _AddQuestionSheet extends StatefulWidget {
-  const _AddQuestionSheet();
-
-  @override
-  State<_AddQuestionSheet> createState() => _AddQuestionSheetState();
-}
-
-class _AddQuestionSheetState extends State<_AddQuestionSheet> {
-  final _text = TextEditingController();
-  final _o = List.generate(4, (_) => TextEditingController());
-  String _ans = 'A';
-  String? _error;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    for (final c in _o) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  void _save() {
-    if (_text.text.trim().isEmpty || _o.any((c) => c.text.trim().isEmpty)) {
-      setState(() => _error = 'Type the question and all four options.');
-      return;
-    }
-    Navigator.pop(context, {
-      'question_text': _text.text.trim(),
-      'option_a': _o[0].text.trim(),
-      'option_b': _o[1].text.trim(),
-      'option_c': _o[2].text.trim(),
-      'option_d': _o[3].text.trim(),
-      'correct_answer': _ans,
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
-      child: SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          const Text('Add a question', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          TextField(controller: _text, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Question')),
-          for (var i = 0; i < 4; i++) ...[
-            const SizedBox(height: 10),
-            TextField(controller: _o[i], decoration: InputDecoration(labelText: 'Option ${'ABCD'[i]}')),
-          ],
-          const SizedBox(height: 12),
-          PickField<String>(
-            value: _ans,
-            decoration: const InputDecoration(labelText: 'Correct answer'),
-            items: const ['A', 'B', 'C', 'D'].map((k) => DropdownMenuItem<String>(value: k, child: Text('Option $k'))).toList(),
-            onChanged: (v) => setState(() => _ans = v ?? 'A'),
-          ),
-          if (_error != null) ...[const SizedBox(height: 10), ErrorBox(_error!)],
-          const SizedBox(height: 14),
-          SizedBox(width: double.infinity, height: 50, child: FilledButton(onPressed: _save, child: const Text('Add question'))),
-        ]),
-      ),
     );
   }
 }
