@@ -439,6 +439,8 @@ class _QbBatchState extends ConsumerState<QbBatchScreen> {
                     RkPill(_statusLabel[status] ?? status, accentAt(_statusAccent(status))),
                   ]),
                 ),
+                if (status == 'draft' && !_isAdmin)
+                  const Padding(padding: EdgeInsets.only(bottom: 12), child: RkInfo('This is your draft. Every question you add is saved automatically, so you can leave and continue later. The admin only sees it after you press Submit for review.')),
                 if (status == 'rejected' && '${_b['reject_reason'] ?? ''}'.isNotEmpty)
                   Padding(padding: const EdgeInsets.only(bottom: 12), child: ErrorBox('Rejected: ${_b['reject_reason']}. Fix the batch and send it again.')),
                 if (editable)
