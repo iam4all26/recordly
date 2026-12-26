@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'alerts.dart';
 import 'state.dart';
 
 /// Lets a notice that arrives while the app is open appear on whatever screen is showing.
@@ -44,6 +45,7 @@ class PushController extends Notifier<PushInfo> {
           options: FirebaseOptions(apiKey: apiKey, appId: appId, messagingSenderId: sender, projectId: project),
         );
       }
+      await Alerts.init();
       final fm = FirebaseMessaging.instance;
       final perm = await fm.requestPermission();
       final blocked = perm.authorizationStatus == AuthorizationStatus.denied;
@@ -68,9 +70,12 @@ class PushController extends Notifier<PushInfo> {
   void _onForeground(RemoteMessage m) {
     final n = m.notification;
     if (n == null) return;
-    final text = [if ((n.title ?? '').isNotEmpty) n.title!, if ((n.body ?? '').isNotEmpty) n.body!].join('\n');
-    scaffoldMessengerKey.currentState
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 6)));
+    Alerts.show(n.title ?? 'Recordly', n.body ?? '').then((shown) {
+      if (shown) return;
+      final text = [if ((n.title ?? '').isNotEmpty) n.title!, if ((n.body ?? '').isNotEmpty) n.body!].join('\n');
+      scaffoldMessengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 6)));
+    });
   }
 }
