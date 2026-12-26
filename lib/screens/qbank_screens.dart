@@ -1,0 +1,603 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/state.dart';
+import 'campus_widgets.dart' show campusMsg;
+import 'rk_kit.dart';
+import 'widgets.dart';
+
+// Teachers write exam questions (one by one or in bulk) and send them to the admin; only approved questions reach the question bank.
+// Website: academics/question_submit.php and academics/question_review.php.
+
+Map<String, dynamic> _m(dynamic v) => Map<String, dynamic>.from(v as Map);
+List<Map<String, dynamic>> _l(dynamic v) => ((v as List?) ?? const []).map((e) => _m(e)).toList();
+
+const _statusLabel = {'draft': 'Draft', 'pending': 'Waiting for review', 'approved': 'Approved', 'rejected': 'Rejected'};
+int _statusAccent(String s) => s == 'approved' ? 1 : (s == 'rejected' ? 2 : (s == 'pending' ? 3 : 0));
+
+void _snack(BuildContext context, String msg) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+}
+
+Widget _batchCard(BuildContext context, Map<String, dynamic> b, VoidCallback onTap, {bool showTeacher = false}) {
+  final t = Theme.of(context).textTheme;
+  final cs = Theme.of(context).colorScheme;
+  final title = '${b['title'] ?? ''}'.isEmpty ? '' : ' : ${b['title']}';
+  return RkCard(
+    margin: const EdgeInsets.only(bottom: 10),
+    onTap: onTap,
+    child: Row(children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${b['class']} - ${b['subject']}$title', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 2),
+          Text('${b['count']} questions  |  ${b['session']}, ${b['term']}${showTeacher && '${b['teacher']}'.isNotEmpty ? '  |  ${b['teacher']}' : ''}',
+              style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        ]),
+      ),
+      const SizedBox(width: 8),
+      RkPill(_statusLabel['${b['status']}'] ?? '${b['status']}', accentAt(_statusAccent('${b['status']}'))),
+    ]),
+  );
+}
+
+/// Teacher side: my batches, and start a new one.
+class SubmitQuestionsScreen extends ConsumerStatefulWidget {
+  const SubmitQuestionsScreen({super.key});
+
+  @override
+  ConsumerState<SubmitQuestionsScreen> createState() => _SubmitQuestionsState();
+}
+
+class _SubmitQuestionsState extends ConsumerState<SubmitQuestionsScreen> {
+  bool _loading = true;
+  String? _error;
+  String _period = '';
+  List<Map<String, dynamic>> _subjects = [], _batches = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final api = ref.read(appProvider.notifier);
+      final o = _m(await api.authed('GET', 'qbank/overview'));
+      final l = _m(await api.authed('GET', 'qbank/submissions'));
+      _period = '${o['session']}, ${o['term']}';
+      _subjects = _l(o['subjects']);
+      _batches = _l(l['items']);
+    } catch (e) {
+      _error = campusMsg(e, 'Could not load your question batches.');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _open(int id) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => QbBatchScreen(id: id)));
+    if (mounted) _load();
+  }
+
+  Future<void> _create() async {
+    final r = await showAppSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _NewBatchSheet(subjects: _subjects),
+    );
+    if (r == null) return;
+    try {
+      final res = _m(await ref.read(appProvider.notifier).authed('POST', 'qbank/submissions', body: r));
+      if (mounted) await _open((res['id'] as num).toInt());
+    } catch (e) {
+      if (mounted) _snack(context, campusMsg(e, 'Could not start the batch.'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: EdgeInsets.zero, children: [
+          const RkHeader('Submit questions', subtitle: 'Write questions and send them to the admin'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_period.trim() != ',') Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('Tied to $_period', style: Theme.of(context).textTheme.bodySmall)),
+              RkButton('Start a new batch', icon: Icons.add, onPressed: _loading || _subjects.isEmpty ? null : _create),
+              if (!_loading && _subjects.isEmpty && _error == null)
+                const Padding(padding: EdgeInsets.only(top: 10), child: Text('You have no subjects assigned yet.')),
+              const SizedBox(height: 14),
+              if (_loading)
+                const Padding(padding: EdgeInsets.only(top: 30), child: Center(child: CircularProgressIndicator()))
+              else if (_error != null)
+                ErrorBox(_error!)
+              else if (_batches.isEmpty)
+                const RkEmpty('No batches yet.', icon: Icons.quiz)
+              else
+                for (final b in _batches) _batchCard(context, b, () => _open((b['id'] as num).toInt())),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _NewBatchSheet extends StatefulWidget {
+  final List<Map<String, dynamic>> subjects;
+  const _NewBatchSheet({required this.subjects});
+
+  @override
+  State<_NewBatchSheet> createState() => _NewBatchSheetState();
+}
+
+class _NewBatchSheetState extends State<_NewBatchSheet> {
+  int? _subject;
+  final _title = TextEditingController();
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const RkSheetTop(Icons.quiz, 'New batch'),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<int>(
+          value: _subject,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Class and subject'),
+          items: [for (final s in widget.subjects) DropdownMenuItem<int>(value: (s['id'] as num).toInt(), child: Text('${s['class']} - ${s['name']}', overflow: TextOverflow.ellipsis))],
+          onChanged: (v) => setState(() => _subject = v),
+        ),
+        const SizedBox(height: 12),
+        TextField(controller: _title, maxLength: 200, decoration: const InputDecoration(labelText: 'Title or topic (optional)')),
+        const SizedBox(height: 8),
+        RkButton('Start', icon: Icons.check, onPressed: _subject == null ? null : () => Navigator.pop(context, {'subject_id': _subject, 'title': _title.text.trim()})),
+      ]),
+    );
+  }
+}
+
+/// Admin side: batches waiting for review, approved and rejected, plus the AI switch for teachers.
+class ReviewQuestionsScreen extends ConsumerStatefulWidget {
+  const ReviewQuestionsScreen({super.key});
+
+  @override
+  ConsumerState<ReviewQuestionsScreen> createState() => _ReviewQuestionsState();
+}
+
+class _ReviewQuestionsState extends ConsumerState<ReviewQuestionsScreen> {
+  static const _tabs = ['pending', 'approved', 'rejected'];
+  int _tab = 0;
+  bool _loading = true, _teacherAi = true;
+  String? _error;
+  int _pending = 0;
+  List<Map<String, dynamic>> _batches = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final api = ref.read(appProvider.notifier);
+      final o = _m(await api.authed('GET', 'qbank/overview'));
+      _teacherAi = o['allow_teacher_ai'] != false;
+      _pending = (o['pending'] as num?)?.toInt() ?? 0;
+      final l = _m(await api.authed('GET', 'qbank/submissions', query: {'status': _tabs[_tab]}));
+      _batches = _l(l['items']);
+    } catch (e) {
+      _error = campusMsg(e, 'Could not load the questions.');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _setAi(bool v) async {
+    final old = _teacherAi;
+    setState(() => _teacherAi = v);
+    try {
+      await ref.read(appProvider.notifier).authed('POST', 'qbank/settings', body: {'allow_teacher_ai': v});
+    } catch (e) {
+      if (mounted) {
+        setState(() => _teacherAi = old);
+        _snack(context, campusMsg(e, 'Could not save. Please try again.'));
+      }
+    }
+  }
+
+  Future<void> _open(int id) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => QbBatchScreen(id: id)));
+    if (mounted) _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: EdgeInsets.zero, children: [
+          const RkHeader('Review questions', subtitle: 'Only approved questions reach the question bank'),
+          RkPillTabs(
+            labels: ['Waiting ($_pending)', 'Approved', 'Rejected'],
+            index: _tab,
+            onChanged: (i) {
+              setState(() => _tab = i);
+              _load();
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _teacherAi,
+                onChanged: _loading ? null : _setAi,
+                title: const Text('Teachers can use AI to make questions'),
+                subtitle: const Text('When off, teachers write questions by hand. You always keep AI.'),
+              ),
+              const SizedBox(height: 8),
+              if (_loading)
+                const Padding(padding: EdgeInsets.only(top: 30), child: Center(child: CircularProgressIndicator()))
+              else if (_error != null)
+                ErrorBox(_error!)
+              else if (_batches.isEmpty)
+                const RkEmpty('Nothing here.', icon: Icons.inbox)
+              else
+                for (final b in _batches) _batchCard(context, b, () => _open((b['id'] as num).toInt()), showTeacher: true),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One batch: its questions, and what the viewer can do (teacher: add, bulk add, remove, submit; admin: edit, approve, reject).
+class QbBatchScreen extends ConsumerStatefulWidget {
+  final int id;
+  const QbBatchScreen({super.key, required this.id});
+
+  @override
+  ConsumerState<QbBatchScreen> createState() => _QbBatchState();
+}
+
+class _QbBatchState extends ConsumerState<QbBatchScreen> {
+  bool _loading = true, _busy = false, _isAdmin = false;
+  String? _error;
+  Map<String, dynamic> _b = {};
+  List<Map<String, dynamic>> _items = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final api = ref.read(appProvider.notifier);
+      final o = _m(await api.authed('GET', 'qbank/overview'));
+      _isAdmin = o['is_admin'] == true;
+      final r = _m(await api.authed('GET', 'qbank/submission', query: {'id': '${widget.id}'}));
+      _b = _m(r['submission']);
+      _items = _l(r['items']);
+    } catch (e) {
+      _error = campusMsg(e, 'Could not load this batch.');
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<bool> _post(String path, Map<String, dynamic> body, String fallback) async {
+    setState(() => _busy = true);
+    try {
+      final res = await ref.read(appProvider.notifier).authed('POST', path, body: body);
+      final msg = res is Map && res['message'] != null ? '${res['message']}' : '';
+      if (msg.isNotEmpty && mounted) _snack(context, msg);
+      if (mounted) await _load();
+      if (mounted) setState(() => _busy = false);
+      return true;
+    } catch (e) {
+      if (mounted) {
+        _snack(context, campusMsg(e, fallback));
+        setState(() => _busy = false);
+      }
+      return false;
+    }
+  }
+
+  Future<void> _add() async {
+    final r = await showAppSheet<Map<String, dynamic>>(context: context, isScrollControlled: true, builder: (_) => const _ItemSheet(title: 'Add a question'));
+    if (r == null) return;
+    await _post('qbank/items', {'id': widget.id, 'act': 'add', ...r}, 'Could not add the question.');
+  }
+
+  Future<void> _edit(Map<String, dynamic> it) async {
+    final r = await showAppSheet<Map<String, dynamic>>(context: context, isScrollControlled: true, builder: (_) => _ItemSheet(title: 'Edit question', item: it));
+    if (r == null) return;
+    await _post('qbank/items', {'id': widget.id, 'act': 'save', 'item_id': it['id'], ...r}, 'Could not save the question.');
+  }
+
+  Future<void> _remove(Map<String, dynamic> it) async {
+    final ok = await rkConfirm(context, title: 'Remove this question?', text: 'It will be taken out of this batch.', action: 'Remove', icon: Icons.delete_outline, danger: true);
+    if (ok != true) return;
+    await _post('qbank/items', {'id': widget.id, 'act': 'delete', 'item_id': it['id']}, 'Could not remove the question.');
+  }
+
+  Future<void> _bulk() async {
+    final text = await showAppSheet<String>(context: context, isScrollControlled: true, builder: (_) => const _BulkSheet());
+    if (text == null) return;
+    setState(() => _busy = true);
+    try {
+      final res = _m(await ref.read(appProvider.notifier).authed('POST', 'qbank/items', body: {'id': widget.id, 'act': 'bulk', 'text': text}));
+      final skipped = ((res['skipped'] as List?) ?? const []).map((e) => '$e').toList();
+      if (mounted) {
+        _snack(context, '${res['added']} added${skipped.isEmpty ? '' : ', ${skipped.length} line(s) skipped'}');
+        if (skipped.isNotEmpty) {
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Lines skipped'),
+              content: SingleChildScrollView(child: Text(skipped.join('\n'))),
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+            ),
+          );
+        }
+      }
+      if (mounted) await _load();
+    } catch (e) {
+      if (mounted) _snack(context, campusMsg(e, 'Could not add the questions.'));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _submit() async {
+    final ok = await rkConfirm(context,
+        title: _isAdmin ? 'Add to the question bank?' : 'Send for review?',
+        text: _isAdmin ? 'These questions will be approved and saved into the question bank.' : 'You cannot change the questions while they wait for the admin.',
+        action: _isAdmin ? 'Add' : 'Send',
+        icon: Icons.send);
+    if (ok != true) return;
+    await _post('qbank/submit', {'id': widget.id}, 'Could not send the batch.');
+  }
+
+  Future<void> _approve() async {
+    final ok = await rkConfirm(context, title: 'Approve this batch?', text: 'The questions are saved into the question bank for their session and term.', action: 'Approve', icon: Icons.check_circle_outline);
+    if (ok != true) return;
+    await _post('qbank/review', {'id': widget.id, 'action': 'approve'}, 'Could not approve the batch.');
+  }
+
+  Future<void> _reject() async {
+    final c = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reject this batch'),
+        content: TextField(controller: c, maxLength: 500, maxLines: 3, decoration: const InputDecoration(labelText: 'Reason for the teacher')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Reject')),
+        ],
+      ),
+    );
+    c.dispose();
+    if (reason == null || reason.isEmpty) return;
+    await _post('qbank/review', {'id': widget.id, 'action': 'reject', 'reason': reason}, 'Could not reject the batch.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final editable = _b['editable'] == true;
+    final adminEdit = _b['admin_can_edit'] == true;
+    final status = '${_b['status'] ?? ''}';
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: EdgeInsets.zero, children: [
+          RkHeader('${_b['subject'] ?? 'Questions'}', subtitle: '${_b['class'] ?? ''}'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_loading)
+                const Padding(padding: EdgeInsets.only(top: 30), child: Center(child: CircularProgressIndicator()))
+              else if (_error != null)
+                ErrorBox(_error!)
+              else ...[
+                RkCard(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${_b['session']}, ${_b['term']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                        Text('${_items.length} questions${'${_b['teacher'] ?? ''}'.isEmpty ? '' : '  |  ${_b['teacher']}'}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                        if ('${_b['title'] ?? ''}'.isNotEmpty) Text('${_b['title']}', style: t.bodySmall),
+                      ]),
+                    ),
+                    RkPill(_statusLabel[status] ?? status, accentAt(_statusAccent(status))),
+                  ]),
+                ),
+                if (status == 'rejected' && '${_b['reject_reason'] ?? ''}'.isNotEmpty)
+                  Padding(padding: const EdgeInsets.only(bottom: 12), child: ErrorBox('Rejected: ${_b['reject_reason']}. Fix the batch and send it again.')),
+                if (editable)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(children: [
+                      Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _add, icon: const Icon(Icons.add), label: const Text('Add question'))),
+                      const SizedBox(width: 10),
+                      Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _bulk, icon: const Icon(Icons.playlist_add), label: const Text('Bulk add'))),
+                    ]),
+                  ),
+                if (_items.isEmpty) const RkEmpty('No questions yet.', icon: Icons.quiz),
+                for (var i = 0; i < _items.length; i++) _itemCard(context, i, _items[i], editable, adminEdit),
+                const SizedBox(height: 8),
+                if (editable && _items.isNotEmpty) RkButton(_isAdmin ? 'Add to question bank' : 'Submit for review', icon: Icons.send, busy: _busy, onPressed: _busy ? null : _submit),
+                if (adminEdit)
+                  Row(children: [
+                    Expanded(child: RkButton('Approve', icon: Icons.check, busy: _busy, onPressed: _busy ? null : _approve)),
+                    const SizedBox(width: 10),
+                    Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _reject, icon: const Icon(Icons.close), label: const Text('Reject'))),
+                  ]),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _itemCard(BuildContext context, int i, Map<String, dynamic> it, bool editable, bool adminEdit) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    Widget opt(String k, String key) => Text('$k. ${it[key]}',
+        style: t.bodyMedium?.copyWith(fontWeight: it['answer'] == k ? FontWeight.w800 : FontWeight.w400, color: it['answer'] == k ? cs.primary : null));
+    return RkCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text('${i + 1}. ${it['text']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
+          if (adminEdit) IconButton(visualDensity: VisualDensity.compact, onPressed: _busy ? null : () => _edit(it), icon: const Icon(Icons.edit, size: 20)),
+          if (editable || adminEdit) IconButton(visualDensity: VisualDensity.compact, onPressed: _busy ? null : () => _remove(it), icon: Icon(Icons.delete_outline, size: 20, color: cs.error)),
+        ]),
+        const SizedBox(height: 6),
+        opt('A', 'a'),
+        opt('B', 'b'),
+        opt('C', 'c'),
+        opt('D', 'd'),
+      ]),
+    );
+  }
+}
+
+class _ItemSheet extends StatefulWidget {
+  final String title;
+  final Map<String, dynamic>? item;
+  const _ItemSheet({required this.title, this.item});
+
+  @override
+  State<_ItemSheet> createState() => _ItemSheetState();
+}
+
+class _ItemSheetState extends State<_ItemSheet> {
+  late final _q = TextEditingController(text: '${widget.item?['text'] ?? ''}');
+  late final _a = TextEditingController(text: '${widget.item?['a'] ?? ''}');
+  late final _b = TextEditingController(text: '${widget.item?['b'] ?? ''}');
+  late final _c = TextEditingController(text: '${widget.item?['c'] ?? ''}');
+  late final _d = TextEditingController(text: '${widget.item?['d'] ?? ''}');
+  late String? _ans = widget.item == null ? null : '${widget.item!['answer']}';
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [_q, _a, _b, _c, _d]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    if ([_q, _a, _b, _c, _d].any((c) => c.text.trim().isEmpty) || _ans == null) {
+      setState(() => _error = 'The question, all four options and the correct answer are required.');
+      return;
+    }
+    Navigator.pop(context, {
+      'question_text': _q.text.trim(),
+      'option_a': _a.text.trim(),
+      'option_b': _b.text.trim(),
+      'option_c': _c.text.trim(),
+      'option_d': _d.text.trim(),
+      'correct_answer': _ans,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        RkSheetTop(Icons.quiz, widget.title),
+        const SizedBox(height: 12),
+        TextField(controller: _q, maxLines: 3, decoration: const InputDecoration(labelText: 'Question')),
+        const SizedBox(height: 10),
+        TextField(controller: _a, decoration: const InputDecoration(labelText: 'Option A')),
+        const SizedBox(height: 10),
+        TextField(controller: _b, decoration: const InputDecoration(labelText: 'Option B')),
+        const SizedBox(height: 10),
+        TextField(controller: _c, decoration: const InputDecoration(labelText: 'Option C')),
+        const SizedBox(height: 10),
+        TextField(controller: _d, decoration: const InputDecoration(labelText: 'Option D')),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          value: _ans,
+          decoration: const InputDecoration(labelText: 'Correct answer'),
+          items: [for (final k in ['A', 'B', 'C', 'D']) DropdownMenuItem<String>(value: k, child: Text(k))],
+          onChanged: (v) => setState(() => _ans = v),
+        ),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: ErrorBox(_error!)),
+        const SizedBox(height: 12),
+        RkButton('Save', icon: Icons.check, onPressed: _save),
+      ]),
+    );
+  }
+}
+
+class _BulkSheet extends StatefulWidget {
+  const _BulkSheet();
+
+  @override
+  State<_BulkSheet> createState() => _BulkSheetState();
+}
+
+class _BulkSheetState extends State<_BulkSheet> {
+  final _t = TextEditingController();
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const RkSheetTop(Icons.playlist_add, 'Bulk add'),
+        const SizedBox(height: 8),
+        Text('One question per line:\nquestion | A | B | C | D | answer\nA tab or a comma also works as the separator, so you can paste rows from a spreadsheet.',
+            style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _t,
+          minLines: 6,
+          maxLines: 12,
+          decoration: const InputDecoration(hintText: 'Which gas do plants take in? | Oxygen | Carbon dioxide | Nitrogen | Hydrogen | B'),
+        ),
+        const SizedBox(height: 12),
+        RkButton('Add questions', icon: Icons.playlist_add, onPressed: () => Navigator.pop(context, _t.text)),
+      ]),
+    );
+  }
+}

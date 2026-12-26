@@ -60,6 +60,7 @@ import 'students_records_screen.dart';
 import 'attendance_tools_screens.dart';
 import 'payroll_hub_screen.dart';
 import 'ai_exam_screen.dart';
+import 'qbank_screens.dart';
 import 'question_bank_screen.dart';
 import 'cbt_screens.dart';
 import 'hostel_screens.dart';
@@ -205,6 +206,8 @@ final List<Hub> adminHubs = [
     HubCard('Archived reports', 'Report cards saved earlier, as PDF', Icons.archive, () => const ArchivedReportsScreen()),
     HubCard('AI exam generator', 'Make objective, theory or mixed exams with answers', Icons.auto_awesome, () => const AiExamScreen()),
     HubCard('Question bank', 'Saved AI exams: view, print or delete', Icons.history, () => const QuestionBankScreen()),
+    HubCard('Review questions', 'Approve questions written by teachers', Icons.rule, () => const ReviewQuestionsScreen()),
+    HubCard('Submit questions', 'Write questions yourself and add them to the bank', Icons.edit_note, () => const SubmitQuestionsScreen()),
     HubCard('CBT exams', 'Create exams and add questions', Icons.computer, () => const CbtExamsScreen()),
     HubCard('CBT schedule', 'Exam dates, times and availability', Icons.event, () => const CbtScheduleScreen()),
   ]),

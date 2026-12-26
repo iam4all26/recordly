@@ -14,6 +14,7 @@ import 'fees_screen.dart';
 import 'ai_exam_screen.dart';
 import 'lessons_screen.dart';
 import 'library_screens.dart';
+import 'qbank_screens.dart';
 import 'question_bank_screen.dart';
 import 'my_loans_screen.dart';
 import 'scheme_screens.dart';
@@ -87,6 +88,7 @@ List<_Tile> _tilesFor(Profile p) {
     _Tile('lessons.view', 'Lessons', Icons.menu_book),
     _Tile('lessons.view', 'AI exam generator', Icons.auto_awesome),
     _Tile('lessons.view', 'Question bank', Icons.history),
+    _Tile('lessons.view', 'Submit questions', Icons.edit_note),
     _Tile('exams.take', 'Exams', Icons.quiz),
     _Tile('exams.manage', 'Manage exams', Icons.rule),
     _Tile('fees.collect', 'Collect fees', Icons.payments),
@@ -117,7 +119,7 @@ List<_Tile> _tilesFor(Profile p) {
   final staffAcct = p.type == 'staff';
   // admins review leave on the website, so they do not get the request tile
   return all
-      .where((t) => (t.cap.isEmpty ? (p.type == 'staff' || t.label == 'School calendar') : p.can(t.cap)) && !(t.label == 'School calendar' && p.isAdmin) && !(t.cap == 'leave.request' && p.isAdmin) && !(t.label == 'My loans' && p.isAdmin) && !((t.label == 'AI exam generator' || t.label == 'Question bank') && !p.roles.any(const {'head_teacher', 'teacher'}.contains)) && !(t.label == 'Scheme of work' && !p.roles.any(const {'admin', 'head_teacher', 'teacher', 'ict_officer'}.contains)) && _screenFor(t, staffAcct) != null && seen.add(t.label))
+      .where((t) => (t.cap.isEmpty ? (p.type == 'staff' || t.label == 'School calendar') : p.can(t.cap)) && !(t.label == 'School calendar' && p.isAdmin) && !(t.cap == 'leave.request' && p.isAdmin) && !(t.label == 'My loans' && p.isAdmin) && !((t.label == 'AI exam generator' || t.label == 'Question bank' || t.label == 'Submit questions') && !p.roles.any(const {'head_teacher', 'teacher'}.contains)) && !(t.label == 'Scheme of work' && !p.roles.any(const {'admin', 'head_teacher', 'teacher', 'ict_officer'}.contains)) && _screenFor(t, staffAcct) != null && seen.add(t.label))
       .toList();
 }
 
@@ -133,6 +135,7 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
   if (tile.label == 'Scheme of work') return const SchemeScreen();
   if (tile.label == 'AI exam generator') return const AiExamScreen();
   if (tile.label == 'Question bank') return const QuestionBankScreen();
+  if (tile.label == 'Submit questions') return const SubmitQuestionsScreen();
   switch (tile.cap) {
     case 'lessons.view':
       return const LessonsScreen();
