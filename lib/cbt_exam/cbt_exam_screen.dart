@@ -301,6 +301,60 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
   }
 
+  void _next() {
+    final list = _current;
+    setState(() {
+      if (_index < list.length - 1) {
+        _index++;
+      } else if (_subject < _subjects.length - 1) {
+        _subject++;
+        _index = 0;
+      }
+    });
+  }
+
+  void _prev() {
+    setState(() {
+      if (_index > 0) {
+        _index--;
+      } else if (_subject > 0) {
+        _subject--;
+        _index = _current.length - 1;
+      }
+    });
+  }
+
+  /// Keyboard (tablets with a keyboard): N / right arrow next, P / left arrow previous, A to D (or 1 to 4) answer, S submit.
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent || _submitting || _done || !_started) return KeyEventResult.ignored;
+    final hw = HardwareKeyboard.instance;
+    if (hw.isControlPressed || hw.isAltPressed || hw.isMetaPressed) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    final list = _current;
+    if (k == LogicalKeyboardKey.keyN || k == LogicalKeyboardKey.arrowRight) {
+      _next();
+    } else if (k == LogicalKeyboardKey.keyP || k == LogicalKeyboardKey.arrowLeft) {
+      _prev();
+    } else if (k == LogicalKeyboardKey.keyS) {
+      _submit();
+    } else {
+      const keys = {
+        'A': [LogicalKeyboardKey.keyA, LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1],
+        'B': [LogicalKeyboardKey.keyB, LogicalKeyboardKey.digit2, LogicalKeyboardKey.numpad2],
+        'C': [LogicalKeyboardKey.keyC, LogicalKeyboardKey.digit3, LogicalKeyboardKey.numpad3],
+        'D': [LogicalKeyboardKey.keyD, LogicalKeyboardKey.digit4, LogicalKeyboardKey.numpad4],
+      };
+      for (final en in keys.entries) {
+        if (en.value.contains(k)) {
+          if (list.isNotEmpty && _index < list.length) _pick((list[_index]['id'] as num).toInt(), en.key);
+          return KeyEventResult.handled;
+        }
+      }
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
   void _navigator() {
     final list = _current;
     showModalBottomSheet<void>(
@@ -396,7 +450,10 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     final left = _left;
     final low = left <= 300;
     final lastOfAll = _subject == _subjects.length - 1 && _index == list.length - 1;
-    return Scaffold(
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: Scaffold(
       body: SafeArea(
         child: Column(children: [
           Padding(
@@ -486,37 +543,55 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
               padding: const EdgeInsets.only(bottom: 4),
               child: Text('Saving your answers...', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             ),
+          if (MediaQuery.of(context).size.width >= 600)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('Keyboard: A to D answer  |  N next  |  P previous  |  S submit', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            child: Row(children: [
-              OutlinedButton(onPressed: _index > 0 ? () => setState(() => _index--) : null, child: const Icon(Icons.chevron_left)),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(onPressed: _navigator, icon: const Icon(Icons.grid_view, size: 18), label: const Text('All')),
-              const Spacer(),
-              if (lastOfAll || _submitting)
-                FilledButton.icon(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                    onPressed: (_index > 0 || _subject > 0) ? _prev : null,
+                    icon: const Icon(Icons.chevron_left, size: 20),
+                    label: const Text('Prev (P)', maxLines: 1),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                    onPressed: _navigator,
+                    icon: const Icon(Icons.grid_view, size: 18),
+                    label: const Text('All', maxLines: 1),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                    onPressed: lastOfAll ? null : _next,
+                    child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Flexible(child: Text('Next (N)', maxLines: 1, overflow: TextOverflow.ellipsis)), SizedBox(width: 4), Icon(Icons.chevron_right, size: 20)]),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                   onPressed: _submitting ? null : () => _submit(),
                   icon: _submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
-                  label: const Text('Submit'),
-                )
-              else ...[
-                TextButton(onPressed: () => _submit(), child: const Text('Submit')),
-                const SizedBox(width: 4),
-                FilledButton(
-                  onPressed: () => setState(() {
-                    if (_index < list.length - 1) {
-                      _index++;
-                    } else if (_subject < _subjects.length - 1) {
-                      _subject++;
-                      _index = 0;
-                    }
-                  }),
-                  child: const Icon(Icons.chevron_right),
+                  label: const Text('Submit (S)'),
                 ),
-              ],
+              ),
             ]),
           ),
         ]),
+      ),
       ),
     );
   }
