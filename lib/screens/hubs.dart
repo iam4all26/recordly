@@ -60,6 +60,7 @@ import 'students_records_screen.dart';
 import 'attendance_tools_screens.dart';
 import 'payroll_hub_screen.dart';
 import 'ai_exam_screen.dart';
+import 'badges.dart';
 import 'qbank_screens.dart';
 import 'question_bank_screen.dart';
 import 'cbt_screens.dart';
@@ -236,7 +237,8 @@ void openHubCard(BuildContext context, HubCard c) {
       ..showSnackBar(SnackBar(content: Text('${c.title} is coming soon.')));
     return;
   }
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => b()));
+  markBadgeSeen(context, c.title);
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => b())).then((_) => refreshBadges(context));
 }
 
 /// The hubs section of the admin home: school overview, a search box, the hub cards and school settings.
@@ -329,11 +331,15 @@ class _AdminHubsState extends State<AdminHubs> {
           for (var i = 0; i < adminHubs.length; i++)
             (
               1,
-              _GridTile(
-                icon: adminHubs[i].icon,
-                title: adminHubs[i].title,
-                color: accentAt(i + 1),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HubScreen(hub: adminHubs[i], color: accentAt(i + 1)))),
+              BadgeFor(
+                group: 'hubs',
+                name: adminHubs[i].title,
+                child: _GridTile(
+                  icon: adminHubs[i].icon,
+                  title: adminHubs[i].title,
+                  color: accentAt(i + 1),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HubScreen(hub: adminHubs[i], color: accentAt(i + 1)))).then((_) => refreshBadges(context)),
+                ),
               ),
             ),
           (
@@ -582,7 +588,10 @@ class HubScreen extends ConsumerWidget {
       final tint = i == 0 ? cs.primary : accentAt(i);
       return Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Opacity(
+        child: BadgeFor(
+          group: 'items',
+          name: c.title,
+          child: Opacity(
           opacity: c.ready ? 1 : 0.6,
           child: Card(
             margin: EdgeInsets.zero,
@@ -613,6 +622,7 @@ class HubScreen extends ConsumerWidget {
               ),
             ),
           ),
+        ),
         ),
       );
     }

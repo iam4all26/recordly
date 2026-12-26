@@ -14,6 +14,7 @@ import 'fees_screen.dart';
 import 'ai_exam_screen.dart';
 import 'lessons_screen.dart';
 import 'library_screens.dart';
+import 'badges.dart';
 import 'qbank_screens.dart';
 import 'question_bank_screen.dart';
 import 'my_loans_screen.dart';
@@ -178,7 +179,8 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
 void _openTile(BuildContext context, _Tile tile, bool isStaff) {
   final screen = _screenFor(tile, isStaff);
   if (screen != null) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    markBadgeSeen(context, tile.label);
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)).then((_) => refreshBadges(context));
     return;
   }
   ScaffoldMessenger.of(context)
@@ -723,7 +725,7 @@ class _QuickAction extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(children: [
-          ColorTile(tile.icon, color: color, size: 58),
+          BadgeFor(group: 'items', name: tile.label, child: ColorTile(tile.icon, color: color, size: 58)),
           const SizedBox(height: 6),
           _FixedLabel(
             _shortLabels[tile.cap] ?? tile.label,
@@ -755,7 +757,7 @@ class _TileCard extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                ColorTile(tile.icon, color: color, size: 40),
+                BadgeFor(group: 'items', name: tile.label, child: ColorTile(tile.icon, color: color, size: 40)),
                 const SizedBox(height: 6),
                 _FixedLabel(
                   tile.label,
