@@ -68,7 +68,7 @@ class _SubmitQuestionsState extends ConsumerState<SubmitQuestionsScreen> {
     try {
       final api = ref.read(appProvider.notifier);
       final o = _m(await api.authed('GET', 'qbank/overview'));
-      final l = _m(await api.authed('GET', 'qbank/submissions'));
+      final l = _m(await api.authed('GET', 'qbank/submissions', query: {'mine': '1'}));
       _period = '${o['session']}, ${o['term']}';
       _subjects = _l(o['subjects']);
       _batches = _l(l['items']);
