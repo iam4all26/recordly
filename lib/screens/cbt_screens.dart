@@ -88,7 +88,7 @@ Future<String?> cbtPickSchedule(BuildContext context, WidgetRef ref, Map<String,
   final cur = exam['scheduled'] == true ? parse(exam['start_date']) : null;
   final startDay = await showDatePicker(
     context: context,
-    helpText: 'Exam day',
+    helpText: 'Start date',
     initialDate: cur ?? now,
     firstDate: DateTime(now.year - 1),
     lastDate: DateTime(now.year + 3),
@@ -97,6 +97,15 @@ Future<String?> cbtPickSchedule(BuildContext context, WidgetRef ref, Map<String,
   final startT = await showTimePicker(context: context, helpText: 'Opens at', initialTime: cur != null ? TimeOfDay.fromDateTime(cur) : const TimeOfDay(hour: 9, minute: 0));
   if (startT == null || !context.mounted) return null;
   final curEnd = exam['scheduled'] == true ? parse(exam['end_date']) : null;
+  final startOnly = DateTime(startDay.year, startDay.month, startDay.day);
+  final endDay = await showDatePicker(
+    context: context,
+    helpText: 'End date',
+    initialDate: curEnd != null && !DateTime(curEnd.year, curEnd.month, curEnd.day).isBefore(startOnly) ? curEnd : startOnly,
+    firstDate: startOnly,
+    lastDate: DateTime(now.year + 3),
+  );
+  if (endDay == null || !context.mounted) return null;
   final endT = await showTimePicker(
     context: context,
     helpText: 'Closes at',
@@ -104,8 +113,8 @@ Future<String?> cbtPickSchedule(BuildContext context, WidgetRef ref, Map<String,
   );
   if (endT == null) return null;
   final start = DateTime(startDay.year, startDay.month, startDay.day, startT.hour, startT.minute);
-  final end = DateTime(startDay.year, startDay.month, startDay.day, endT.hour, endT.minute);
-  if (!end.isAfter(start)) return 'End time must be after Start time.';
+  final end = DateTime(endDay.year, endDay.month, endDay.day, endT.hour, endT.minute);
+  if (!end.isAfter(start)) return 'The end must be after the start.';
   try {
     final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('POST', 'cbt/schedule', body: {
       'exam_id': exam['id'],
@@ -260,13 +269,16 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
             style: TextStyle(fontWeight: FontWeight.w700, color: full ? Colors.green.shade700 : cs.onSurface)),
         if (e['scheduled'] == true) ...[
           const SizedBox(height: 4),
-          Text('${_cbtWhen(e['start_date'])}  to  ${_cbtWhen(e['end_date']).split(', ').last}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+          Text('${_cbtWhen(e['start_date'])}  to  ${_cbtWhen(e['end_date'])}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
         ],
         const SizedBox(height: 6),
         Row(children: [
-          TextButton.icon(onPressed: () => _schedule(e), icon: const Icon(Icons.event, size: 18), label: Text(e['scheduled'] == true ? 'Reschedule' : 'Schedule')),
-          if (e['locked'] != true) TextButton.icon(onPressed: () => _edit(e), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit')),
-          const Spacer(),
+          Expanded(
+            child: Wrap(children: [
+              TextButton.icon(onPressed: () => _schedule(e), icon: const Icon(Icons.event, size: 18), label: Text(e['scheduled'] == true ? 'Reschedule' : 'Set start and end')),
+              if (e['locked'] != true) TextButton.icon(onPressed: () => _edit(e), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit')),
+            ]),
+          ),
           IconButton(onPressed: () => _delete(e), icon: Icon(Icons.delete_outline, color: Colors.red.shade700)),
         ]),
       ],
@@ -806,7 +818,7 @@ class _CbtScheduleScreenState extends ConsumerState<CbtScheduleScreen> {
         Icon(sched ? Icons.event_available : Icons.event_busy, size: 16, color: sched ? Colors.green.shade700 : Colors.orange.shade800),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(sched ? '${_cbtWhen(e['start_date'])}  to  ${_cbtWhen(e['end_date']).split(', ').last}' : 'Tap to set the date and time',
+          child: Text(sched ? '${_cbtWhen(e['start_date'])}  to  ${_cbtWhen(e['end_date'])}' : 'Tap to set the date and time',
               style: TextStyle(fontWeight: FontWeight.w600, color: sched ? cs.onSurface : Colors.orange.shade800)),
         ),
       ]),
