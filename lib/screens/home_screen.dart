@@ -73,7 +73,7 @@ class _Tile {
 
 /// The home menu is built from the capabilities the server returns.
 /// Labels differ a little by account type; the order here is the order shown.
-List<_Tile> _tilesFor(Profile p) {
+List<_Tile> _tilesFor(Profile p, {bool aiOff = false}) {
   final all = <_Tile>[
     _Tile('admin.overview', 'School overview', Icons.dashboard),
     _Tile('settings.manage', 'School settings', Icons.settings_applications),
@@ -120,7 +120,7 @@ List<_Tile> _tilesFor(Profile p) {
   final staffAcct = p.type == 'staff';
   // admins review leave on the website, so they do not get the request tile
   return all
-      .where((t) => (t.cap.isEmpty ? (p.type == 'staff' || t.label == 'School calendar') : p.can(t.cap)) && !(t.label == 'School calendar' && p.isAdmin) && !(t.cap == 'leave.request' && p.isAdmin) && !(t.label == 'My loans' && p.isAdmin) && !((t.label == 'AI exam generator' || t.label == 'Question bank' || t.label == 'Submit questions') && !p.roles.any(const {'head_teacher', 'teacher'}.contains)) && !(t.label == 'Scheme of work' && !p.roles.any(const {'admin', 'head_teacher', 'teacher', 'ict_officer'}.contains)) && _screenFor(t, staffAcct) != null && seen.add(t.label))
+      .where((t) => (t.cap.isEmpty ? (p.type == 'staff' || t.label == 'School calendar') : p.can(t.cap)) && !(t.label == 'School calendar' && p.isAdmin) && !(t.cap == 'leave.request' && p.isAdmin) && !(t.label == 'My loans' && p.isAdmin) && !(aiOff && !p.isAdmin && t.label == 'AI exam generator') && !((t.label == 'AI exam generator' || t.label == 'Question bank' || t.label == 'Submit questions') && !p.roles.any(const {'head_teacher', 'teacher'}.contains)) && !(t.label == 'Scheme of work' && !p.roles.any(const {'admin', 'head_teacher', 'teacher', 'ict_officer'}.contains)) && _screenFor(t, staffAcct) != null && seen.add(t.label))
       .toList();
 }
 
@@ -287,7 +287,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final isStaff = profile.type == 'staff';
-    final tiles = _tilesFor(profile);
+    final aiOff = ((ref.watch(badgesProvider).valueOrNull?['flags']) is Map) && (ref.watch(badgesProvider).valueOrNull!['flags'] as Map)['ai_allowed'] == false;
+    final tiles = _tilesFor(profile, aiOff: aiOff);
     final shortcuts = _shortcutsFor(profile, tiles, isStaff);
 
     // Bar: Home, then feature shortcuts (they open the screen), then More.
