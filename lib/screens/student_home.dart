@@ -99,7 +99,11 @@ class StudentHome extends ConsumerWidget {
             ]),
           ),
           const SectionTitle('My school'),
-          link(Icons.quiz, 5, 'CBT exams', 'Take your computer-based tests', () => open(const CbtExamListScreen())),
+          if (ref.watch(cbtCardProvider).maybeWhen(data: (v) => v, orElse: () => false))
+            link(Icons.quiz, 5, 'CBT exams', 'Take your computer-based tests', () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CbtExamListScreen()));
+              ref.invalidate(cbtCardProvider);
+            }),
           link(Icons.payments, 2, 'School fees', balance > 0 ? 'Pay ${naira(balance)} online or by bank transfer' : 'Fee for this term', () => open(ParentFeesScreen(studentId: id, name: name))),
           link(Icons.description, 5, 'Results', 'Report sheets for each term', () => open(ParentResultsScreen(studentId: id))),
           link(Icons.fact_check, 4, 'Attendance', 'Days present, late and absent', () => open(ParentAttendanceScreen(studentId: id))),

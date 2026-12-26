@@ -5,6 +5,16 @@ import '../screens/rk_kit.dart' show RkCard, RkPill, RkTile, RkEmpty;
 import '../screens/widgets.dart';
 import 'cbt_exam_screen.dart';
 
+/// Whether the student's home shows the CBT row: only when an exam is open, coming up or already started.
+final cbtCardProvider = FutureProvider.autoDispose<bool>((ref) async {
+  try {
+    final d = await ref.read(appProvider.notifier).authed('GET', 'student/cbt');
+    return d is Map && d['show_card'] == true;
+  } catch (_) {
+    return false;
+  }
+});
+
 /// The student's CBT exams: what is open now, what is coming, what is finished.
 class CbtExamListScreen extends ConsumerStatefulWidget {
   const CbtExamListScreen({super.key});
