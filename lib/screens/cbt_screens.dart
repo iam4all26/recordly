@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import '../cbt_exam/cbt_monitor_screen.dart';
 import 'widgets.dart';
 
 /// Standard header: back tile, title, subtitle and a large faint icon.
@@ -276,6 +277,7 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
           Expanded(
             child: Wrap(children: [
               TextButton.icon(onPressed: () => _schedule(e), icon: const Icon(Icons.event, size: 18), label: Text(e['scheduled'] == true ? 'Reschedule' : 'Set start and end')),
+              if (e['scheduled'] == true) TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CbtMonitorScreen(examId: (e['id'] as num).toInt(), title: '${e['title']}'))), icon: const Icon(Icons.monitor_heart_outlined, size: 18), label: const Text('Monitor')),
               if (e['locked'] != true) TextButton.icon(onPressed: () => _edit(e), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit')),
             ]),
           ),
