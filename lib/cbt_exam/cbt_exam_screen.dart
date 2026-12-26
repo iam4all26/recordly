@@ -1,0 +1,553 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/api.dart';
+import '../core/state.dart';
+import '../screens/widgets.dart';
+
+/// Question text from the website can hold simple HTML (line breaks, entities). Show it as plain text.
+String _plain(String s) {
+  return s
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'</p>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<[^>]*>'), '')
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#039;', "'")
+      .replaceAll('&amp;', '&')
+      .trim();
+}
+
+/// The exam itself. The server keeps the clock and the warning count; this screen only shows the paper and sends answers.
+/// Rules while it is open: Back does nothing, the screen stays awake and full, and leaving the app for 3 seconds or more counts as a warning.
+class CbtExamScreen extends ConsumerStatefulWidget {
+  final int examId;
+  final String title;
+  final int maxWarnings;
+  final bool autoSubmit;
+  const CbtExamScreen({super.key, required this.examId, required this.title, this.maxWarnings = 3, this.autoSubmit = true});
+  @override
+  ConsumerState<CbtExamScreen> createState() => _CbtExamScreenState();
+}
+
+class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindingObserver {
+  static const _grace = Duration(seconds: 3);
+
+  bool _loading = true;
+  String? _error;
+  bool _started = false; // instructions accepted
+  bool _done = false;
+  Map<String, dynamic>? _result; // null when the school hides results
+  bool _starting = false;
+
+  List<Map<String, dynamic>> _subjects = [];
+  List<Map<String, dynamic>> _questions = [];
+  final Map<int, String> _answers = {};
+  final Map<int, String> _pending = {}; // not yet confirmed by the server
+  int _subject = 0; // index into _subjects
+  int _index = 0; // index inside the subject's questions
+  int _warnings = 0;
+  int _maxWarnings = 3;
+
+  // clock: seconds left at the moment the server told us, counted down with a Stopwatch (changing the phone clock does nothing)
+  int _serverLeft = 0;
+  final Stopwatch _since = Stopwatch();
+  Timer? _tick;
+  Timer? _flushTimer;
+  bool _flushing = false;
+  bool _submitting = false;
+  DateTime? _leftAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _maxWarnings = widget.maxWarnings;
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tick?.cancel();
+    _flushTimer?.cancel();
+    _unlockScreen();
+    super.dispose();
+  }
+
+  int get _left => (_serverLeft - _since.elapsed.inSeconds).clamp(0, 1 << 30).toInt();
+
+  void _lockScreen() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  void _unlockScreen() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+
+  void _syncState(Map d) {
+    if (d['remaining_seconds'] != null) {
+      _serverLeft = (d['remaining_seconds'] as num).toInt();
+      _since
+        ..reset()
+        ..start();
+    }
+    if (d['warnings'] != null) _warnings = (d['warnings'] as num).toInt();
+    if (d['max_warnings'] != null) _maxWarnings = (d['max_warnings'] as num).toInt();
+  }
+
+  Future<dynamic> _call(String path, Map<String, dynamic> body) => ref.read(appProvider.notifier).authed('POST', 'student/cbt/$path', body: body);
+
+  Future<void> _load() async {
+    // Only fetches the paper when the student taps Start (so reading the instructions does not start the clock).
+    setState(() {
+      _loading = false;
+    });
+  }
+
+  Future<void> _begin() async {
+    setState(() {
+      _starting = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await _call('start', {'exam_id': widget.examId}) as Map);
+      if (!mounted) return;
+      if (d['submitted'] == true) {
+        setState(() {
+          _done = true;
+          _result = d['result'] is Map ? Map<String, dynamic>.from(d['result'] as Map) : null;
+          _starting = false;
+        });
+        return;
+      }
+      _syncState(d);
+      _subjects = ((d['subjects'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      _questions = ((d['questions'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final a = (d['answers'] as Map?) ?? const {};
+      _answers
+        ..clear()
+        ..addAll({for (final k in a.keys) int.parse('$k'): '${a[k]}'});
+      _subject = 0;
+      _index = 0;
+      _lockScreen();
+      _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
+      setState(() {
+        _started = true;
+        _starting = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is ApiException ? e.message : 'Could not start the exam. Check your connection and try again.';
+        _starting = false;
+      });
+    }
+  }
+
+  int _tickCount = 0;
+  void _onTick() {
+    if (!mounted || _done) return;
+    _tickCount++;
+    if (_left <= 0 && !_submitting) {
+      _submit(auto: true);
+      return;
+    }
+    // retry unsent answers every 5 seconds
+    if (_pending.isNotEmpty && _tickCount % 5 == 0) _flush();
+    setState(() {});
+  }
+
+  List<Map<String, dynamic>> get _current {
+    if (_subjects.isEmpty) return _questions;
+    final id = (_subjects[_subject]['id'] as num).toInt();
+    return _questions.where((q) => (q['subject_id'] as num).toInt() == id).toList();
+  }
+
+  void _pick(int qid, String opt) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _answers[qid] = opt;
+      _pending[qid] = opt;
+    });
+    _flushTimer?.cancel();
+    _flushTimer = Timer(const Duration(milliseconds: 400), _flush);
+  }
+
+  /// Sends the answers waiting in the queue. Anything that fails stays in the queue for the next try.
+  Future<bool> _flush() async {
+    if (_flushing || _pending.isEmpty) return _pending.isEmpty;
+    _flushing = true;
+    final batch = Map<int, String>.from(_pending);
+    try {
+      final d = Map<String, dynamic>.from(await _call('answer', {
+        'exam_id': widget.examId,
+        'answers': [for (final e in batch.entries) {'question_id': e.key, 'selected': e.value}],
+      }) as Map);
+      batch.forEach((k, v) {
+        if (_pending[k] == v) _pending.remove(k);
+      });
+      if (d['submitted'] == true && mounted && !_done) {
+        await _finish(d);
+      } else if (mounted) {
+        _syncState(d);
+      }
+    } catch (_) {
+      // stays in _pending
+    } finally {
+      _flushing = false;
+    }
+    return _pending.isEmpty;
+  }
+
+  Future<void> _finish(Map d) async {
+    _tick?.cancel();
+    _flushTimer?.cancel();
+    _unlockScreen();
+    if (!mounted) return;
+    setState(() {
+      _done = true;
+      _result = d['result'] is Map ? Map<String, dynamic>.from(d['result'] as Map) : null;
+    });
+  }
+
+  Future<void> _submit({bool auto = false}) async {
+    if (_submitting || _done) return;
+    if (!auto) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Submit exam?'),
+          content: Text('You answered ${_answers.length} of ${_questions.length} questions. You cannot change your answers after you submit.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep working')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Submit')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    setState(() => _submitting = true);
+    // answers first; if the phone is offline the exam is not submitted and the student is told
+    for (var i = 0; i < 3 && _pending.isNotEmpty; i++) {
+      await _flush();
+      if (_pending.isNotEmpty) await Future.delayed(const Duration(seconds: 1));
+    }
+    if (_pending.isNotEmpty && !auto) {
+      if (mounted) {
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your answers could not be sent. Check your connection and try Submit again.')));
+      }
+      return;
+    }
+    try {
+      final d = Map<String, dynamic>.from(await _call('submit', {'exam_id': widget.examId}) as Map);
+      await _finish(d);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'Could not submit. Check your connection and try again.')));
+      }
+    }
+  }
+
+  // ---- leaving the app counts as a warning ----
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_started || _done) return;
+    if (state == AppLifecycleState.paused) {
+      _leftAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed && _leftAt != null) {
+      final away = DateTime.now().difference(_leftAt!);
+      _leftAt = null;
+      _lockScreen();
+      if (away >= _grace) _warn();
+    }
+  }
+
+  Future<void> _warn() async {
+    try {
+      final d = Map<String, dynamic>.from(await _call('warning', {'exam_id': widget.examId}) as Map);
+      if (!mounted) return;
+      _syncState(d);
+      if (d['submitted'] == true) {
+        await _finish(d);
+        return;
+      }
+      setState(() {});
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (c) => AlertDialog(
+          icon: const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 40),
+          title: Text('Warning $_warnings of $_maxWarnings'),
+          content: Text(widget.autoSubmit
+              ? 'You left the exam screen. If you do this again, your exam will be submitted automatically when you reach $_maxWarnings warnings.'
+              : 'You left the exam screen. This has been recorded and your teacher can see it.'),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Back to exam'))],
+        ),
+      );
+    } catch (_) {
+      // offline: the warning could not be sent. It is not lost on purpose, but the server cannot count it.
+    }
+  }
+
+  String _clock(int s) {
+    final h = s ~/ 3600, m = (s % 3600) ~/ 60, x = s % 60;
+    final mm = m.toString().padLeft(2, '0'), ss = x.toString().padLeft(2, '0');
+    return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
+  }
+
+  void _navigator() {
+    final list = _current;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Questions', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < list.length; i++)
+                InkWell(
+                  onTap: () {
+                    Navigator.pop(c);
+                    setState(() => _index = i);
+                  },
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _answers.containsKey((list[i]['id'] as num).toInt()) ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                      border: Border.all(color: i == _index ? Colors.orange : Theme.of(context).colorScheme.outline, width: i == _index ? 2.5 : 1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w700, color: _answers.containsKey((list[i]['id'] as num).toInt()) ? Theme.of(context).colorScheme.onPrimary : null)),
+                  ),
+                ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_done) return _doneView();
+    if (!_started) return _instructions();
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You cannot leave during the exam. Use Submit when you are finished.')));
+        }
+      },
+      child: _paper(),
+    );
+  }
+
+  Widget _instructions() {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        Text('Before you start', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        for (final line in [
+          'The timer starts when you tap Start and keeps running even if you close the app.',
+          'Your answers are saved as you pick them.',
+          'The Back button does nothing during the exam. Use Submit when you are done.',
+          'Leaving the app for 3 seconds or more counts as a warning. ${widget.autoSubmit ? 'At ${widget.maxWarnings} warnings your exam is submitted automatically.' : 'Your teacher can see every warning.'}',
+          'You can close the app by mistake and come back to continue. Your time keeps counting.',
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.check_circle_outline, size: 20, color: cs.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text(line, style: t.bodyMedium)),
+            ]),
+          ),
+        if (_error != null) ErrorBox(_error!),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _starting ? null : _begin,
+          icon: _starting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
+          label: const Text('Start exam'),
+        ),
+      ]),
+    );
+  }
+
+  Widget _paper() {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final list = _current;
+    if (_index >= list.length) _index = list.isEmpty ? 0 : list.length - 1;
+    final q = list.isEmpty ? null : list[_index];
+    final qid = q == null ? 0 : (q['id'] as num).toInt();
+    final left = _left;
+    final low = left <= 300;
+    final lastOfAll = _subject == _subjects.length - 1 && _index == list.length - 1;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+            child: Row(children: [
+              Expanded(child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(color: (low ? cs.error : cs.primary).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.timer_outlined, size: 18, color: low ? cs.error : cs.primary),
+                  const SizedBox(width: 6),
+                  Text(_clock(left), style: TextStyle(fontWeight: FontWeight.w800, color: low ? cs.error : cs.primary)),
+                ]),
+              ),
+            ]),
+          ),
+          if (_subjects.length > 1)
+            SizedBox(
+              height: 46,
+              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+                for (var i = 0; i < _subjects.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text('${_subjects[i]['name']}'),
+                      selected: i == _subject,
+                      onSelected: (_) => setState(() {
+                        _subject = i;
+                        _index = 0;
+                      }),
+                    ),
+                  ),
+              ]),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Row(children: [
+              Text('Question ${list.isEmpty ? 0 : _index + 1} of ${list.length}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              const Spacer(),
+              Text('Answered ${_answers.length}/${_questions.length}', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          if (_warnings > 0)
+            Container(
+              width: double.infinity,
+              color: Colors.orange.withValues(alpha: 0.15),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Text('Warnings: $_warnings of $_maxWarnings', style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.deepOrange)),
+            ),
+          Expanded(
+            child: q == null
+                ? const Center(child: Text('No questions in this subject.'))
+                : ListView(padding: const EdgeInsets.all(16), children: [
+                    Text(_plain('${q['q']}'), style: t.titleMedium?.copyWith(height: 1.4)),
+                    const SizedBox(height: 18),
+                    for (final k in const ['A', 'B', 'C', 'D'])
+                      if (_plain('${(q['options'] as Map)[k]}').isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => _pick(qid, k),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: _answers[qid] == k ? cs.primary.withValues(alpha: 0.12) : null,
+                                border: Border.all(color: _answers[qid] == k ? cs.primary : cs.outlineVariant, width: _answers[qid] == k ? 2 : 1),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                CircleAvatar(
+                                  radius: 14,
+                                  backgroundColor: _answers[qid] == k ? cs.primary : cs.surfaceContainerHighest,
+                                  child: Text(k, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _answers[qid] == k ? cs.onPrimary : cs.onSurface)),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(child: Text(_plain('${(q['options'] as Map)[k]}'), style: t.bodyLarge)),
+                              ]),
+                            ),
+                          ),
+                        ),
+                  ]),
+          ),
+          if (_pending.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('Saving your answers...', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+            child: Row(children: [
+              OutlinedButton(onPressed: _index > 0 ? () => setState(() => _index--) : null, child: const Icon(Icons.chevron_left)),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(onPressed: _navigator, icon: const Icon(Icons.grid_view, size: 18), label: const Text('All')),
+              const Spacer(),
+              if (lastOfAll || _submitting)
+                FilledButton.icon(
+                  onPressed: _submitting ? null : () => _submit(),
+                  icon: _submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
+                  label: const Text('Submit'),
+                )
+              else ...[
+                TextButton(onPressed: () => _submit(), child: const Text('Submit')),
+                const SizedBox(width: 4),
+                FilledButton(
+                  onPressed: () => setState(() {
+                    if (_index < list.length - 1) {
+                      _index++;
+                    } else if (_subject < _subjects.length - 1) {
+                      _subject++;
+                      _index = 0;
+                    }
+                  }),
+                  child: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _doneView() {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final r = _result;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title), automaticallyImplyLeading: false),
+      body: ListView(padding: const EdgeInsets.all(24), children: [
+        const SizedBox(height: 20),
+        Icon(Icons.check_circle, size: 72, color: Colors.green.shade600),
+        const SizedBox(height: 14),
+        Text('Exam submitted', textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        if (r == null)
+          Text('Your answers have been recorded. Your teacher will share the result.', textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant))
+        else ...[
+          Text('${r['correct']} out of ${r['total']}', textAlign: TextAlign.center, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
+          const SizedBox(height: 14),
+          for (final s in ((r['subjects'] as List?) ?? const []))
+            ListTile(
+              dense: true,
+              title: Text('${(s as Map)['subject']}'),
+              trailing: Text('${s['correct']} / ${s['total']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+        ],
+        const SizedBox(height: 24),
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+      ]),
+    );
+  }
+}
