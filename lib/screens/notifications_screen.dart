@@ -19,7 +19,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   final _body = TextEditingController();
   List<Map<String, dynamic>> _audiences = [];
   String? _audience;
-  bool _testing = false;
   bool _sending = false;
   String? _error;
 
@@ -55,20 +54,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       _error = e.message;
     }
     if (mounted) setState(() {});
-  }
-
-  Future<void> _test() async {
-    setState(() => _testing = true);
-    try {
-      final d = Map<String, dynamic>.from(await _ctrl.authed('POST', 'push/test', body: {}) as Map);
-      final devices = (d['devices'] as num?)?.toInt() ?? 0;
-      _snack(devices == 0
-          ? 'Queued, but no phone is registered for your account yet. Check the status above.'
-          : 'Queued. It should arrive within a minute.');
-    } on ApiException catch (e) {
-      _snack(e.message);
-    }
-    if (mounted) setState(() => _testing = false);
   }
 
   Future<void> _send() async {
@@ -133,13 +118,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             title: Text(push.ready && !push.blocked ? 'On for this phone' : 'Not active'),
             subtitle: Text(push.message),
           ),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          onPressed: _testing ? null : _test,
-          icon: const Icon(Icons.send),
-          label: _testing ? const Text('Sending') : const Text('Send a test to this phone'),
         ),
         if (_isAdmin) ...[
           const SizedBox(height: 28),
