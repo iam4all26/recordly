@@ -85,7 +85,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
   }
 
   Future<void> _loadHolidays() async {
-    final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'academics/holidays',
+    final d = Map<String, dynamic>.from(await _ctrl.cachedGet('academics/holidays',
         query: {if (_sessionId != null) 'session_id': _sessionId, if (_termId != null) 'term_id': _termId}) as Map);
     _sessions = _maps(d['sessions']);
     _terms = _maps(d['terms']);
@@ -99,7 +99,7 @@ class _SettingsCalendarScreenState extends ConsumerState<SettingsCalendarScreen>
   /// The weeks of the chosen term with their activities (the website's "weekly activities").
   Future<void> _loadWeeks() async {
     try {
-      final w = Map<String, dynamic>.from(await _ctrl.authed('GET', 'academics/weekly-activities',
+      final w = Map<String, dynamic>.from(await _ctrl.cachedGet('academics/weekly-activities',
           query: {if (_sessionId != null) 'session_id': _sessionId, if (_termId != null) 'term_id': _termId}) as Map);
       _weeks = _maps(w['weeks']);
     } catch (_) {

@@ -67,8 +67,8 @@ class _SubmitQuestionsState extends ConsumerState<SubmitQuestionsScreen> {
     });
     try {
       final api = ref.read(appProvider.notifier);
-      final o = _m(await api.authed('GET', 'qbank/overview'));
-      final l = _m(await api.authed('GET', 'qbank/submissions', query: {'mine': '1'}));
+      final o = _m(await api.cachedGet('qbank/overview'));
+      final l = _m(await api.cachedGet('qbank/submissions', query: {'mine': '1'}));
       _period = '${o['session']}, ${o['term']}';
       _subjects = _l(o['subjects']);
       _batches = _l(l['items']);
@@ -199,10 +199,10 @@ class _ReviewQuestionsState extends ConsumerState<ReviewQuestionsScreen> {
     });
     try {
       final api = ref.read(appProvider.notifier);
-      final o = _m(await api.authed('GET', 'qbank/overview'));
+      final o = _m(await api.cachedGet('qbank/overview'));
       _teacherAi = o['allow_teacher_ai'] != false;
       _pending = (o['pending'] as num?)?.toInt() ?? 0;
-      final l = _m(await api.authed('GET', 'qbank/submissions', query: {'status': _tabs[_tab]}));
+      final l = _m(await api.cachedGet('qbank/submissions', query: {'status': _tabs[_tab]}));
       _batches = _l(l['items']);
     } catch (e) {
       _error = campusMsg(e, 'Could not load the questions.');
@@ -298,9 +298,9 @@ class _QbBatchState extends ConsumerState<QbBatchScreen> {
     });
     try {
       final api = ref.read(appProvider.notifier);
-      final o = _m(await api.authed('GET', 'qbank/overview'));
+      final o = _m(await api.cachedGet('qbank/overview'));
       _isAdmin = o['is_admin'] == true;
-      final r = _m(await api.authed('GET', 'qbank/submission', query: {'id': '${widget.id}'}));
+      final r = _m(await api.cachedGet('qbank/submission', query: {'id': '${widget.id}'}));
       _b = _m(r['submission']);
       _items = _l(r['items']);
     } catch (e) {

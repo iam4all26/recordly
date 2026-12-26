@@ -17,7 +17,7 @@ class CacheHit {
 /// Everything is kept per school and per signed-in user, and saved copies are erased when the user signs out.
 class OfflineStore {
   static const _idx = 'cache_idx_v1';
-  static const _max = 60;
+  static const _max = 150;
 
   static String scopeOf(AppState s) {
     final raw = s.profile?.raw ?? const <String, dynamic>{};

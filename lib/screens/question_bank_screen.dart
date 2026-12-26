@@ -63,7 +63,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
 
   Future<void> _boot() async {
     try {
-      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'lessons/classes') as Map);
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).cachedGet('lessons/classes') as Map);
       _classes = ((d['classes'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } catch (_) {}
     await _load();
@@ -77,7 +77,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
     });
     if (id != null) {
       try {
-        final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'lessons/subjects', query: {'class_id': id}) as Map);
+        final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).cachedGet('lessons/subjects', query: {'class_id': id}) as Map);
         _subjects = ((d['subjects'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       } catch (_) {}
     }
@@ -94,7 +94,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       if (_termId != null) q['term_id'] = _termId;
       if (_classId != null) q['class_id'] = _classId;
       if (_subjectId != null) q['subject_id'] = _subjectId;
-      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'ai/questions/history', query: q) as Map);
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).cachedGet('ai/questions/history', query: q) as Map);
       _items = ((d['items'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       _terms = ((d['terms'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       _canPickTerm = d['can_pick_term'] == true;
@@ -277,7 +277,7 @@ class _ExamViewScreenState extends ConsumerState<_ExamViewScreen> {
 
   Future<void> _load() async {
     try {
-      _d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'ai/questions/item', query: {'id': widget.id}) as Map);
+      _d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).cachedGet('ai/questions/item', query: {'id': widget.id}) as Map);
     } on ApiException catch (e) {
       _error = e.isNetwork ? 'No connection. Check your internet and try again.' : e.message;
     } catch (_) {

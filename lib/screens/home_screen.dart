@@ -238,7 +238,7 @@ final _myClassesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>
 
 final _myDutyProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
   try {
-    final d = await ref.read(appProvider.notifier).authed('GET', 'me/duty');
+    final d = await ref.read(appProvider.notifier).cachedGet('me/duty');
     return d is Map ? Map<String, dynamic>.from(d) : <String, dynamic>{};
   } catch (_) {
     return <String, dynamic>{};

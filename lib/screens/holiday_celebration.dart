@@ -20,7 +20,7 @@ String _longDate(DateTime d) => '${_days[d.weekday - 1]}, ${_months[d.month - 1]
 Future<void> maybeShowHolidayCelebration(BuildContext context, WidgetRef ref) async {
   final list = <_Holiday>[];
   try {
-    final d = await ref.read(appProvider.notifier).authed('GET', 'academics/holidays/week');
+    final d = await ref.read(appProvider.notifier).cachedGet('academics/holidays/week');
     for (final e in ((d is Map ? d['holidays'] : null) as List? ?? const [])) {
       if (e is! Map) continue;
       final dt = DateTime.tryParse('${e['date']}');
