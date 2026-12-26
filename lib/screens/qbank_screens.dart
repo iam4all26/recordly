@@ -478,7 +478,7 @@ class _QbBatchState extends ConsumerState<QbBatchScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: Text('${i + 1}. ${it['text']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
-          if (adminEdit) IconButton(visualDensity: VisualDensity.compact, onPressed: _busy ? null : () => _edit(it), icon: const Icon(Icons.edit, size: 20)),
+          if (adminEdit || editable) IconButton(visualDensity: VisualDensity.compact, onPressed: _busy ? null : () => _edit(it), icon: const Icon(Icons.edit, size: 20)),
           if (editable || adminEdit) IconButton(visualDensity: VisualDensity.compact, onPressed: _busy ? null : () => _remove(it), icon: Icon(Icons.delete_outline, size: 20, color: cs.error)),
         ]),
         const SizedBox(height: 6),
