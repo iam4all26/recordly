@@ -33,6 +33,7 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
   int _duration = 0;
   bool _shuffleQ = true;
   bool _shuffleO = false;
+  bool _calc = true;
   String _lock = 'off';
   final _minMinutes = TextEditingController();
   final _minAnswered = TextEditingController();
@@ -56,6 +57,7 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
     _minAnswered.text = '${(d['min_answered'] as num?)?.toInt() ?? 0}';
     _shuffleQ = d['shuffle_questions'] != false;
     _shuffleO = d['shuffle_options'] == true;
+    _calc = d['calculator'] != false;
     _lock = '${d['lock_mode'] ?? 'off'}';
   }
 
@@ -81,6 +83,7 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
         'min_answered': int.tryParse(_minAnswered.text.trim()) ?? 0,
         'shuffle_questions': _shuffleQ,
         'shuffle_options': _shuffleO,
+        'calculator': _calc,
         'lock_mode': _lock,
       });
       _fill(Map.from(d as Map));
@@ -132,6 +135,13 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
                   onChanged: (v) => setState(() => _shuffleO = v),
                   title: const Text('Shuffle the options (A, B, C, D)'),
                   subtitle: const Text('Each student sees the options in their own order.'),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _calc,
+                  onChanged: (v) => setState(() => _calc = v),
+                  title: const Text('Allow the calculator'),
+                  subtitle: const Text('Students can open a calculator during the exam.'),
                 ),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(

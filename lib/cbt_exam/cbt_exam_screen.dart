@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'cbt_calculator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,6 +62,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   int _index = 0; // index inside the subject's questions
   int _warnings = 0;
   int _maxWarnings = 3;
+  bool _calcAllowed = true; // the admin can switch the calculator off for an exam
+  final Set<int> _visited = {}; // questions the student has opened, to count the skipped ones
   int _serverWait = 0; // seconds the admin's minimum time still had to run when the server told us
   int _minAnswered = 0; // the admin's minimum number of answered questions before Submit
   String _mustKind = 'time'; // what forced the submit: time | warnings
@@ -142,6 +145,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   /// Loads the paper the server sent when the exam was started.
   void _apply(Map<String, dynamic> d) {
     _token = '${d['token']}';
+    _calcAllowed = d['calculator'] != false;
     _syncState(d);
     _subjects = ((d['subjects'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     _questions = ((d['questions'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -453,6 +457,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       _prev();
     } else if (k == LogicalKeyboardKey.keyS) {
       _submit();
+    } else if (k == LogicalKeyboardKey.keyK) {
+      if (_calcAllowed) showCbtCalculator(context);
     } else {
       const keys = {
         'A': [LogicalKeyboardKey.keyA, LogicalKeyboardKey.digit1, LogicalKeyboardKey.numpad1],
@@ -530,6 +536,18 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     if (_index >= list.length) _index = list.isEmpty ? 0 : list.length - 1;
     final q = list.isEmpty ? null : list[_index];
     final qid = q == null ? 0 : (q['id'] as num).toInt();
+    if (qid != 0) _visited.add(qid);
+    var before = 0;
+    for (var i = 0; i < _subject && i < _subjects.length; i++) {
+      final sid = (_subjects[i]['id'] as num).toInt();
+      before += _questions.where((x) => (x['subject_id'] as num).toInt() == sid).length;
+    }
+    final qNo = list.isEmpty ? 0 : before + _index + 1;
+    // skipped = opened, left and still not answered (the question on screen does not count yet)
+    final skipped = _questions.where((x) {
+      final id = (x['id'] as num).toInt();
+      return id != qid && _visited.contains(id) && !_answers.containsKey(id);
+    }).length;
     final left = _left;
     final low = left <= 300;
     final lastOfAll = _subject == _subjects.length - 1 && _index == list.length - 1;
@@ -543,6 +561,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: Row(children: [
               Expanded(child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+              if (_calcAllowed) IconButton(tooltip: 'Calculator (K)', onPressed: () => showCbtCalculator(context), icon: const Icon(Icons.calculate_outlined)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(color: (low ? cs.error : cs.primary).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
@@ -575,9 +594,11 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: Row(children: [
-              Text('Question ${list.isEmpty ? 0 : _index + 1} of ${list.length}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              Text('Answered: ${_answers.length}', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: Colors.green.shade700)),
+              const SizedBox(width: 14),
+              Text('Skipped: $skipped', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w700, color: Colors.orange.shade800)),
               const Spacer(),
-              Text('Answered ${_answers.length}/${_questions.length}', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+              Text('Q $qNo/${_questions.length}', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w800)),
             ]),
           ),
           if (_warnings > 0)

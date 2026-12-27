@@ -192,7 +192,7 @@ final List<Hub> adminHubs = [
     HubCard('Check timetable', 'Clashes, shortfalls and a health score', Icons.fact_check, () => const TimetableCheckScreen()),
     HubCard('Timetable settings', 'Periods, days and breaks', Icons.tune, () => const TimetableSettingsScreen()),
   ]),
-  Hub('Exams and results', 'Scores, report sheets and CBT exams', Icons.assignment, [
+  Hub('Exams and results', 'Scores, report sheets and question banks', Icons.assignment, [
     HubCard('Enter scores', 'Type scores for one subject', Icons.edit_note, () => const ScoresScreen()),
     HubCard('View scores', 'Check scores that were entered', Icons.visibility, () => const ViewScoresScreen()),
     HubCard('Broadsheet', 'Whole-class results on one sheet', Icons.table_chart, () => const BroadsheetScreen()),
@@ -209,7 +209,9 @@ final List<Hub> adminHubs = [
     HubCard('Question bank', 'Saved AI exams: view, print or delete', Icons.history, () => const QuestionBankScreen()),
     HubCard('Review questions', 'Approve questions written by teachers', Icons.rule, () => const ReviewQuestionsScreen()),
     HubCard('Submit questions', 'Write questions yourself and add them to the bank', Icons.edit_note, () => const SubmitQuestionsScreen()),
-    HubCard('CBT exams', 'Create exams and add questions', Icons.computer, () => const CbtExamsScreen()),
+  ]),
+  Hub('CBT', 'Computer-based exams: create, schedule, rules and live monitor', Icons.computer, [
+    HubCard('CBT exams', 'Create exams, add questions, set rules and monitor', Icons.computer, () => const CbtExamsScreen()),
     HubCard('CBT schedule', 'Exam dates, times and availability', Icons.event, () => const CbtScheduleScreen()),
   ]),
   Hub('Messages and SMS', 'Talk to parents and staff', Icons.chat, [
