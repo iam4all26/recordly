@@ -64,6 +64,7 @@ import 'badges.dart';
 import 'qbank_screens.dart';
 import 'question_bank_screen.dart';
 import 'cbt_screens.dart';
+import '../cbt_exam/cbt_activity_screen.dart';
 import 'hostel_screens.dart';
 import 'class_merge_screen.dart';
 import 'session_tools_screens.dart';
@@ -116,6 +117,20 @@ class ReportsEntryScreen extends ConsumerWidget {
 }
 
 /// The admin hubs. Keep this list in step with the plan: a card gets a screen as soon as the feature is built.
+/// CBT for the admin and the ICT officer. Everything done here is recorded in the CBT activity log.
+final Hub cbtHub = Hub('CBT', 'Computer-based exams: create, schedule, rules and live monitor', Icons.computer, [
+  HubCard('CBT exams', 'Create exams, add questions, set rules and monitor', Icons.computer, () => const CbtExamsScreen()),
+  HubCard('CBT schedule', 'Exam dates, times and availability', Icons.event, () => const CbtScheduleScreen()),
+  HubCard('CBT activity', 'Who did what in CBT, and when', Icons.history, () => const CbtActivityScreen()),
+]);
+
+/// The CBT hub opened from the ICT officer's home screen.
+class CbtHubEntry extends StatelessWidget {
+  const CbtHubEntry({super.key});
+  @override
+  Widget build(BuildContext context) => HubScreen(hub: cbtHub, color: Theme.of(context).colorScheme.primary);
+}
+
 final List<Hub> adminHubs = [
   Hub('Students', 'Admit, manage and follow your students', Icons.school, [
     HubCard('Admit a student', 'Register a new student and generate the first fees', Icons.person_add, () => const AdmitStudentScreen()),
@@ -210,10 +225,7 @@ final List<Hub> adminHubs = [
     HubCard('Review questions', 'Approve questions written by teachers', Icons.rule, () => const ReviewQuestionsScreen()),
     HubCard('Submit questions', 'Write questions yourself and add them to the bank', Icons.edit_note, () => const SubmitQuestionsScreen()),
   ]),
-  Hub('CBT', 'Computer-based exams: create, schedule, rules and live monitor', Icons.computer, [
-    HubCard('CBT exams', 'Create exams, add questions, set rules and monitor', Icons.computer, () => const CbtExamsScreen()),
-    HubCard('CBT schedule', 'Exam dates, times and availability', Icons.event, () => const CbtScheduleScreen()),
-  ]),
+  cbtHub,
   Hub('Messages and SMS', 'Talk to parents and staff', Icons.chat, [
     HubCard('Notifications', 'Alerts sent to you', Icons.notifications, () => const NotificationsScreen()),
     HubCard('Announcements', 'Broadcast to parents and students', Icons.campaign, () => const AnnouncementsScreen()),

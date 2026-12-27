@@ -67,11 +67,11 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
     }
   }
 
-  Future<void> _act(String action, {int studentId = 0, int minutes = 5}) async {
+  Future<void> _act(String action, {int studentId = 0, int minutes = 5, String reason = ''}) async {
     setState(() => _busyId = studentId);
     try {
       final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('POST', 'cbt/monitor/action',
-          body: {'exam_id': widget.examId, 'student_id': studentId, 'action': action, 'minutes': minutes}) as Map);
+          body: {'exam_id': widget.examId, 'student_id': studentId, 'action': action, 'minutes': minutes, if (reason.isNotEmpty) 'reason': reason}) as Map);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${d['message']}')));
       await _load(quiet: true);
@@ -80,6 +80,29 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
     } finally {
       if (mounted) setState(() => _busyId = -1);
     }
+  }
+
+  /// Asks why (the reason is kept in the CBT activity log). Returns null when cancelled.
+  Future<String?> _askReason(String title, String body) async {
+    final c = TextEditingController();
+    final r = await showDialog<String>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, set) => AlertDialog(
+          title: Text(title),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(body),
+            const SizedBox(height: 12),
+            TextField(controller: c, autofocus: true, maxLength: 120, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'Reason (required)', border: OutlineInputBorder())),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+            FilledButton(onPressed: c.text.trim().length < 5 ? null : () => Navigator.pop(d, c.text.trim()), child: const Text('Start over')),
+          ],
+        ),
+      ),
+    );
+    return r;
   }
 
   Future<bool> _confirm(String title, String body, String yes) async {
@@ -179,7 +202,8 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
             subtitle: const Text('Deletes their answers; they begin again'),
             onTap: () async {
               Navigator.pop(c);
-              if (await _confirm('Start over for ${s['name']}?', 'Their answers are deleted and they can begin the exam again from the start.', 'Start over')) await _act('reset', studentId: id);
+              final why = await _askReason('Start over for ${s['name']}?', 'Their answers are deleted and they can begin the exam again from the start. This is recorded with your name.');
+              if (why != null) await _act('reset', studentId: id, reason: why);
             },
           ),
         ]),
