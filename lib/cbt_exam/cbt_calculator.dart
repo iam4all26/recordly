@@ -80,75 +80,80 @@ class _CalcState extends State<_Calc> {
     return s;
   }
 
+  // parser state for _eval
+  String _s = '';
+  int _i = 0;
+  bool _bad = false;
+
   /// Recursive-descent: expr = term (('+'|'-') term)*, term = factor (('×'|'÷') factor)*, factor = '-'? number '%'? | '(' expr ')'.
   double? _eval(String src) {
+    if (src.isEmpty) return null;
     var s = src;
-    if (s.isEmpty) return null;
     // close brackets the student left open
     final open = '('.allMatches(s).length - ')'.allMatches(s).length;
     if (open > 0) s += ')' * open;
-    var i = 0;
-    var bad = false;
+    _s = s;
+    _i = 0;
+    _bad = false;
+    final v = _expr();
+    if (_bad || _i != _s.length || v.isNaN || v.isInfinite) return null;
+    return v;
+  }
 
-    double expr() {
-      var v = term();
-      while (i < s.length && (s[i] == '+' || s[i] == '-')) {
-        final o = s[i++];
-        final r = term();
-        v = o == '+' ? v + r : v - r;
-      }
-      return v;
+  double _expr() {
+    var v = _term();
+    while (_i < _s.length && (_s[_i] == '+' || _s[_i] == '-')) {
+      final o = _s[_i++];
+      final r = _term();
+      v = o == '+' ? v + r : v - r;
     }
+    return v;
+  }
 
-    double term() {
-      var v = factor();
-      while (i < s.length && (s[i] == '×' || s[i] == '÷')) {
-        final o = s[i++];
-        final r = factor();
-        if (o == '÷' && r == 0) {
-          bad = true;
-          return 0;
-        }
-        v = o == '×' ? v * r : v / r;
-      }
-      return v;
-    }
-
-    double factor() {
-      if (i >= s.length) {
-        bad = true;
+  double _term() {
+    var v = _factor();
+    while (_i < _s.length && (_s[_i] == '×' || _s[_i] == '÷')) {
+      final o = _s[_i++];
+      final r = _factor();
+      if (o == '÷' && r == 0) {
+        _bad = true;
         return 0;
       }
-      if (s[i] == '-') {
-        i++;
-        return -factor();
-      }
-      double v;
-      if (s[i] == '(') {
-        i++;
-        v = expr();
-        if (i < s.length && s[i] == ')') {
-          i++;
-        } else {
-          bad = true;
-        }
-      } else {
-        final st = i;
-        while (i < s.length && (RegExp(r'[0-9.]').hasMatch(s[i]))) {
-          i++;
-        }
-        v = double.tryParse(s.substring(st, i)) ?? double.nan;
-        if (v.isNaN) bad = true;
-      }
-      while (i < s.length && s[i] == '%') {
-        i++;
-        v = v / 100;
-      }
-      return v;
+      v = o == '×' ? v * r : v / r;
     }
+    return v;
+  }
 
-    final v = expr();
-    if (bad || i != s.length || v.isNaN || v.isInfinite) return null;
+  double _factor() {
+    if (_i >= _s.length) {
+      _bad = true;
+      return 0;
+    }
+    if (_s[_i] == '-') {
+      _i++;
+      return -_factor();
+    }
+    double v;
+    if (_s[_i] == '(') {
+      _i++;
+      v = _expr();
+      if (_i < _s.length && _s[_i] == ')') {
+        _i++;
+      } else {
+        _bad = true;
+      }
+    } else {
+      final st = _i;
+      while (_i < _s.length && RegExp(r'[0-9.]').hasMatch(_s[_i])) {
+        _i++;
+      }
+      v = double.tryParse(_s.substring(st, _i)) ?? double.nan;
+      if (v.isNaN) _bad = true;
+    }
+    while (_i < _s.length && _s[_i] == '%') {
+      _i++;
+      v = v / 100;
+    }
     return v;
   }
 
