@@ -214,14 +214,39 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
     final t = Theme.of(context).textTheme;
     final maxW = (_exam['max_warnings'] as num?)?.toInt() ?? 3;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(tooltip: 'Add time for everyone', onPressed: _loading ? null : _addForAll, icon: const Icon(Icons.more_time)),
-          IconButton(tooltip: 'Refresh', onPressed: () => _load(), icon: const Icon(Icons.refresh)),
-        ],
-      ),
-      body: RefreshIndicator(
+      body: Column(children: [
+        CurvedHeader(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 26),
+          curve: 24,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Material(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(width: 44, height: 44, child: Icon(Icons.arrow_back, color: Colors.white)),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Exam monitor', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+                    Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  ]),
+                ),
+                IconButton(tooltip: 'Add time for everyone', onPressed: _loading ? null : _addForAll, icon: const Icon(Icons.more_time, color: Colors.white)),
+                IconButton(tooltip: 'Refresh', onPressed: () => _load(), icon: const Icon(Icons.refresh, color: Colors.white)),
+              ]),
+            ),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(padding: const EdgeInsets.all(16), children: [
           if (_loading)
@@ -268,6 +293,8 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
           ],
         ]),
       ),
+        ),
+      ]),
     );
   }
 

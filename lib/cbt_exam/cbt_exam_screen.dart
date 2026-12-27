@@ -61,6 +61,9 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   int _index = 0; // index inside the subject's questions
   int _warnings = 0;
   int _maxWarnings = 3;
+  int _serverWait = 0; // seconds the admin's minimum time still had to run when the server told us
+  int _minAnswered = 0; // the admin's minimum number of answered questions before Submit
+  String _mustKind = 'time'; // what forced the submit: time | warnings
 
   // clock: seconds left at the moment the server told us, counted down with a Stopwatch (changing the phone clock does nothing)
   int _serverLeft = 0;
@@ -113,6 +116,24 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     }
     if (d['warnings'] != null) _warnings = (d['warnings'] as num).toInt() + _pendingWarn;
     if (d['max_warnings'] != null) _maxWarnings = (d['max_warnings'] as num).toInt();
+    if (d['submit_wait'] != null) _serverWait = (d['submit_wait'] as num).toInt();
+    if (d['min_answered'] != null) _minAnswered = (d['min_answered'] as num).toInt();
+  }
+
+  int get _waitLeft => (_serverWait - _since.elapsed.inSeconds).clamp(0, 1 << 30).toInt();
+
+  /// Answers still needed before Submit works (the admin's minimum, never more than the paper has).
+  int get _answersNeeded {
+    final need = _minAnswered > _questions.length ? _questions.length : _minAnswered;
+    final n = need - _answers.length;
+    return n > 0 ? n : 0;
+  }
+
+  /// Why Submit cannot be used yet, or empty when it can.
+  String get _submitBlock {
+    if (_waitLeft > 0) return 'You can submit in ${_clock(_waitLeft)}.';
+    if (_answersNeeded > 0) return 'Answer $_answersNeeded more question${_answersNeeded == 1 ? '' : 's'} before you submit.';
+    return '';
   }
 
   Future<dynamic> _call(String path, Map<String, dynamic> body) =>
@@ -170,9 +191,10 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     } catch (_) {}
   }
 
-  void _forceSubmit(String why) {
+  void _forceSubmit(String why, {String kind = 'time'}) {
     if (_mustSubmit || _done) return;
     setState(() {
+      _mustKind = kind;
       _mustSubmit = true;
       _mustMsg = why;
     });
@@ -291,14 +313,28 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   Future<void> _submit({bool auto = false}) async {
     if (_submitting || _done) return;
     if (!auto) {
+      final block = _submitBlock;
+      if (block.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(block)));
+        return;
+      }
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: const Text('Submit exam?'),
           content: Text('You answered ${_answers.length} of ${_questions.length} questions. You cannot change your answers after you submit.'),
+          actionsAlignment: MainAxisAlignment.spaceEvenly,
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep working')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Submit')),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(104, 48), backgroundColor: Colors.red.shade700, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Return'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(104, 48), backgroundColor: Colors.green.shade700, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Submit'),
+            ),
           ],
         ),
       );
@@ -320,7 +356,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     await _sendWarnings();
     if (_done || !mounted) return;
     try {
-      final d = Map<String, dynamic>.from(await _call('submit', <String, dynamic>{}) as Map);
+      final d = Map<String, dynamic>.from(await _call('submit', <String, dynamic>{if (auto) 'auto': _mustKind}) as Map);
       await _finish(d);
     } catch (e) {
       if (e is ApiException && e.code == 'session_ended') {
@@ -355,7 +391,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     if (mounted) setState(() {});
     _sendWarnings();
     if (widget.autoSubmit && _warnings >= _maxWarnings) {
-      _forceSubmit('You reached $_maxWarnings warnings.');
+      _forceSubmit('You reached $_maxWarnings warnings.', kind: 'warnings');
       return;
     }
     if (!mounted || _done) return;
@@ -630,9 +666,9 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
                 width: double.infinity,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  onPressed: _submitting ? null : () => _submit(),
+                  onPressed: _submitting || _submitBlock.isNotEmpty ? null : () => _submit(),
                   icon: _submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.check),
-                  label: const Text('Submit (S)'),
+                  label: Text(_waitLeft > 0 ? 'Submit in ${_clock(_waitLeft)}' : (_answersNeeded > 0 ? 'Answer $_answersNeeded more to submit' : 'Submit (S)')),
                 ),
               ),
             ]),
