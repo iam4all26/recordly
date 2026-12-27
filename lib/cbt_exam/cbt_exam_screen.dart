@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,6 +69,11 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   Timer? _flushTimer;
   bool _flushing = false;
   bool _submitting = false;
+  int _pendingWarn = 0; // warnings counted on this phone, not yet confirmed by the server
+  bool _sendingWarn = false;
+  bool _mustSubmit = false; // time is up or too many warnings: submitting until it goes through
+  String _mustMsg = '';
+  String _storeKey = ''; // where unsent answers and warnings are kept on this phone
   DateTime? _leftAt;
 
   @override
@@ -105,7 +111,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
         ..reset()
         ..start();
     }
-    if (d['warnings'] != null) _warnings = (d['warnings'] as num).toInt();
+    if (d['warnings'] != null) _warnings = (d['warnings'] as num).toInt() + _pendingWarn;
     if (d['max_warnings'] != null) _maxWarnings = (d['max_warnings'] as num).toInt();
   }
 
@@ -122,11 +128,78 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     _answers
       ..clear()
       ..addAll({for (final k in a.keys) int.parse('$k'): '${a[k]}'});
+    _storeKey = d['attempt_id'] != null ? 'cbt_pend_${d['attempt_id']}' : '';
+    _restorePending();
     _subject = 0;
     _index = 0;
     _started = true;
     _lockScreen();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
+  }
+
+  /// Unsent answers and warnings survive the app being closed while offline.
+  void _savePending() {
+    if (_storeKey.isEmpty) return;
+    final prefs = ref.read(prefsProvider);
+    if (_pending.isEmpty && _pendingWarn == 0) {
+      prefs.remove(_storeKey);
+    } else {
+      prefs.setString(_storeKey, jsonEncode({'a': {for (final e in _pending.entries) '${e.key}': e.value}, 'w': _pendingWarn}));
+    }
+  }
+
+  void _restorePending() {
+    if (_storeKey.isEmpty) return;
+    try {
+      final raw = ref.read(prefsProvider).getString(_storeKey);
+      if (raw == null) return;
+      final m = jsonDecode(raw) as Map;
+      final valid = {for (final q in _questions) (q['id'] as num).toInt()};
+      for (final e in ((m['a'] as Map?) ?? const {}).entries) {
+        final id = int.tryParse('${e.key}');
+        if (id != null && valid.contains(id)) {
+          _answers[id] = '${e.value}';
+          _pending[id] = '${e.value}';
+        }
+      }
+      final w = (m['w'] as num?)?.toInt() ?? 0;
+      if (w > 0) {
+        _pendingWarn = w;
+        _warnings += w;
+      }
+    } catch (_) {}
+  }
+
+  void _forceSubmit(String why) {
+    if (_mustSubmit || _done) return;
+    setState(() {
+      _mustSubmit = true;
+      _mustMsg = why;
+    });
+  }
+
+  /// Sends warnings that could not be sent before (the phone was offline). The server adds them to the count.
+  Future<void> _sendWarnings() async {
+    if (_sendingWarn || _pendingWarn <= 0 || _done) return;
+    _sendingWarn = true;
+    final n = _pendingWarn;
+    try {
+      final d = Map<String, dynamic>.from(await _call('warning', {'count': n}) as Map);
+      _pendingWarn = (_pendingWarn - n).clamp(0, 1 << 20).toInt();
+      _savePending();
+      if (!mounted) return;
+      if (d['submitted'] == true) {
+        await _finish(d);
+        return;
+      }
+      _syncState(d);
+      setState(() {});
+    } catch (e) {
+      if (e is ApiException && e.code == 'session_ended') _sessionEnded();
+      // offline: stays counted on this phone and is sent later
+    } finally {
+      _sendingWarn = false;
+    }
   }
 
   /// The admin released this device: nothing more can be sent from here.
@@ -142,10 +215,12 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   void _onTick() {
     if (!mounted || _done) return;
     _tickCount++;
-    if (_left <= 0 && !_submitting) {
+    if (_left <= 0) _forceSubmit('Time is up.');
+    if (_mustSubmit && !_submitting) {
       _submit(auto: true);
       return;
     }
+    if (_pendingWarn > 0 && _tickCount % 5 == 0) _sendWarnings();
     // retry unsent answers every 5 seconds
     if (_pending.isNotEmpty && _tickCount % 5 == 0) {
       _flush();
@@ -169,6 +244,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     });
     _flushTimer?.cancel();
     _flushTimer = Timer(const Duration(milliseconds: 400), _flush);
+    _savePending();
   }
 
   /// Sends the answers waiting in the queue. Anything that fails stays in the queue for the next try.
@@ -183,6 +259,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       batch.forEach((k, v) {
         if (_pending[k] == v) _pending.remove(k);
       });
+      _savePending();
       if (d['submitted'] == true && mounted && !_done) {
         await _finish(d);
       } else if (mounted) {
@@ -201,6 +278,9 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     _tick?.cancel();
     _flushTimer?.cancel();
     _unlockScreen();
+    _pending.clear();
+    _pendingWarn = 0;
+    if (_storeKey.isNotEmpty) ref.read(prefsProvider).remove(_storeKey);
     if (!mounted) return;
     setState(() {
       _done = true;
@@ -237,6 +317,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       }
       return;
     }
+    await _sendWarnings();
+    if (_done || !mounted) return;
     try {
       final d = Map<String, dynamic>.from(await _call('submit', <String, dynamic>{}) as Map);
       await _finish(d);
@@ -245,7 +327,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
         _sessionEnded();
       } else if (mounted) {
         setState(() => _submitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'Could not submit. Check your connection and try again.')));
+        // an automatic submit keeps trying every second without bothering the student
+        if (!auto) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'Could not submit. Check your connection and try again.')));
       }
     }
   }
@@ -265,15 +348,18 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   }
 
   Future<void> _warn() async {
-    try {
-      final d = Map<String, dynamic>.from(await _call('warning', <String, dynamic>{}) as Map);
-      if (!mounted) return;
-      _syncState(d);
-      if (d['submitted'] == true) {
-        await _finish(d);
-        return;
-      }
-      setState(() {});
+    // counted on the phone straight away, so it works offline too; the server is told as soon as it can be
+    _pendingWarn++;
+    _warnings++;
+    _savePending();
+    if (mounted) setState(() {});
+    _sendWarnings();
+    if (widget.autoSubmit && _warnings >= _maxWarnings) {
+      _forceSubmit('You reached $_maxWarnings warnings.');
+      return;
+    }
+    if (!mounted || _done) return;
+    {
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -286,9 +372,6 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
           actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Back to exam'))],
         ),
       );
-    } catch (e) {
-      if (e is ApiException && e.code == 'session_ended') _sessionEnded();
-      // offline: the warning could not be sent. It is not lost on purpose, but the server cannot count it.
     }
   }
 
@@ -392,6 +475,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   Widget build(BuildContext context) {
     if (_ended) return _endedView();
     if (_done) return _doneView();
+    if (_mustSubmit) return _forcedView();
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -574,6 +658,27 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
             const SizedBox(height: 24),
             FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
           ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _forcedView() {
+    final t = Theme.of(context).textTheme;
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 20),
+              Text('Submitting your exam', textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              Text('$_mustMsg Keep the app open and connected to the internet until it is done.', textAlign: TextAlign.center, style: t.bodyMedium),
+            ]),
+          ),
         ),
       ),
     );
