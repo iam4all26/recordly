@@ -95,12 +95,12 @@ class _CalcState extends State<_Calc> {
     _s = s;
     _i = 0;
     _bad = false;
-    final v = _expr();
+    final v = _parseSum();
     if (_bad || _i != _s.length || v.isNaN || v.isInfinite) return null;
     return v;
   }
 
-  double _expr() {
+  double _parseSum() {
     var v = _term();
     while (_i < _s.length && (_s[_i] == '+' || _s[_i] == '-')) {
       final o = _s[_i++];
@@ -136,7 +136,7 @@ class _CalcState extends State<_Calc> {
     double v;
     if (_s[_i] == '(') {
       _i++;
-      v = _expr();
+      v = _parseSum();
       if (_i < _s.length && _s[_i] == ')') {
         _i++;
       } else {
