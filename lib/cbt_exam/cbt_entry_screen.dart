@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kiosk_mode/kiosk_mode.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import '../screens/widgets.dart';
@@ -24,6 +25,7 @@ class _CbtEntryScreenState extends ConsumerState<CbtEntryScreen> {
   Map<String, dynamic>? _info; // answer of cbtx/lookup, set on the confirm screen
   String _device = '';
   String _label = 'Phone';
+  String? _status; // shown while we wait for the screen lock
 
   @override
   void initState() {
@@ -81,15 +83,48 @@ class _CbtEntryScreenState extends ConsumerState<CbtEntryScreen> {
     }
   }
 
+  /// Pins the screen when the school asked for it. Android shows its own prompt the first time; we wait for the student to accept.
+  Future<bool> _lockScreen() async {
+    final mode = '${(_info?['exam'] as Map?)?['lock_mode'] ?? 'off'}';
+    if (mode == 'off') return true;
+    try {
+      if (await getKioskMode() == KioskMode.enabled) return true;
+      if (mounted) setState(() => _status = 'Allow screen pinning when your device asks, to start the exam.');
+      await startKioskMode();
+      for (var i = 0; i < 40; i++) {
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (await getKioskMode() == KioskMode.enabled) return true;
+      }
+    } catch (_) {}
+    await cbtReleaseLock();
+    return false;
+  }
+
   Future<void> _start() async {
     setState(() {
       _busy = true;
       _error = null;
+      _status = null;
     });
+    var locked = false;
     try {
+      if (!await _lockScreen()) {
+        if (!mounted) return;
+        final full = '${(_info?['exam'] as Map?)?['lock_mode']}' == 'full';
+        setState(() {
+          _error = full
+              ? 'This device is not set up for locked exams. Ask your invigilator for help.'
+              : 'The exam needs screen pinning. Tap Start exam again and allow it when your device asks.';
+          _busy = false;
+          _status = null;
+        });
+        return;
+      }
+      locked = '${(_info?['exam'] as Map?)?['lock_mode'] ?? 'off'}' != 'off';
       final d = Map<String, dynamic>.from(await ref.read(apiProvider).request('POST', _base, 'cbtx/start', body: _body) as Map);
       if (!mounted) return;
       if (d['submitted'] == true) {
+        if (locked) await cbtReleaseLock();
         setState(() {
           _info = {...?_info, 'state': 'completed', 'can_start': false, 'message': 'You have already submitted this exam.', 'result': d['result']};
           _busy = false;
@@ -101,10 +136,12 @@ class _CbtEntryScreenState extends ConsumerState<CbtEntryScreen> {
         builder: (_) => CbtExamScreen(start: d, base: _base, deviceId: _device, title: '${exam['title'] ?? d['title'] ?? 'Exam'}', autoSubmit: exam['auto_submit'] != false),
       ));
     } catch (e) {
+      if (locked) await cbtReleaseLock();
       if (!mounted) return;
       setState(() {
         _error = e is ApiException ? e.message : 'Could not start the exam. Check your connection and try again.';
         _busy = false;
+        _status = null;
       });
     }
   }
@@ -248,6 +285,10 @@ class _CbtEntryScreenState extends ConsumerState<CbtEntryScreen> {
               Expanded(child: Text(line, style: t.bodySmall)),
             ]),
           ),
+      ],
+      if (_status != null) ...[
+        const SizedBox(height: 12),
+        RkNote(_status!, Icons.push_pin_outlined, cs.primary),
       ],
       if (_error != null) ...[
         const SizedBox(height: 12),

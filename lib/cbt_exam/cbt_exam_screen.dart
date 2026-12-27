@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kiosk_mode/kiosk_mode.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import '../screens/widgets.dart';
@@ -19,6 +20,13 @@ String _plain(String s) {
       .replaceAll('&#039;', "'")
       .replaceAll('&amp;', '&')
       .trim();
+}
+
+/// Lets go of screen pinning / lock task. Safe to call when nothing is pinned.
+Future<void> cbtReleaseLock() async {
+  try {
+    await stopKioskMode();
+  } catch (_) {}
 }
 
 /// The exam itself. The server keeps the clock and the warning count; this screen only shows the paper and sends answers.
@@ -86,6 +94,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
 
   void _unlockScreen() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    // lets go of screen pinning / lock task if the school uses it (no effect when it is not on)
+    cbtReleaseLock();
   }
 
   void _syncState(Map d) {
