@@ -24,11 +24,13 @@ String _plain(String s) {
 /// The exam itself. The server keeps the clock and the warning count; this screen only shows the paper and sends answers.
 /// Rules while it is open: Back does nothing, the screen stays awake and full, and leaving the app for 3 seconds or more counts as a warning.
 class CbtExamScreen extends ConsumerStatefulWidget {
-  final int examId;
+  /// The answer of POST cbtx/start (token, questions, saved answers, time left, warnings).
+  final Map<String, dynamic> start;
+  final String base;
+  final String deviceId;
   final String title;
-  final int maxWarnings;
   final bool autoSubmit;
-  const CbtExamScreen({super.key, required this.examId, required this.title, this.maxWarnings = 3, this.autoSubmit = true});
+  const CbtExamScreen({super.key, required this.start, required this.base, required this.deviceId, required this.title, this.autoSubmit = true});
   @override
   ConsumerState<CbtExamScreen> createState() => _CbtExamScreenState();
 }
@@ -36,12 +38,11 @@ class CbtExamScreen extends ConsumerStatefulWidget {
 class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindingObserver {
   static const _grace = Duration(seconds: 3);
 
-  bool _loading = true;
-  String? _error;
-  bool _started = false; // instructions accepted
+  bool _started = false;
   bool _done = false;
+  bool _ended = false; // the admin released this device or the pass is no longer valid
+  String _token = '';
   Map<String, dynamic>? _result; // null when the school hides results
-  bool _starting = false;
 
   List<Map<String, dynamic>> _subjects = [];
   List<Map<String, dynamic>> _questions = [];
@@ -64,9 +65,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   @override
   void initState() {
     super.initState();
-    _maxWarnings = widget.maxWarnings;
     WidgetsBinding.instance.addObserver(this);
-    _load();
+    _apply(widget.start);
   }
 
   @override
@@ -99,53 +99,33 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     if (d['max_warnings'] != null) _maxWarnings = (d['max_warnings'] as num).toInt();
   }
 
-  Future<dynamic> _call(String path, Map<String, dynamic> body) => ref.read(appProvider.notifier).authed('POST', 'student/cbt/$path', body: body);
+  Future<dynamic> _call(String path, Map<String, dynamic> body) =>
+      ref.read(apiProvider).request('POST', widget.base, 'cbtx/$path', body: {...body, 'token': _token, 'device_id': widget.deviceId});
 
-  Future<void> _load() async {
-    // Only fetches the paper when the student taps Start (so reading the instructions does not start the clock).
-    setState(() {
-      _loading = false;
-    });
+  /// Loads the paper the server sent when the exam was started.
+  void _apply(Map<String, dynamic> d) {
+    _token = '${d['token']}';
+    _syncState(d);
+    _subjects = ((d['subjects'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    _questions = ((d['questions'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final a = (d['answers'] as Map?) ?? const {};
+    _answers
+      ..clear()
+      ..addAll({for (final k in a.keys) int.parse('$k'): '${a[k]}'});
+    _subject = 0;
+    _index = 0;
+    _started = true;
+    _lockScreen();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
   }
 
-  Future<void> _begin() async {
-    setState(() {
-      _starting = true;
-      _error = null;
-    });
-    try {
-      final d = Map<String, dynamic>.from(await _call('start', {'exam_id': widget.examId}) as Map);
-      if (!mounted) return;
-      if (d['submitted'] == true) {
-        setState(() {
-          _done = true;
-          _result = d['result'] is Map ? Map<String, dynamic>.from(d['result'] as Map) : null;
-          _starting = false;
-        });
-        return;
-      }
-      _syncState(d);
-      _subjects = ((d['subjects'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      _questions = ((d['questions'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      final a = (d['answers'] as Map?) ?? const {};
-      _answers
-        ..clear()
-        ..addAll({for (final k in a.keys) int.parse('$k'): '${a[k]}'});
-      _subject = 0;
-      _index = 0;
-      _lockScreen();
-      _tick = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
-      setState(() {
-        _started = true;
-        _starting = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e is ApiException ? e.message : 'Could not start the exam. Check your connection and try again.';
-        _starting = false;
-      });
-    }
+  /// The admin released this device: nothing more can be sent from here.
+  void _sessionEnded() {
+    _tick?.cancel();
+    _flushTimer?.cancel();
+    _unlockScreen();
+    if (!mounted) return;
+    setState(() => _ended = true);
   }
 
   int _tickCount = 0;
@@ -157,7 +137,11 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       return;
     }
     // retry unsent answers every 5 seconds
-    if (_pending.isNotEmpty && _tickCount % 5 == 0) _flush();
+    if (_pending.isNotEmpty && _tickCount % 5 == 0) {
+      _flush();
+    } else if (_tickCount % 20 == 0) {
+      _flush(ping: true); // also tells us if the admin released this device
+    }
     setState(() {});
   }
 
@@ -178,13 +162,12 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
   }
 
   /// Sends the answers waiting in the queue. Anything that fails stays in the queue for the next try.
-  Future<bool> _flush() async {
-    if (_flushing || _pending.isEmpty) return _pending.isEmpty;
+  Future<bool> _flush({bool ping = false}) async {
+    if (_flushing || (_pending.isEmpty && !ping)) return _pending.isEmpty;
     _flushing = true;
     final batch = Map<int, String>.from(_pending);
     try {
       final d = Map<String, dynamic>.from(await _call('answer', {
-        'exam_id': widget.examId,
         'answers': [for (final e in batch.entries) {'question_id': e.key, 'selected': e.value}],
       }) as Map);
       batch.forEach((k, v) {
@@ -195,8 +178,9 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       } else if (mounted) {
         _syncState(d);
       }
-    } catch (_) {
-      // stays in _pending
+    } catch (e) {
+      if (e is ApiException && e.code == 'session_ended') _sessionEnded();
+      // otherwise the answers stay in _pending
     } finally {
       _flushing = false;
     }
@@ -244,10 +228,12 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       return;
     }
     try {
-      final d = Map<String, dynamic>.from(await _call('submit', {'exam_id': widget.examId}) as Map);
+      final d = Map<String, dynamic>.from(await _call('submit', <String, dynamic>{}) as Map);
       await _finish(d);
     } catch (e) {
-      if (mounted) {
+      if (e is ApiException && e.code == 'session_ended') {
+        _sessionEnded();
+      } else if (mounted) {
         setState(() => _submitting = false);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'Could not submit. Check your connection and try again.')));
       }
@@ -270,7 +256,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
 
   Future<void> _warn() async {
     try {
-      final d = Map<String, dynamic>.from(await _call('warning', {'exam_id': widget.examId}) as Map);
+      final d = Map<String, dynamic>.from(await _call('warning', <String, dynamic>{}) as Map);
       if (!mounted) return;
       _syncState(d);
       if (d['submitted'] == true) {
@@ -290,7 +276,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
           actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Back to exam'))],
         ),
       );
-    } catch (_) {
+    } catch (e) {
+      if (e is ApiException && e.code == 'session_ended') _sessionEnded();
       // offline: the warning could not be sent. It is not lost on purpose, but the server cannot count it.
     }
   }
@@ -393,8 +380,8 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
+    if (_ended) return _endedView();
     if (_done) return _doneView();
-    if (!_started) return _instructions();
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -403,40 +390,6 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
         }
       },
       child: _paper(),
-    );
-  }
-
-  Widget _instructions() {
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
-        Text('Before you start', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-        for (final line in [
-          'The timer starts when you tap Start and keeps running even if you close the app.',
-          'Your answers are saved as you pick them.',
-          'The Back button does nothing during the exam. Use Submit when you are done.',
-          'Leaving the app for 3 seconds or more counts as a warning. ${widget.autoSubmit ? 'At ${widget.maxWarnings} warnings your exam is submitted automatically.' : 'Your teacher can see every warning.'}',
-          'You can close the app by mistake and come back to continue. Your time keeps counting.',
-        ])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.check_circle_outline, size: 20, color: cs.primary),
-              const SizedBox(width: 10),
-              Expanded(child: Text(line, style: t.bodyMedium)),
-            ]),
-          ),
-        if (_error != null) ErrorBox(_error!),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _starting ? null : _begin,
-          icon: _starting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
-          label: const Text('Start exam'),
-        ),
-      ]),
     );
   }
 
@@ -557,7 +510,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
                     style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                     onPressed: (_index > 0 || _subject > 0) ? _prev : null,
                     icon: const Icon(Icons.chevron_left, size: 20),
-                    label: const Text('Prev (P)', maxLines: 1),
+                    label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Prev (P)', maxLines: 1)),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -574,7 +527,7 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                     onPressed: lastOfAll ? null : _next,
-                    child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Flexible(child: Text('Next (N)', maxLines: 1, overflow: TextOverflow.ellipsis)), SizedBox(width: 4), Icon(Icons.chevron_right, size: 20)]),
+                    child: const FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Text('Next (N)', maxLines: 1), SizedBox(width: 4), Icon(Icons.chevron_right, size: 20)])),
                   ),
                 ),
               ]),
@@ -592,6 +545,26 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
           ),
         ]),
       ),
+      ),
+    );
+  }
+
+  Widget _endedView() {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.lock_outline, size: 64, color: Colors.red.shade600),
+            const SizedBox(height: 16),
+            Text('Exam closed on this device', textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            Text('Your invigilator has moved this exam. Your answers are saved. Ask your invigilator for help.', textAlign: TextAlign.center, style: t.bodyMedium),
+            const SizedBox(height: 24),
+            FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+          ]),
+        ),
       ),
     );
   }

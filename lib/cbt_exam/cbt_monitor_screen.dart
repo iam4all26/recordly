@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
@@ -18,6 +19,7 @@ class CbtMonitorScreen extends ConsumerStatefulWidget {
 class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
   Map<String, dynamic> _exam = {};
   Map<String, dynamic> _sum = {};
+  String _code = '';
   List<Map<String, dynamic>> _rows = [];
   bool _loading = true;
   String? _error;
@@ -46,6 +48,7 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
       setState(() {
         _exam = Map<String, dynamic>.from(d['exam'] as Map);
         _sum = Map<String, dynamic>.from(d['summary'] as Map);
+        _code = '${_exam['code'] ?? ''}';
         _rows = ((d['students'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _loading = false;
         _error = null;
@@ -112,6 +115,10 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
     );
   }
 
+  Future<void> _newCode() async {
+    if (await _confirm('Make a new code?', 'Students who already started can carry on. Anyone who has not started needs the new code.', 'New code')) await _act('new_code');
+  }
+
   Future<void> _addForAll() async {
     final m = await _pickMinutes('Add time for everyone still writing', const [5, 10, 15, 20, 30]);
     if (m != null) await _act('extend', minutes: m);
@@ -154,6 +161,16 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
                 Navigator.pop(c);
                 final m = await _pickMinutes('Time left for ${s['name']}', const [5, 10, 15, 20, 30]);
                 if (m != null) await _act('reopen', studentId: id, minutes: m);
+              },
+            ),
+          if ('${s['device']}'.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.phonelink_erase),
+              title: const Text('Release device'),
+              subtitle: Text('Held by ${s['device']}. Frees the exam so another device can open it'),
+              onTap: () async {
+                Navigator.pop(c);
+                if (await _confirm('Release ${s['name']}?', 'The exam is freed from ${s['device']}. The student can open it again on another device (or the same one) with the exam code.', 'Release')) await _act('release', studentId: id);
               },
             ),
           ListTile(
@@ -220,7 +237,26 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
               const SizedBox(width: 8),
               Expanded(child: _stat('Not started', '${_sum['not_started'] ?? 0}', cs.outline)),
             ]),
-            const SizedBox(height: 4),
+            const SizedBox(height: 10),
+            RkCard(
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Exam code (read it out in the hall)', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    Text(_code, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 4)),
+                  ]),
+                ),
+                IconButton(
+                  tooltip: 'Copy',
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: _code));
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Code copied')));
+                  },
+                  icon: const Icon(Icons.copy),
+                ),
+                TextButton(onPressed: _newCode, child: const Text('New code')),
+              ]),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text('${_exam['class']}  |  ${_exam['duration']} minutes  |  updates every 10 seconds', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
@@ -284,6 +320,9 @@ class _CbtMonitorScreenState extends ConsumerState<CbtMonitorScreen> {
             const Spacer(),
             if (warn > 0) Text('Warnings $warn of $maxW', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: warn >= maxW ? cs.error : Colors.deepOrange)),
           ]),
+          if ('${s['device']}'.isNotEmpty) Text('Device: ${s['device']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          if (((s['alerts'] as num?) ?? 0) > 0)
+            Text('Another device tried (${s['alerts']}): ${s['last_alert']}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.error)),
         ],
       ]),
     );
