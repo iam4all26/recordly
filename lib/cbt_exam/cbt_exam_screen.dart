@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'cbt_calculator.dart';
+import 'cbt_offline_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,7 +41,9 @@ class CbtExamScreen extends ConsumerStatefulWidget {
   final String deviceId;
   final String title;
   final bool autoSubmit;
-  const CbtExamScreen({super.key, required this.start, required this.base, required this.deviceId, required this.title, this.autoSubmit = true});
+  /// Set when the exam is sat from a downloaded pack with no connection needed.
+  final CbtOfflineRun? offline;
+  const CbtExamScreen({super.key, required this.start, required this.base, required this.deviceId, required this.title, this.autoSubmit = true, this.offline});
   @override
   ConsumerState<CbtExamScreen> createState() => _CbtExamScreenState();
 }
@@ -96,6 +99,16 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
     _flushTimer?.cancel();
     _unlockScreen();
     super.dispose();
+  }
+
+  bool get _off => widget.offline != null;
+  int _elapsedOff() => (_durationOff() - _left).clamp(0, 1 << 30).toInt();
+  int _durationOff() => widget.offline!.durationSeconds;
+
+  void _saveOffline() {
+    final r = widget.offline;
+    if (r == null) return;
+    r.saveProgress(Map<int, String>.from(_answers), _warnings, _elapsedOff());
   }
 
   int get _left => (_serverLeft - _since.elapsed.inSeconds).clamp(0, 1 << 30).toInt();
@@ -206,6 +219,11 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
 
   /// Sends warnings that could not be sent before (the phone was offline). The server adds them to the count.
   Future<void> _sendWarnings() async {
+    if (_off) {
+      _pendingWarn = 0;
+      _saveOffline();
+      return;
+    }
     if (_sendingWarn || _pendingWarn <= 0 || _done) return;
     _sendingWarn = true;
     final n = _pendingWarn;
@@ -268,6 +286,12 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       _answers[qid] = opt;
       _pending[qid] = opt;
     });
+    if (_off) {
+      _pending.clear();
+      widget.offline!.notePick(qid, _elapsedOff());
+      _saveOffline();
+      return;
+    }
     _flushTimer?.cancel();
     _flushTimer = Timer(const Duration(milliseconds: 400), _flush);
     _savePending();
@@ -275,6 +299,10 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
 
   /// Sends the answers waiting in the queue. Anything that fails stays in the queue for the next try.
   Future<bool> _flush({bool ping = false}) async {
+    if (_off) {
+      _pending.clear();
+      return true;
+    }
     if (_flushing || (_pending.isEmpty && !ping)) return _pending.isEmpty;
     _flushing = true;
     final batch = Map<int, String>.from(_pending);
@@ -298,6 +326,23 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       _flushing = false;
     }
     return _pending.isEmpty;
+  }
+
+  Future<void> _finishOffline(String endedBy) async {
+    final r = widget.offline!;
+    try {
+      final shown = Map<int, String>.from(_answers);
+      final elapsed = _elapsedOff();
+      await r.finish(shown, _warnings, elapsed, endedBy);
+      final res = r.localResult(shown, _questions);
+      unawaited(cbtOfflineSync(ref.read(apiProvider), r.base).catchError((_) => CbtSyncSummary(0, 0, 0, null)));
+      await _finish({'result': res});
+    } catch (_) {
+      if (mounted) {
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save the exam on this device. Try Submit again.')));
+      }
+    }
   }
 
   Future<void> _finish(Map d) async {
@@ -345,6 +390,10 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
       if (ok != true) return;
     }
     setState(() => _submitting = true);
+    if (_off) {
+      await _finishOffline(auto ? _mustKind : 'student');
+      return;
+    }
     // answers first; if the phone is offline the exam is not submitted and the student is told
     for (var i = 0; i < 3 && _pending.isNotEmpty; i++) {
       await _flush();
@@ -751,12 +800,13 @@ class _CbtExamScreenState extends ConsumerState<CbtExamScreen> with WidgetsBindi
         const SizedBox(height: 20),
         Icon(Icons.check_circle, size: 72, color: Colors.green.shade600),
         const SizedBox(height: 14),
-        Text('Exam submitted', textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+        Text(_off ? 'Exam saved' : 'Exam submitted', textAlign: TextAlign.center, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         if (r == null)
-          Text('Your answers have been recorded. Your teacher will share the result.', textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant))
+          Text(_off ? 'Your exam is saved on this device and will be sent when the device is online. Your teacher will share the result.' : 'Your answers have been recorded. Your teacher will share the result.', textAlign: TextAlign.center, style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant))
         else ...[
           Text('${r['correct']} out of ${r['total']}', textAlign: TextAlign.center, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.primary)),
+          if (_off) Text('Confirmed after it is sent', textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           const SizedBox(height: 14),
           for (final s in ((r['subjects'] as List?) ?? const []))
             ListTile(

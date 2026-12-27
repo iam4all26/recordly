@@ -7,6 +7,7 @@ import '../core/api.dart';
 import '../core/state.dart';
 import '../screens/widgets.dart';
 import 'cbt_exam_screen.dart';
+import 'cbt_offline_ui.dart';
 
 /// Where a student takes a CBT exam, before (and without) signing in:
 /// registration number + the exam code the invigilator reads out, then a screen to confirm their details, then Start.
@@ -210,6 +211,8 @@ class _CbtEntryScreenState extends ConsumerState<CbtEntryScreen> {
         icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.arrow_forward),
         label: const Text('Continue'),
       ),
+      const SizedBox(height: 24),
+      const CbtOfflineSection(),
     ];
   }
 
