@@ -37,6 +37,7 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
   bool _shuffleQ = true;
   bool _shuffleO = false;
   bool _calc = true;
+  bool _showResult = false;
   String _lock = 'off';
   final _minMinutes = TextEditingController();
   final _minAnswered = TextEditingController();
@@ -64,6 +65,7 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
     _shuffleQ = d['shuffle_questions'] != false;
     _shuffleO = d['shuffle_options'] == true;
     _calc = d['calculator'] != false;
+    _showResult = d['show_result'] == true;
     _lock = '${d['lock_mode'] ?? 'off'}';
   }
 
@@ -92,6 +94,7 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
         'shuffle_questions': _shuffleQ,
         'shuffle_options': _shuffleO,
         'calculator': _calc,
+        'show_result': _showResult,
         'lock_mode': _lock,
       });
       _fill(Map.from(d as Map));
@@ -144,6 +147,13 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
                 const SizedBox(height: 14),
                 _minField('Minimum questions answered before Submit', _minAnswered, _ansPct, 'Questions', (v) => setState(() => _ansPct = v), _questions, 'questions'),
                 const SizedBox(height: 6),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _showResult,
+                  onChanged: (v) => setState(() => _showResult = v),
+                  title: const Text('Show result after finishing'),
+                  subtitle: const Text('Students see their score when they submit. You can change this at any time.'),
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _shuffleQ,

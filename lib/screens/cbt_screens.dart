@@ -241,6 +241,17 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
     return l.isEmpty ? '${e['subject']}' : l.join(', ');
   }
 
+  void _lockedInfo() {
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('This exam cannot be edited'),
+        content: const Text('Students have started this exam, so its time and questions can no longer be changed. You can still change the Rules, including whether the result is shown, and extend time from Monitor.'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+      ),
+    );
+  }
+
   Future<void> _edit(Map<String, dynamic> e) async {
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -284,7 +295,7 @@ class _CbtExamsScreenState extends ConsumerState<CbtExamsScreen> {
               if (e['scheduled'] == true) TextButton.icon(onPressed: () => showCbtOfflineSheet(context, examId: (e['id'] as num).toInt(), title: '${e['title']}'), icon: const Icon(Icons.cloud_download_outlined, size: 18), label: const Text('Offline')),
               TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CbtActivityScreen(examId: (e['id'] as num).toInt(), title: '${e['title']}'))), icon: const Icon(Icons.history, size: 18), label: const Text('Activity')),
               TextButton.icon(onPressed: () => showCbtRulesSheet(context, examId: (e['id'] as num).toInt(), title: '${e['title']}'), icon: const Icon(Icons.rule, size: 18), label: const Text('Rules')),
-              if (e['locked'] != true) TextButton.icon(onPressed: () => _edit(e), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit')),
+              TextButton.icon(onPressed: () => e['locked'] == true ? _lockedInfo() : _edit(e), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit')),
             ]),
           ),
           IconButton(onPressed: () => _delete(e), icon: Icon(Icons.delete_outline, color: Colors.red.shade700)),
