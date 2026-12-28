@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
@@ -280,7 +281,7 @@ class QbBatchScreen extends ConsumerStatefulWidget {
 }
 
 class _QbBatchState extends ConsumerState<QbBatchScreen> {
-  bool _loading = true, _busy = false, _isAdmin = false;
+  bool _loading = true, _busy = false, _isAdmin = false, _direct = false;
   String? _error;
   Map<String, dynamic> _b = {};
   List<Map<String, dynamic>> _items = [];
@@ -300,6 +301,7 @@ class _QbBatchState extends ConsumerState<QbBatchScreen> {
       final api = ref.read(appProvider.notifier);
       final o = _m(await api.cachedGet('qbank/overview'));
       _isAdmin = o['is_admin'] == true;
+      _direct = o['can_direct'] == true || _isAdmin;
       final r = _m(await api.cachedGet('qbank/submission', query: {'id': '${widget.id}'}));
       _b = _m(r['submission']);
       _items = _l(r['items']);
@@ -372,11 +374,62 @@ class _QbBatchState extends ConsumerState<QbBatchScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Reads an Excel, Word, CSV, JSON or text file on the server, shows what it found, and adds the good questions after the user agrees.
+  Future<void> _uploadFile() async {
+    final pick = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx', 'docx', 'csv', 'json', 'txt'], withData: true);
+    if (pick == null || pick.files.isEmpty) return;
+    final f = pick.files.first;
+    final bytes = f.bytes;
+    if (bytes == null) {
+      _snack(context, 'That file could not be read. Try another one.');
+      return;
+    }
+    if (bytes.length > 5 * 1024 * 1024) {
+      _snack(context, 'The file is too large. Use one under 5 MB.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final api = ref.read(appProvider.notifier);
+      final pv = _m(await api.authedUpload('qbank/items', fileField: 'file', bytes: bytes, filename: f.name, fields: {'id': '${widget.id}', 'act': 'file', 'preview': '1'}));
+      final read = (pv['read'] as num?)?.toInt() ?? 0;
+      final skipped = ((pv['skipped'] as List?) ?? const []).map((e) => '$e').toList();
+      final skippedCount = (pv['skipped_count'] as num?)?.toInt() ?? skipped.length;
+      final over = (pv['over_limit'] as num?)?.toInt() ?? 0;
+      if (!mounted) return;
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(read == 0 ? 'No questions found' : '$read question${read == 1 ? '' : 's'} found'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (over > 0) Text('$over will be left out: a batch holds at most 300 questions.\n'),
+              if (skippedCount > 0) Text('$skippedCount row${skippedCount == 1 ? '' : 's'} cannot be used:\n${skipped.take(8).join('\n')}${skippedCount > 8 ? '\n...' : ''}'),
+              if (read > 0 && skippedCount == 0 && over == 0) const Text('Every question was read correctly.'),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(read == 0 ? 'Close' : 'Cancel')),
+            if (read > 0) FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Add $read')),
+          ],
+        ),
+      );
+      if (go == true) {
+        final res = _m(await api.authedUpload('qbank/items', fileField: 'file', bytes: bytes, filename: f.name, fields: {'id': '${widget.id}', 'act': 'file', 'preview': '0'}));
+        if (mounted) _snack(context, '${res['added'] ?? 0} added');
+        if (mounted) await _load();
+      }
+    } catch (e) {
+      if (mounted) _snack(context, campusMsg(e, 'Could not read the file.'));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   Future<void> _submit() async {
     final ok = await rkConfirm(context,
-        title: _isAdmin ? 'Add to the question bank?' : 'Send for review?',
-        text: _isAdmin ? 'These questions will be approved and saved into the question bank.' : 'You cannot change the questions while they wait for the admin.',
-        action: _isAdmin ? 'Add' : 'Send',
+        title: _direct ? 'Add to the question bank?' : 'Send for review?',
+        text: _direct ? 'These questions will be approved and saved into the question bank.' : 'You cannot change the questions while they wait for the admin.',
+        action: _direct ? 'Add' : 'Send',
         icon: Icons.send);
     if (ok != true) return;
     await _post('qbank/submit', {'id': widget.id}, 'Could not send the batch.');
@@ -452,10 +505,23 @@ class _QbBatchState extends ConsumerState<QbBatchScreen> {
                       Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _bulk, icon: const Icon(Icons.playlist_add), label: const Text('Bulk add'))),
                     ]),
                   ),
+                if (editable)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                        onPressed: _busy ? null : _uploadFile,
+                        icon: const Icon(Icons.upload_file),
+                        label: const Text('Upload a file (Excel, Word, CSV)'),
+                      ),
+                    ),
+                  ),
                 if (_items.isEmpty) const RkEmpty('No questions yet.', icon: Icons.quiz),
                 for (var i = 0; i < _items.length; i++) _itemCard(context, i, _items[i], editable, adminEdit),
                 const SizedBox(height: 8),
-                if (editable && _items.isNotEmpty) RkButton(_isAdmin ? 'Add to question bank' : 'Submit for review', icon: Icons.send, busy: _busy, onPressed: _busy ? null : _submit),
+                if (editable && _items.isNotEmpty) RkButton(_direct ? 'Add to question bank' : 'Submit for review', icon: Icons.send, busy: _busy, onPressed: _busy ? null : _submit),
                 if (adminEdit)
                   Row(children: [
                     Expanded(child: RkButton('Approve', icon: Icons.check, busy: _busy, onPressed: _busy ? null : _approve)),
