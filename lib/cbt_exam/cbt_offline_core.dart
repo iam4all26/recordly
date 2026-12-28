@@ -268,7 +268,7 @@ class CbtOfflineRun {
         final opts = Map<String, dynamic>.from(q['options'] as Map);
         final letters = ['A', 'B', 'C', 'D'].where((k) => '${opts[k]}'.trim().isNotEmpty).toList();
         final order = List<String>.from(letters);
-        if (shuffleO) order.shuffle(Random(seed ^ qid ^ 0x5bd1));
+        if (shuffleO && !(letters.length == 2 && '${opts['A']}'.trim().toLowerCase() == 'true' && '${opts['B']}'.trim().toLowerCase() == 'false')) order.shuffle(Random(seed ^ qid ^ 0x5bd1));
         final shown = <String, String>{for (final k in ['A', 'B', 'C', 'D']) k: ''};
         final map = <String, String>{};
         for (var i = 0; i < letters.length; i++) {
