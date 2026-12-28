@@ -1,6 +1,10 @@
+import 'dart:convert' show base64Decode;
+import 'dart:io' show File;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import '../core/state.dart';
 import 'campus_widgets.dart' show campusMsg;
 import 'rk_kit.dart';
@@ -375,6 +379,39 @@ class _QbBatchState extends ConsumerState<QbBatchScreen> {
   }
 
   /// Reads an Excel, Word, CSV, JSON or text file on the server, shows what it found, and adds the good questions after the user agrees.
+  Future<void> _sampleFile() async {
+    const opts = [
+      ['xlsx', 'Excel (.xlsx)'],
+      ['docx', 'Word (.docx)'],
+      ['csv', 'CSV (.csv)'],
+      ['json', 'JSON (.json)'],
+    ];
+    final fmt = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(padding: EdgeInsets.all(16), child: Text('Download a sample file', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+          for (final o in opts) ListTile(leading: const Icon(Icons.description_outlined), title: Text(o[1]), onTap: () => Navigator.pop(c, o[0])),
+        ]),
+      ),
+    );
+    if (fmt == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final d = _m(await ref.read(appProvider.notifier).authed('GET', 'qbank/template', query: {'format': fmt}));
+      final dir = await getTemporaryDirectory();
+      final f = File('${dir.path}/${d['name']}');
+      await f.writeAsBytes(base64Decode('${d['base64']}'));
+      if (!mounted) return;
+      final r = await OpenFilex.open(f.path);
+      if (r.type != ResultType.done && mounted) _snack(context, 'No app on this phone can open that file type. Try another format.');
+    } catch (e) {
+      if (mounted) _snack(context, campusMsg(e, 'Could not download the sample file.'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _uploadFile() async {
     final pick = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['xlsx', 'docx', 'csv', 'json', 'txt'], withData: true);
     if (pick == null || pick.files.isEmpty) return;
@@ -517,6 +554,11 @@ class _QbBatchState extends ConsumerState<QbBatchScreen> {
                         label: const Text('Upload a file (Excel, Word, CSV)'),
                       ),
                     ),
+                  ),
+                if (editable)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: TextButton.icon(onPressed: _busy ? null : _sampleFile, icon: const Icon(Icons.download_outlined), label: const Text('Download a sample file to see the format')),
                   ),
                 if (_items.isEmpty) const RkEmpty('No questions yet.', icon: Icons.quiz),
                 for (var i = 0; i < _items.length; i++) _itemCard(context, i, _items[i], editable, adminEdit),
