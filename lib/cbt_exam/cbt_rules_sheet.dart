@@ -31,6 +31,9 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
   bool _saving = false;
   String? _error;
   int _duration = 0;
+  int _questions = 0;
+  bool _minPct = false;
+  bool _ansPct = false;
   bool _shuffleQ = true;
   bool _shuffleO = false;
   bool _calc = true;
@@ -53,8 +56,11 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
 
   void _fill(Map d) {
     _duration = (d['duration'] as num?)?.toInt() ?? 0;
-    _minMinutes.text = '${(d['min_minutes'] as num?)?.toInt() ?? 0}';
-    _minAnswered.text = '${(d['min_answered'] as num?)?.toInt() ?? 0}';
+    _questions = (d['question_total'] as num?)?.toInt() ?? 0;
+    _minPct = d['min_minutes_mode'] == 'percent';
+    _ansPct = d['min_answered_mode'] == 'percent';
+    _minMinutes.text = '${(d['min_minutes_value'] as num?)?.toInt() ?? (d['min_minutes'] as num?)?.toInt() ?? 0}';
+    _minAnswered.text = '${(d['min_answered_value'] as num?)?.toInt() ?? (d['min_answered'] as num?)?.toInt() ?? 0}';
     _shuffleQ = d['shuffle_questions'] != false;
     _shuffleO = d['shuffle_options'] == true;
     _calc = d['calculator'] != false;
@@ -80,7 +86,9 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
       final d = await ref.read(appProvider.notifier).authed('POST', 'cbt/rules', body: {
         'exam_id': widget.examId,
         'min_minutes': int.tryParse(_minMinutes.text.trim()) ?? 0,
+        'min_minutes_mode': _minPct ? 'percent' : 'fixed',
         'min_answered': int.tryParse(_minAnswered.text.trim()) ?? 0,
+        'min_answered_mode': _ansPct ? 'percent' : 'fixed',
         'shuffle_questions': _shuffleQ,
         'shuffle_options': _shuffleO,
         'calculator': _calc,
@@ -98,6 +106,28 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
     if (mounted) setState(() => _saving = false);
   }
 
+  /// One minimum: a number plus a choice between a fixed amount and a percent of the exam.
+  Widget _minField(String label, TextEditingController c, bool pct, String fixedLabel, void Function(bool) onMode, int total, String unit) {
+    final n = int.tryParse(c.text.trim()) ?? 0;
+    String help = '0 = no minimum. This exam is $total $unit${unit == 'minutes' ? ' long' : ''}.';
+    if (pct && n > 0 && total > 0) help = '${n.clamp(0, 100)}% of $total $unit = ${((total * n.clamp(0, 100)) / 100).ceil()} $unit.';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      TextField(
+        controller: c,
+        keyboardType: TextInputType.number,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(labelText: label, helperText: help, helperMaxLines: 2),
+      ),
+      const SizedBox(height: 8),
+      SegmentedButton<bool>(
+        showSelectedIcon: false,
+        segments: [ButtonSegment(value: false, label: Text(fixedLabel)), const ButtonSegment(value: true, label: Text('Percent'))],
+        selected: {pct},
+        onSelectionChanged: (v) => onMode(v.first),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -110,17 +140,9 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
                 Text('Exam rules', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                 Text(widget.title, style: t.bodySmall),
                 const SizedBox(height: 16),
-                TextField(
-                  controller: _minMinutes,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: 'Minimum minutes before Submit', helperText: '0 = no minimum. The exam is $_duration minutes long.'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _minAnswered,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Minimum questions answered before Submit', helperText: '0 = no minimum.'),
-                ),
+                _minField('Minimum time before Submit', _minMinutes, _minPct, 'Minutes', (v) => setState(() => _minPct = v), _duration, 'minutes'),
+                const SizedBox(height: 14),
+                _minField('Minimum questions answered before Submit', _minAnswered, _ansPct, 'Questions', (v) => setState(() => _ansPct = v), _questions, 'questions'),
                 const SizedBox(height: 6),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
