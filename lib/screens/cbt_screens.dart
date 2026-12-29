@@ -7,6 +7,7 @@ import '../cbt_exam/cbt_monitor_screen.dart';
 import '../cbt_exam/cbt_rules_sheet.dart';
 import '../cbt_exam/cbt_offline_ui.dart';
 import '../cbt_exam/cbt_activity_screen.dart';
+import 'cbt_question_edit.dart';
 import 'widgets.dart';
 
 /// Standard header: back tile, title, subtitle and a large faint icon.
@@ -679,6 +680,12 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
     await _post('cbt/questions/delete', {'id': q['id']}, 'Item deleted successfully!');
   }
 
+  Future<void> _edit(Map<String, dynamic> q) async {
+    final body = await showQuestionEditSheet(context, q);
+    if (body == null || !mounted) return;
+    await _post('cbt/questions/update', body, 'Question updated.');
+  }
+
   Widget _q(Map<String, dynamic> q) {
     final cs = Theme.of(context).colorScheme;
     Widget opt(String k) {
@@ -692,12 +699,19 @@ class _CbtQuestionsScreenState extends ConsumerState<CbtQuestionsScreen> {
     return _cbtCard(context, [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Text('${q['text']}', style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3))),
+        InkWell(onTap: () => _edit(q), child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.edit_outlined, color: cs.primary))),
         InkWell(onTap: () => _delete(q), child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.delete_outline, color: Colors.red.shade700))),
       ]),
-      opt('A'),
-      opt('B'),
-      opt('C'),
-      opt('D'),
+      if ('${q['type']}' == 'typed')
+        Padding(padding: const EdgeInsets.only(top: 4), child: Text('Typed answer: ${'${q['accept']}'.replaceAll('\n', ' | ')}', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.green.shade700)))
+      else if ('${q['type']}' == 'num')
+        Padding(padding: const EdgeInsets.only(top: 4), child: Text('Number: ${q['accept']} (margin ${q['margin']})', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.green.shade700)))
+      else ...[
+        if ('${q['a']}'.isNotEmpty) opt('A'),
+        if ('${q['b']}'.isNotEmpty) opt('B'),
+        if ('${q['c']}'.isNotEmpty) opt('C'),
+        if ('${q['d']}'.isNotEmpty) opt('D'),
+      ],
     ]);
   }
 
