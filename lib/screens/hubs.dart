@@ -1,3 +1,4 @@
+import 'premium_crown.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -325,7 +326,7 @@ class _AdminHubsState extends State<AdminHubs> {
               child: Card(
                 child: ListTile(
                   leading: ColorTile(m.value.icon, color: accentAt(adminHubs.indexOf(m.key) + 1), size: 42),
-                  title: Text(m.value.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  title: PremiumTitle(m.value.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text('${m.key.title}${m.value.ready ? '' : '  |  Coming soon'}'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => openHubCard(context, m.value),
@@ -621,7 +622,7 @@ class HubScreen extends ConsumerWidget {
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(c.title, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                      PremiumTitle(c.title, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 15.5), maxLines: 1),
                       const SizedBox(height: 2),
                       Text(c.subtitle, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.3)),
                     ]),

@@ -1,3 +1,4 @@
+import 'premium_crown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/models.dart';
@@ -754,7 +755,7 @@ class _TileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ready = _screenFor(tile, isStaff) != null;
-    return Opacity(
+    return PremiumCorner(title: tile.label, child: Opacity(
       opacity: ready ? 1 : 0.6,
       child: Card(
         child: InkWell(
@@ -776,7 +777,7 @@ class _TileCard extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

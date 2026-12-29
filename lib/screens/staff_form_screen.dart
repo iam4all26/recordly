@@ -1,3 +1,4 @@
+import 'premium_crown.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -482,7 +483,7 @@ class _StaffFormScreenState extends ConsumerState<StaffFormScreen> {
                   Wrap(spacing: 8, runSpacing: 6, children: [
                     for (final r in roles)
                       FilterChip(
-                        avatar: r['allowed'] == true ? null : const Icon(Icons.lock, size: 14),
+                        avatar: premiumRoles.contains('${r['name']}') ? const PremiumCrown(size: 16) : (r['allowed'] == true ? null : const Icon(Icons.lock, size: 14)),
                         label: Text('${r['name']}'.replaceAll('_', ' ')),
                         selected: _roles.contains((r['id'] as num).toInt()),
                         onSelected: r['allowed'] == true

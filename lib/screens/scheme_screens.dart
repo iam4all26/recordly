@@ -1,3 +1,4 @@
+import 'premium_crown.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -517,7 +518,7 @@ class _SchemeLibraryScreenState extends ConsumerState<SchemeLibraryScreen> {
                             const SizedBox(height: 4),
                             Wrap(spacing: 6, runSpacing: 4, children: [
                               if (('${p['source']}').isNotEmpty) RkPill('${p['source']}', cs.primary),
-                              if (p['premium'] == true) RkPill('Premium', Colors.orange.shade700),
+                              if (p['premium'] == true) const Row(mainAxisSize: MainAxisSize.min, children: [PremiumCrown(size: 14), SizedBox(width: 4), Text('Premium', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFB45309)))]),
                             ]),
                           ]),
                         ),
