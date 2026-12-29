@@ -65,6 +65,7 @@ import 'qbank_screens.dart';
 import 'question_bank_screen.dart';
 import 'cbt_screens.dart';
 import '../cbt_exam/cbt_activity_screen.dart';
+import 'cbt_images_screen.dart';
 import 'hostel_screens.dart';
 import 'class_merge_screen.dart';
 import 'session_tools_screens.dart';
@@ -122,6 +123,7 @@ final Hub cbtHub = Hub('CBT', 'Computer-based exams: create, schedule, rules and
   HubCard('CBT exams', 'Create exams, add questions, set rules and monitor', Icons.computer, () => const CbtExamsScreen()),
   HubCard('CBT schedule', 'Exam dates, times and availability', Icons.event, () => const CbtScheduleScreen()),
   HubCard('CBT activity', 'Who did what in CBT, and when', Icons.history, () => const CbtActivityScreen()),
+  HubCard('Question pictures', 'Upload graphs and diagrams to use in questions', Icons.image_outlined, () => const CbtImagesScreen()),
 ]);
 
 /// The CBT hub opened from the ICT officer's home screen.
