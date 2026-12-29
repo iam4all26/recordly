@@ -592,54 +592,146 @@ class _QbBatchState extends ConsumerState<QbBatchScreen> {
           if (editable || adminEdit) IconButton(visualDensity: VisualDensity.compact, onPressed: _busy ? null : () => _remove(it), icon: Icon(Icons.delete_outline, size: 20, color: cs.error)),
         ]),
         const SizedBox(height: 6),
-        opt('A', 'a'),
-        opt('B', 'b'),
-        opt('C', 'c'),
-        opt('D', 'd'),
+        if (_qKind(it) == 'typed')
+          Text('Typed answer: ${'${it['c']}'.replaceAll('|', ' | ')}', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800, color: cs.primary))
+        else if (_qKind(it) == 'num')
+          Text('Number: ${it['c']} (margin ${it['d']})', style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w800, color: cs.primary))
+        else ...[
+          opt('A', 'a'),
+          opt('B', 'b'),
+          if ('${it['c']}'.isNotEmpty) opt('C', 'c'),
+          if ('${it['d']}'.isNotEmpty) opt('D', 'd'),
+        ],
       ]),
     );
   }
 }
 
-class _ItemSheet extends StatefulWidget {
+/// What kind of question a stored bank item is: mcq, tf, typed (words) or num (number).
+String _qKind(Map<String, dynamic> it) {
+  if ('${it['a']}' == '#typed') return '${it['b']}' == 'num' ? 'num' : 'typed';
+  if ('${it['c']}'.isEmpty && '${it['d']}'.isEmpty && '${it['a']}'.toLowerCase() == 'true') return 'tf';
+  return 'mcq';
+}
+
+class _ItemSheet extends ConsumerStatefulWidget {
   final String title;
   final Map<String, dynamic>? item;
   const _ItemSheet({required this.title, this.item});
 
   @override
-  State<_ItemSheet> createState() => _ItemSheetState();
+  ConsumerState<_ItemSheet> createState() => _ItemSheetState();
 }
 
-class _ItemSheetState extends State<_ItemSheet> {
+class _ItemSheetState extends ConsumerState<_ItemSheet> {
+  late String _type = widget.item == null ? 'mcq' : _qKind(widget.item!);
   late final _q = TextEditingController(text: '${widget.item?['text'] ?? ''}');
-  late final _a = TextEditingController(text: '${widget.item?['a'] ?? ''}');
-  late final _b = TextEditingController(text: '${widget.item?['b'] ?? ''}');
-  late final _c = TextEditingController(text: '${widget.item?['c'] ?? ''}');
-  late final _d = TextEditingController(text: '${widget.item?['d'] ?? ''}');
-  late String? _ans = widget.item == null ? null : '${widget.item!['answer']}';
+  late final _a = TextEditingController(text: _type == 'mcq' ? '${widget.item?['a'] ?? ''}' : '');
+  late final _b = TextEditingController(text: _type == 'mcq' ? '${widget.item?['b'] ?? ''}' : '');
+  late final _c = TextEditingController(text: _type == 'mcq' ? '${widget.item?['c'] ?? ''}' : '');
+  late final _d = TextEditingController(text: _type == 'mcq' ? '${widget.item?['d'] ?? ''}' : '');
+  late final _typed = TextEditingController(text: _type == 'typed' ? '${widget.item?['c'] ?? ''}'.replaceAll('|', '\n') : '');
+  late final _num = TextEditingController(text: _type == 'num' ? '${widget.item?['c'] ?? ''}' : '');
+  late final _margin = TextEditingController(text: _type == 'num' ? '${widget.item?['d'] ?? ''}' : '');
+  late String? _ans = (widget.item != null && _type == 'mcq') ? '${widget.item!['answer']}' : null;
+  late String _tf = (widget.item != null && _type == 'tf' && '${widget.item!['answer']}' == 'B') ? 'False' : 'True';
   String? _error;
 
   @override
   void dispose() {
-    for (final c in [_q, _a, _b, _c, _d]) {
+    for (final c in [_q, _a, _b, _c, _d, _typed, _num, _margin]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  void _save() {
-    if ([_q, _a, _b, _c, _d].any((c) => c.text.trim().isEmpty) || _ans == null) {
-      setState(() => _error = 'The question, all four options and the correct answer are required.');
+  /// Lets the teacher pick a picture from the library; its code (for example [img:12]) is put into the question.
+  Future<void> _pickPicture() async {
+    List<Map<String, dynamic>> list = [];
+    try {
+      final d = await ref.read(appProvider.notifier).authed('GET', 'cbt/images', query: {'q': ''});
+      final raw = (d is Map && d['images'] is List) ? d['images'] as List : const [];
+      list = [for (final e in raw) Map<String, dynamic>.from(e as Map)];
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not load the pictures. Please try again.');
       return;
     }
-    Navigator.pop(context, {
-      'question_text': _q.text.trim(),
-      'option_a': _a.text.trim(),
-      'option_b': _b.text.trim(),
-      'option_c': _c.text.trim(),
-      'option_d': _d.text.trim(),
-      'correct_answer': _ans,
+    if (!mounted) return;
+    final base = ref.read(appProvider).school?.apiBase ?? '';
+    final token = ref.read(appProvider.notifier).debugToken;
+    final code = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.7),
+          child: list.isEmpty
+              ? const Padding(padding: EdgeInsets.all(24), child: Text('No pictures yet. Upload them in the CBT hub under Question pictures.'))
+              : ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+                  const Text('Choose a picture', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  for (final it in list)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: Image.network('${base}cbt/image?id=${it['id']}', headers: {'Authorization': 'Bearer ${token ?? ''}'}, fit: BoxFit.cover, errorBuilder: (c, e, s) => const Icon(Icons.broken_image_outlined)),
+                        ),
+                      ),
+                      title: Text('${it['title']}'.isEmpty ? 'Picture' : '${it['title']}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${it['token']}'),
+                      onTap: () => Navigator.pop(c, '${it['token']}'),
+                    ),
+                ]),
+        ),
+      ),
+    );
+    if (code == null || !mounted) return;
+    final sel = _q.selection;
+    final at = (sel.isValid && sel.start >= 0) ? sel.start : _q.text.length;
+    final t = _q.text;
+    final ins = (at > 0 && !t.substring(0, at).endsWith(' ') && !t.substring(0, at).endsWith('\n') ? ' ' : '') + code + ' ';
+    setState(() {
+      _q.text = t.substring(0, at) + ins + t.substring(at);
+      _q.selection = TextSelection.collapsed(offset: at + ins.length);
     });
+  }
+
+  void _save() {
+    if (_q.text.trim().isEmpty) {
+      setState(() => _error = 'Write the question.');
+      return;
+    }
+    final body = <String, dynamic>{'question_text': _q.text.trim()};
+    if (_type == 'mcq') {
+      if ([_a, _b, _c, _d].any((c) => c.text.trim().isEmpty) || _ans == null) {
+        setState(() => _error = 'The question, all four options and the correct answer are required.');
+        return;
+      }
+      body.addAll({'option_a': _a.text.trim(), 'option_b': _b.text.trim(), 'option_c': _c.text.trim(), 'option_d': _d.text.trim(), 'correct_answer': _ans});
+    } else if (_type == 'tf') {
+      body.addAll({'option_a': 'True', 'option_b': 'False', 'option_c': '', 'option_d': '', 'correct_answer': _tf == 'False' ? 'B' : 'A'});
+    } else if (_type == 'typed') {
+      final acc = _typed.text.split(RegExp(r'[\r\n|]+')).map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+      if (acc.isEmpty) {
+        setState(() => _error = 'Write at least one accepted answer.');
+        return;
+      }
+      body.addAll({'option_a': '', 'option_b': '', 'option_c': '', 'option_d': '', 'correct_answer': acc.join(' | ')});
+    } else {
+      final v = _num.text.trim();
+      final m = _margin.text.trim();
+      if (v.isEmpty) {
+        setState(() => _error = 'Write the correct number.');
+        return;
+      }
+      body.addAll({'option_a': '', 'option_b': '', 'option_c': '', 'option_d': '', 'correct_answer': 'num: $v${m.isEmpty ? '' : ' +- $m'}'});
+    }
+    Navigator.pop(context, body);
   }
 
   @override
@@ -649,22 +741,51 @@ class _ItemSheetState extends State<_ItemSheet> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         RkSheetTop(Icons.quiz, widget.title),
         const SizedBox(height: 12),
-        TextField(controller: _q, maxLines: 3, decoration: const InputDecoration(labelText: 'Question')),
-        const SizedBox(height: 10),
-        TextField(controller: _a, decoration: const InputDecoration(labelText: 'Option A')),
-        const SizedBox(height: 10),
-        TextField(controller: _b, decoration: const InputDecoration(labelText: 'Option B')),
-        const SizedBox(height: 10),
-        TextField(controller: _c, decoration: const InputDecoration(labelText: 'Option C')),
-        const SizedBox(height: 10),
-        TextField(controller: _d, decoration: const InputDecoration(labelText: 'Option D')),
-        const SizedBox(height: 10),
         DropdownButtonFormField<String>(
-          value: _ans,
-          decoration: const InputDecoration(labelText: 'Correct answer'),
-          items: [for (final k in ['A', 'B', 'C', 'D']) DropdownMenuItem<String>(value: k, child: Text(k))],
-          onChanged: (v) => setState(() => _ans = v),
+          value: _type,
+          decoration: const InputDecoration(labelText: 'Type'),
+          items: const [
+            DropdownMenuItem(value: 'mcq', child: Text('Multiple choice (A to D)')),
+            DropdownMenuItem(value: 'tf', child: Text('True / False')),
+            DropdownMenuItem(value: 'typed', child: Text('Typed answer (words)')),
+            DropdownMenuItem(value: 'num', child: Text('Typed answer (number)')),
+          ],
+          onChanged: (v) => setState(() => _type = v ?? 'mcq'),
         ),
+        const SizedBox(height: 10),
+        TextField(controller: _q, maxLines: 3, decoration: const InputDecoration(labelText: 'Question')),
+        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _pickPicture, icon: const Icon(Icons.image_outlined, size: 18), label: const Text('Insert picture'))),
+        if (_type == 'mcq') ...[
+          const SizedBox(height: 4),
+          TextField(controller: _a, decoration: const InputDecoration(labelText: 'Option A (text, or a picture code)')),
+          const SizedBox(height: 10),
+          TextField(controller: _b, decoration: const InputDecoration(labelText: 'Option B (text, or a picture code)')),
+          const SizedBox(height: 10),
+          TextField(controller: _c, decoration: const InputDecoration(labelText: 'Option C (text, or a picture code)')),
+          const SizedBox(height: 10),
+          TextField(controller: _d, decoration: const InputDecoration(labelText: 'Option D (text, or a picture code)')),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: _ans,
+            decoration: const InputDecoration(labelText: 'Correct answer'),
+            items: [for (final k in ['A', 'B', 'C', 'D']) DropdownMenuItem<String>(value: k, child: Text(k))],
+            onChanged: (v) => setState(() => _ans = v),
+          ),
+        ],
+        if (_type == 'tf')
+          DropdownButtonFormField<String>(
+            value: _tf,
+            decoration: const InputDecoration(labelText: 'Correct answer'),
+            items: const [DropdownMenuItem(value: 'True', child: Text('True')), DropdownMenuItem(value: 'False', child: Text('False'))],
+            onChanged: (v) => setState(() => _tf = v ?? 'True'),
+          ),
+        if (_type == 'typed') TextField(controller: _typed, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Accepted answers, one per line', helperText: 'Capital letters, extra spaces and a full stop at the end are ignored.')),
+        if (_type == 'num')
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: TextField(controller: _num, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Correct number'))),
+            const SizedBox(width: 10),
+            Expanded(child: TextField(controller: _margin, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Margin'))),
+          ]),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: ErrorBox(_error!)),
         const SizedBox(height: 12),
         RkButton('Save', icon: Icons.check, onPressed: _save),
