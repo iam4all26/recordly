@@ -186,7 +186,7 @@ class ReviewQuestionsScreen extends ConsumerStatefulWidget {
 class _ReviewQuestionsState extends ConsumerState<ReviewQuestionsScreen> {
   static const _tabs = ['pending', 'approved', 'rejected'];
   int _tab = 0;
-  bool _loading = true, _teacherAi = true;
+  bool _loading = true, _teacherAi = true, _isAdmin = false;
   String? _error;
   int _pending = 0;
   List<Map<String, dynamic>> _batches = [];
@@ -206,6 +206,7 @@ class _ReviewQuestionsState extends ConsumerState<ReviewQuestionsScreen> {
       final api = ref.read(appProvider.notifier);
       final o = _m(await api.cachedGet('qbank/overview'));
       _teacherAi = o['allow_teacher_ai'] != false;
+      _isAdmin = o['is_admin'] == true;
       _pending = (o['pending'] as num?)?.toInt() ?? 0;
       final l = _m(await api.cachedGet('qbank/submissions', query: {'status': _tabs[_tab]}));
       _batches = _l(l['items']);
@@ -251,6 +252,7 @@ class _ReviewQuestionsState extends ConsumerState<ReviewQuestionsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_isAdmin)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _teacherAi,
