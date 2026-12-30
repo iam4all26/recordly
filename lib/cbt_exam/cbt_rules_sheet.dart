@@ -38,6 +38,8 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
   bool _shuffleO = false;
   bool _calc = true;
   bool _showResult = false;
+  bool _autoSubmit = true;
+  final _maxWarnings = TextEditingController(text: '3');
   String _lock = 'off';
   final _minMinutes = TextEditingController();
   final _minAnswered = TextEditingController();
@@ -52,6 +54,7 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
   void dispose() {
     _minMinutes.dispose();
     _minAnswered.dispose();
+    _maxWarnings.dispose();
     super.dispose();
   }
 
@@ -66,6 +69,8 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
     _shuffleO = d['shuffle_options'] == true;
     _calc = d['calculator'] != false;
     _showResult = d['show_result'] == true;
+    _autoSubmit = d['auto_submit'] != false;
+    _maxWarnings.text = '${(d['max_warnings'] as num?)?.toInt() ?? 3}';
     _lock = '${d['lock_mode'] ?? 'off'}';
   }
 
@@ -95,6 +100,8 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
         'shuffle_options': _shuffleO,
         'calculator': _calc,
         'show_result': _showResult,
+        'max_warnings': (int.tryParse(_maxWarnings.text.trim()) ?? 3).clamp(1, 20).toInt(),
+        'auto_submit': _autoSubmit,
         'lock_mode': _lock,
       });
       _fill(Map.from(d as Map));
@@ -147,6 +154,18 @@ class _RulesBodyState extends ConsumerState<_RulesBody> {
                 const SizedBox(height: 14),
                 _minField('Minimum questions answered before Submit', _minAnswered, _ansPct, 'Questions', (v) => setState(() => _ansPct = v), _questions, 'questions'),
                 const SizedBox(height: 6),
+                TextField(
+                  controller: _maxWarnings,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Warnings allowed (1 to 20)', helperText: 'A warning is given each time a student leaves the exam screen.'),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _autoSubmit,
+                  onChanged: (v) => setState(() => _autoSubmit = v),
+                  title: const Text('Submit automatically when warnings are used up'),
+                  subtitle: const Text('When off, the student keeps getting warnings and you see the count in Monitor.'),
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _showResult,
