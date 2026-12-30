@@ -18,8 +18,10 @@ class AppState {
   final String? notice;
   /// Set when the school's subscription has expired: the app shows the locked screen instead of the home screen.
   final Map<String, dynamic>? lock;
+  /// The school's plan ('basic', 'standard', 'premium'), or '' until the app has asked the server.
+  final String plan;
 
-  const AppState({required this.phase, this.school, this.profile, this.notice, this.lock});
+  const AppState({required this.phase, this.school, this.profile, this.notice, this.lock, this.plan = ''});
 
   AppState copyWith({
     Phase? phase,
@@ -31,6 +33,7 @@ class AppState {
     bool clearNotice = false,
     Map<String, dynamic>? lock,
     bool clearLock = false,
+    String? plan,
   }) =>
       AppState(
         phase: phase ?? this.phase,
@@ -38,6 +41,7 @@ class AppState {
         profile: clearProfile ? null : (profile ?? this.profile),
         notice: clearNotice ? null : (notice ?? this.notice),
         lock: clearLock ? null : (lock ?? this.lock),
+        plan: plan ?? this.plan,
       );
 }
 
@@ -325,6 +329,8 @@ class AppController extends Notifier<AppState> {
     try {
       final d = await authed('GET', 'subscription/status');
       final m = Map<String, dynamic>.from(d as Map);
+      final planNow = '${m['plan'] ?? ''}'.toLowerCase();
+      if (planNow != state.plan) state = state.copyWith(plan: planNow);
       if (m['expired'] == true) {
         state = state.copyWith(lock: m);
       } else if (state.lock != null) {

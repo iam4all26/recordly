@@ -246,7 +246,7 @@ final List<Hub> adminHubs = [
   ]),
 ];
 
-void openHubCard(BuildContext context, HubCard c) {
+Future<void> openHubCard(BuildContext context, HubCard c) async {
   final b = c.build;
   if (b == null) {
     ScaffoldMessenger.of(context)
@@ -254,6 +254,8 @@ void openHubCard(BuildContext context, HubCard c) {
       ..showSnackBar(SnackBar(content: Text('${c.title} is coming soon.')));
     return;
   }
+  if (!await ensurePlan(context, c.title)) return;
+  if (!context.mounted) return;
   markBadgeSeen(context, c.title);
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => b())).then((_) => refreshBadges(context));
 }

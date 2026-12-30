@@ -184,9 +184,11 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
   return null;
 }
 
-void _openTile(BuildContext context, _Tile tile, bool isStaff) {
+Future<void> _openTile(BuildContext context, _Tile tile, bool isStaff) async {
   final screen = _screenFor(tile, isStaff);
   if (screen != null) {
+    if (!await ensurePlan(context, tile.label)) return;
+    if (!context.mounted) return;
     markBadgeSeen(context, tile.label);
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen)).then((_) => refreshBadges(context));
     return;
