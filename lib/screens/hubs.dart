@@ -16,6 +16,7 @@ import 'school_settings_screens.dart';
 import 'comms_screens.dart';
 import 'parent_sms_screens.dart';
 import 'receipt_settings_screen.dart';
+import 'find_receipt_screen.dart';
 import 'report_card_screens.dart';
 import 'results_screens.dart';
 import 'skills_screens.dart';
@@ -174,6 +175,7 @@ final List<Hub> adminHubs = [
   ]),
   Hub('Fees and money', 'School fees, payments, debts and expenses', Icons.payments, [
     HubCard('Collect fees', 'Record a payment and print a receipt', Icons.payments, () => const FeesScreen()),
+    HubCard('Find receipt', 'Type a receipt number to see it and save the PDF', Icons.search, () => const FindReceiptScreen()),
     HubCard('Fee reports', 'Totals and payment reports', Icons.bar_chart, () => const FeeReportScreen()),
     HubCard('Expenses', 'Record what the school spends', Icons.account_balance_wallet, () => const ExpensesScreen()),
     HubCard('Set up fees', 'School fee for each section and term', Icons.tune, () => const SetUpFeesScreen()),
