@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
-import '../cbt_exam/cbt_entry_screen.dart';
 import 'widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -298,12 +297,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ])),
                     ],
                     const SizedBox(height: 14),
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CbtEntryScreen())),
-                      icon: const Icon(Icons.quiz_outlined),
-                      label: const Text('CBT exam'),
-                    ),
-                    const SizedBox(height: 8),
                     TextButton(
                       onPressed: _busy
                           ? null
