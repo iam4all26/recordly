@@ -67,6 +67,8 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
   final _name = TextEditingController();
   final _motto = TextEditingController();
   final _address = TextEditingController();
+  final _phone = TextEditingController();
+  final _email = TextEditingController();
   final _type = TextEditingController();
   final _prefix = TextEditingController();
   final _maxCa1 = TextEditingController();
@@ -99,7 +101,7 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
   String _original = '';
 
   List<TextEditingController> get _controllers =>
-      [_name, _motto, _address, _type, _prefix, _maxCa1, _maxCa2, _maxExam, _nomenclature, _lat, _lng, _radius];
+      [_name, _motto, _address, _phone, _email, _type, _prefix, _maxCa1, _maxCa2, _maxExam, _nomenclature, _lat, _lng, _radius];
 
   @override
   void initState() {
@@ -130,6 +132,8 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
       'school_name': _name.text.trim(),
       'school_motto': _motto.text.trim(),
       'school_address': _address.text.trim(),
+      'school_phone': _phone.text.trim(),
+      'school_email': _email.text.trim(),
       'school_type': _type.text.trim(),
       'school_prefix': _prefix.text.trim(),
       'assessment_type': _assessment,
@@ -177,6 +181,8 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
     _name.text = (v['school_name'] ?? '').toString();
     _motto.text = (v['school_motto'] ?? '').toString();
     _address.text = (v['school_address'] ?? '').toString();
+    _phone.text = (v['school_phone'] ?? '').toString();
+    _email.text = (v['school_email'] ?? '').toString();
     _type.text = (v['school_type'] ?? '').toString();
     _prefix.text = (v['school_prefix'] ?? '').toString();
     _maxCa1.text = v['max_ca1']?.toString() ?? '';
@@ -534,6 +540,10 @@ class _GeneralSettingsScreenState extends ConsumerState<GeneralSettingsScreen> {
                                 minLines: 2,
                                 maxLines: 4,
                                 decoration: const InputDecoration(labelText: 'Address', prefixIcon: Icon(Icons.location_on_outlined))),
+                            _gap(),
+                            TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'School phone number(s)', prefixIcon: Icon(Icons.phone_outlined))),
+                            _gap(),
+                            TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'School email', prefixIcon: Icon(Icons.email_outlined))),
                             _gap(),
                             TextField(
                                 controller: _prefix,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/file_export.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import '../screens/widgets.dart';
 
@@ -214,6 +215,12 @@ class _CbtReportScreenState extends ConsumerState<CbtReportScreen> {
       appBar: AppBar(
         title: Text('Report: ${widget.title}'),
         actions: [
+          PdfButton(
+            path: 'cbt/report/pdf',
+            query: () => {'exam_id': widget.examId},
+            dialogTitle: 'Save CBT report PDF',
+            enabled: _d != null,
+          ),
           FileExportButton(
             path: 'cbt/report',
             query: () => {'exam_id': widget.examId, 'format': 'csv'},
