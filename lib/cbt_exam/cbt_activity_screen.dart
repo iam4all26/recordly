@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
+import '../core/pdf_export.dart';
 import '../core/state.dart';
 import '../screens/widgets.dart';
 
@@ -99,7 +100,14 @@ class _CbtActivityScreenState extends ConsumerState<CbtActivityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title == null ? 'CBT activity' : 'Activity: ${widget.title}')),
+      appBar: AppBar(title: Text(widget.title == null ? 'CBT activity' : 'Activity: ${widget.title}'), actions: [
+        PdfButton(
+          path: 'cbt/activity/pdf',
+          query: () => {if (widget.examId > 0) 'exam_id': widget.examId},
+          dialogTitle: 'Save CBT activity PDF',
+          enabled: !_loading && _items.isNotEmpty,
+        ),
+      ]),
       body: RefreshIndicator(
         onRefresh: () => _load(reset: true),
         child: _loading

@@ -220,6 +220,27 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
     return t.contains(',') || t.contains('"') || t.contains('\n') ? '"$t"' : t;
   }
 
+  Future<void> _exportPdf() async {
+    final all = _classId == null || _query.isNotEmpty;
+    _snack('Preparing the PDF...');
+    try {
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'students/export/pdf', query: {
+        if (_sessionId != null) 'session_id': _sessionId,
+        if (!all) 'class_id': _classId,
+      }) as Map);
+      await saveDownload(
+        dialogTitle: 'Save student list',
+        fileName: '${d['filename']}',
+        allowedExtensions: const ['pdf'],
+        bytes: base64Decode('${d['pdf']}'),
+      );
+    } on ApiException catch (e) {
+      _snack(e.message);
+    } catch (_) {
+      _snack('The file could not be saved.');
+    }
+  }
+
   Future<void> _exportSelected() async {
     final rows = _students.where((s) => _sel.contains(_idOf(s))).toList();
     final b = StringBuffer('Name,Reg number,Gender,Type,Class\n');
@@ -306,6 +327,8 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
                 onSelected: (v) async {
                   if (v == 'export') {
                     _export();
+                  } else if (v == 'exportpdf') {
+                    _exportPdf();
                   } else {
                     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StudentsRecordsScreen()));
                     if (mounted) _load();
@@ -313,6 +336,7 @@ class _ManageStudentsScreenState extends ConsumerState<ManageStudentsScreen> {
                 },
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'export', child: Text('Export CSV')),
+                  PopupMenuItem(value: 'exportpdf', child: Text('Export PDF')),
                   PopupMenuItem(value: 'records', child: Text('Graduate and exit')),
                 ],
                 child: Container(
