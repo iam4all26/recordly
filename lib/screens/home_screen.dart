@@ -14,6 +14,7 @@ import 'fee_report_screen.dart';
 import 'fees_screen.dart';
 import 'ai_exam_screen.dart';
 import 'cbt_teacher_answers_screen.dart';
+import 'cbt_teacher_results_screen.dart';
 import 'lessons_screen.dart';
 import 'library_screens.dart';
 import 'badges.dart';
@@ -141,6 +142,7 @@ Widget? _screenFor(_Tile tile, bool isStaff) {
   if (tile.label == 'Scheme of work') return const SchemeScreen();
   if (tile.label == 'CBT exams') return const CbtHubEntry();
   if (tile.label == 'CBT typed answers') return const CbtTeacherAnswersScreen();
+  if (tile.label == 'CBT results') return const CbtTeacherResultsScreen();
   if (tile.label == 'Review teachers questions') return const ReviewQuestionsScreen();
   if (tile.label == 'AI exam generator') return const AiExamScreen();
   if (tile.label == 'Question bank') return const QuestionBankScreen();
