@@ -277,7 +277,7 @@ class _PassportManagerScreenState extends ConsumerState<PassportManagerScreen> {
           borderRadius: BorderRadius.circular(40),
           onTap: busy ? null : () => _upload(s),
           child: Stack(children: [
-            PersonAvatar(name: '${s['name']}', radius: 30, photoUrl: s['photo_url'] as String?),
+            PersonAvatar(name: '${s['name']}', radius: 30, photoUrl: s['photo_url'] as String?, zoomable: false), // tapping here uploads a new passport
             Positioned(
               right: 0,
               bottom: 0,

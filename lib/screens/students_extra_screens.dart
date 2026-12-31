@@ -31,15 +31,21 @@ Future<bool> _confirm(BuildContext context, String title, String body, String ye
   return ok == true;
 }
 
-Widget _photo(String? url, double size, IconData fallback) => ClipRRect(
-      borderRadius: BorderRadius.circular(size / 2),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: url == null
-            ? Container(color: Colors.black12, child: Icon(fallback))
-            : CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, errorWidget: (_, __, ___) => Container(color: Colors.black12, child: Icon(fallback))),
-      ),
+Widget _photo(String? url, double size, IconData fallback, {String title = ''}) => Builder(
+      builder: (context) {
+        final pic = ClipRRect(
+          borderRadius: BorderRadius.circular(size / 2),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: url == null
+                ? Container(color: Colors.black12, child: Icon(fallback))
+                : CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, errorWidget: (_, __, ___) => Container(color: Colors.black12, child: Icon(fallback))),
+          ),
+        );
+        if (url == null) return pic;
+        return GestureDetector(onTap: () => showPhotoZoom(context, url, title: title), child: pic);
+      },
     );
 
 // ------------------------------------------------------------------ Student overview
@@ -449,7 +455,7 @@ class _ApplicationsScreenState extends ConsumerState<ApplicationsScreen> {
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      _photo(a['photo_url'] as String?, 76, Icons.person),
+                      _photo(a['photo_url'] as String?, 76, Icons.person, title: '${a['name']}'),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -656,7 +662,7 @@ class _PrefectsScreenState extends ConsumerState<PrefectsScreen> {
                     border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.6)),
                   ),
                   child: Row(children: [
-                    _photo(p['photo_url'] as String?, 48, Icons.person),
+                    _photo(p['photo_url'] as String?, 48, Icons.person, title: '${p['name']}'),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

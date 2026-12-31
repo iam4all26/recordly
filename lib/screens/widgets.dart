@@ -384,6 +384,51 @@ final photoBookProvider = FutureProvider<PhotoBook>((ref) async {
   }
 });
 
+/// Shows a picture full size on top of the screen. Pinch to zoom, tap anywhere or press Close to leave.
+Future<void> showPhotoZoom(BuildContext context, String url, {String title = ''}) {
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black87,
+    builder: (ctx) => Dialog.fullscreen(
+      backgroundColor: Colors.transparent,
+      child: Stack(children: [
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: () => Navigator.of(ctx).pop(),
+            child: InteractiveViewer(
+              minScale: 1,
+              maxScale: 5,
+              child: Center(
+                child: CachedNetworkImage(
+                  imageUrl: url,
+                  cacheManager: recordlyPhotoCache,
+                  fit: BoxFit.contain,
+                  placeholder: (_, __) => const CircularProgressIndicator(color: Colors.white),
+                  errorWidget: (_, __, ___) => const Text('The picture could not be shown.', style: TextStyle(color: Colors.white)),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+              child: Row(children: [
+                Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16))),
+                IconButton(onPressed: () => Navigator.of(ctx).pop(), icon: const Icon(Icons.close, color: Colors.white), tooltip: 'Close'),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    ),
+  );
+}
+
 /// A round picture of a person. Shows the passport when there is one, otherwise the initials.
 /// Pass [studentId] or [staffId] and the picture is found automatically; pass [photoUrl] when the address is already known.
 class PersonAvatar extends ConsumerWidget {
@@ -392,7 +437,9 @@ class PersonAvatar extends ConsumerWidget {
   final double radius;
   final int? studentId;
   final int? staffId;
-  const PersonAvatar({super.key, this.photoUrl, required this.name, this.radius = 26, this.studentId, this.staffId});
+  /// When true (the default) and there is a picture, touching it opens the picture full size.
+  final bool zoomable;
+  const PersonAvatar({super.key, this.photoUrl, required this.name, this.radius = 26, this.studentId, this.staffId, this.zoomable = true});
 
   String get _initials {
     final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
@@ -415,7 +462,7 @@ class PersonAvatar extends ConsumerWidget {
       final px = (radius * 2 * MediaQuery.devicePixelRatioOf(context)).round();
       img = ResizeImage.resizeIfNeeded(px, null, CachedNetworkImageProvider(url, cacheManager: recordlyPhotoCache));
     }
-    return CircleAvatar(
+    final avatar = CircleAvatar(
       radius: radius,
       backgroundColor: cs.primaryContainer,
       // Initials stay underneath, so a missing or broken picture still shows the person's initials.
@@ -427,6 +474,8 @@ class PersonAvatar extends ConsumerWidget {
               fontSize: radius * 0.72,
               color: cs.onPrimaryContainer)),
     );
+    if (!has || !zoomable) return avatar;
+    return GestureDetector(onTap: () => showPhotoZoom(context, url!, title: name), child: avatar);
   }
 }
 
