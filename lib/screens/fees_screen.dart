@@ -457,6 +457,78 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Fix the total already recorded for the term (website: update payment). Needs a reason and goes to the audit log.
+  Future<void> _correct() async {
+    final paid = (widget.student['paid'] as num).toDouble();
+    final amt = TextEditingController(text: paid.toStringAsFixed(2).replaceAll(RegExp(r'\.00$'), ''));
+    final why = TextEditingController();
+    String? err;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setD) => AlertDialog(
+          title: const Text('Correct payment'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Recorded now: ${naira(paid)}. Type the correct total paid for this term.'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amt,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                decoration: const InputDecoration(labelText: 'Correct total paid', prefixText: '\u20A6 '),
+              ),
+              const SizedBox(height: 12),
+              TextField(controller: why, decoration: const InputDecoration(labelText: 'Reason for the correction *')),
+              if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: TextStyle(color: Colors.red.shade600))),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () {
+                final v = double.tryParse(amt.text.trim().replaceAll(',', ''));
+                if (v == null || v < 0) {
+                  setD(() => err = 'Enter the correct total (zero or more).');
+                } else if (why.text.trim().isEmpty) {
+                  setD(() => err = 'Write the reason for the correction.');
+                } else {
+                  Navigator.pop(c, true);
+                }
+              },
+              child: const Text('Save correction'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final newAmt = double.tryParse(amt.text.trim().replaceAll(',', ''));
+    final reason = why.text.trim();
+    amt.dispose();
+    why.dispose();
+    if (ok != true || newAmt == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('POST', 'fees/correct', body: {
+        'student_id': widget.student['id'],
+        'class_id': widget.classId,
+        'session_id': widget.sessionId,
+        'term_id': widget.termId,
+        'new_amount': newAmt,
+        'reason': reason,
+      }) as Map);
+      if (!mounted) return;
+      Navigator.pop(context, 'Payment corrected to ${naira(newAmt)}. Balance ${naira(d['balance'] as num)}.');
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   Future<void> _history() async {
     setState(() => _loadingLogs = true);
     try {
@@ -571,6 +643,15 @@ class _PaySheetState extends ConsumerState<_PaySheet> {
                       SizedBox(width: 8),
                       Text('Record payment'),
                     ]),
+            ),
+          ],
+          if (!scholar && (s['paid'] as num) > 0) ...[
+            if (_error != null && balance <= 0) ...[const SizedBox(height: 8), ErrorBox(_error!)],
+            const SizedBox(height: 4),
+            TextButton.icon(
+              onPressed: _busy ? null : _correct,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Correct payment'),
             ),
           ],
           const SizedBox(height: 8),

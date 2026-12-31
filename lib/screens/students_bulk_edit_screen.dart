@@ -77,7 +77,7 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
     if (_loaded.containsKey(id)) return;
     setState(() => _loadingClass = true);
     try {
-      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'students/bulk-edit/list', query: {'class_id': id}) as Map);
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'students/bulk-edit/list', query: id == 0 ? {'all': 1} : {'class_id': id}) as Map);
       final list = [for (final x in (d['students'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
       for (final s in list) {
         _classOf[(s['id'] as num).toInt()] = id;
@@ -154,10 +154,11 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
       final errors = [for (final x in (d['errors'] as List? ?? const [])) '$x'];
       // show the saved values as the stored ones
       for (final entry in _edits.entries) {
-        final list = _loaded[_classOf[entry.key]] ?? const <Map<String, dynamic>>[];
-        for (final s in list) {
-          if ((s['id'] as num).toInt() == entry.key) {
-            entry.value.forEach((f, v) => s[f] = v);
+        for (final list in _loaded.values) {
+          for (final s in list) {
+            if ((s['id'] as num).toInt() == entry.key) {
+              entry.value.forEach((f, v) => s[f] = v);
+            }
           }
         }
       }
@@ -271,7 +272,11 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-          if ('${s['reg_number']}'.isNotEmpty) Text('${s['reg_number']}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+          if ('${s['reg_number']}'.isNotEmpty || _classId == 0)
+            Text(
+              [if ('${s['reg_number']}'.isNotEmpty) '${s['reg_number']}', if (_classId == 0 && '${s['class_name'] ?? ''}'.isNotEmpty) '${s['class_name']}'].join(' · '),
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
           for (final f in order) Padding(padding: const EdgeInsets.only(top: 10), child: _cell(s, f)),
         ]),
       ),
@@ -313,7 +318,10 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
         value: _classId,
         isExpanded: true,
         decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, labelText: 'Class'),
-        items: [for (final c in _classes) DropdownMenuItem<int>(value: (c['id'] as num).toInt(), child: Text('${c['name']} (${c['n']})'))],
+        items: [
+          DropdownMenuItem<int>(value: 0, child: Text('All classes (${_classes.fold<int>(0, (a, c) => a + ((c['n'] as num?)?.toInt() ?? 0))})')),
+          for (final c in _classes) DropdownMenuItem<int>(value: (c['id'] as num).toInt(), child: Text('${c['name']} (${c['n']})')),
+        ],
         onChanged: (v) {
           if (v != null) _openClass(v);
         },
