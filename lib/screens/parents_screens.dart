@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
 import 'admit_student_screen.dart';
+import 'parents_detect_screen.dart';
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -162,6 +163,19 @@ class _ParentsScreenState extends ConsumerState<ParentsScreen> {
                 Text('Manage parent accounts', style: TextStyle(color: Colors.white70, fontSize: 12)),
               ]),
             ),
+            Material(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () async {
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentsDetectScreen()));
+                  if (mounted) _load(quiet: true);
+                },
+                child: const Tooltip(message: 'Detect parents', child: SizedBox(width: 46, height: 46, child: Icon(Icons.manage_search, color: Colors.white))),
+              ),
+            ),
+            const SizedBox(width: 8),
             Material(
               color: Colors.white.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(14),

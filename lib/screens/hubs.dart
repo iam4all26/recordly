@@ -1,4 +1,5 @@
 import 'premium_crown.dart';
+import 'students_bulk_edit_screen.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -139,6 +140,7 @@ final List<Hub> adminHubs = [
   Hub('Students', 'Admit, manage and follow your students', Icons.school, [
     HubCard('Admit a student', 'Register a new student and generate the first fees', Icons.person_add, () => const AdmitStudentScreen()),
     HubCard('Manage students', 'Edit details, photos, bulk upload and export', Icons.groups, () => const ManageStudentsScreen()),
+    HubCard('Bulk edit students', 'Fill parent phone, address or date of birth for many students at once', Icons.edit_note, () => const StudentsBulkEditScreen()),
     HubCard('Promote students', 'Move students to the next class', Icons.trending_up, () => const PromoteStudentsScreen()),
     HubCard('Graduate students', 'Graduate final-year students', Icons.workspace_premium, () => const StudentsRecordsScreen(initialTab: 0)),
     HubCard('Mark as left', 'Students who transferred or withdrew', Icons.logout, () => const StudentsRecordsScreen(initialTab: 1)),
