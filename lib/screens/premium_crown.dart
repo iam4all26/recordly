@@ -61,7 +61,7 @@ Future<bool> ensurePlan(BuildContext context, String title) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      icon: const PremiumCrown(size: 34),
+      icon: const Center(child: PremiumCrown(size: 34)),
       title: Text('$title needs the $tier plan'),
       content: Text(admin
           ? 'Your school is on the $have plan. Upgrade to $tier or higher to use $title.'
@@ -86,7 +86,7 @@ class PremiumCrown extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
         label: 'Premium feature',
-        child: SizedBox(width: size, height: size * 0.82, child: CustomPaint(painter: _CrownPainter())),
+        child: SizedBox(width: size, height: size * 0.82, child: CustomPaint(size: Size(size, size * 0.82), painter: _CrownPainter())),
       );
 }
 
