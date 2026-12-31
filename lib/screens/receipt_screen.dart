@@ -18,6 +18,7 @@ class ReceiptScreen extends ConsumerStatefulWidget {
 class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   Map<String, dynamic>? _r;
   String? _error;
+  String _type = 'both'; // both, tuition or extra (shown only when the student has extra fees)
 
   @override
   void initState() {
@@ -27,8 +28,9 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
 
   Future<void> _load() async {
     try {
-      final d = await ref.read(appProvider.notifier).cachedGet('fees/receipt', query: {'number': widget.number});
+      final d = await ref.read(appProvider.notifier).cachedGet('fees/receipt', query: {'number': widget.number, 'type': _type});
       _r = Map<String, dynamic>.from(d as Map);
+      _error = null;
     } on ApiException catch (e) {
       _error = e.message;
     }
@@ -39,7 +41,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     final r = _r!;
     final b = StringBuffer();
     b.writeln('${r['school_name']}');
-    b.writeln('PAYMENT RECEIPT no. ${r['receipt_number']}');
+    b.writeln('${_type == 'extra' ? 'EXTRA FEES RECEIPT' : _type == 'tuition' ? 'TUITION RECEIPT' : 'PAYMENT RECEIPT'} no. ${r['receipt_number']}');
     b.writeln('Date: ${r['date']}');
     b.writeln('Student: ${r['student']}${(r['reg_number'] ?? '').toString().isNotEmpty ? ' (${r['reg_number']})' : ''}');
     b.writeln('Class: ${r['class_name'] ?? ''}');
@@ -78,13 +80,28 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text('Receipt ${widget.number}'), actions: [
-        PdfButton(path: 'fees/receipt/pdf', query: () => {'number': widget.number}, dialogTitle: 'Save receipt', enabled: _r != null),
+        PdfButton(path: 'fees/receipt/pdf', query: () => {'number': widget.number, 'type': _type}, dialogTitle: 'Save receipt', enabled: _r != null),
       ]),
       body: _error != null
           ? Padding(padding: const EdgeInsets.all(16), child: ErrorBox(_error!))
           : r == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(padding: const EdgeInsets.all(16), children: [
+                  if (r['has_extra'] == true) ...[
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'both', label: Text('Full')),
+                        ButtonSegment(value: 'tuition', label: Text('Tuition')),
+                        ButtonSegment(value: 'extra', label: Text('Extra fees')),
+                      ],
+                      selected: {_type},
+                      onSelectionChanged: (v) {
+                        setState(() => _type = v.first);
+                        _load();
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Card(
                     clipBehavior: Clip.antiAlias,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -95,7 +112,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                           Text(r['school_name'].toString(),
                               style: t.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 10),
-                          const Text('PAYMENT RECEIPT',
+                          Text(_type == 'extra' ? 'EXTRA FEES RECEIPT' : _type == 'tuition' ? 'TUITION RECEIPT' : 'PAYMENT RECEIPT',
                               style: TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1.2)),
                           Text('No. ${r['receipt_number']}',
                               style: t.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
