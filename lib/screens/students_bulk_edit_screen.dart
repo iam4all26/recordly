@@ -25,7 +25,9 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
   final Set<String> _fields = {};
   List<Map<String, dynamic>> _classes = [];
   int? _classId;
-  final Map<int, List<Map<String, dynamic>>> _loaded = {};
+  String _who = 'active'; // active (current), graduated (alumni), left, everyone
+  String _sort = 'default';
+  final Map<String, List<Map<String, dynamic>>> _loaded = {};
   final Map<int, int> _classOf = {};
   final Map<int, Map<String, String>> _edits = {};
   final Map<String, TextEditingController> _ctl = {};
@@ -72,19 +74,23 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
     }
   }
 
+  String _key(int id) => '$_who|$id';
+
   Future<void> _openClass(int id) async {
     setState(() => _classId = id);
-    if (_loaded.containsKey(id)) return;
+    final k = _key(id);
+    if (_loaded.containsKey(k)) return;
     setState(() => _loadingClass = true);
     try {
-      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'students/bulk-edit/list', query: id == 0 ? {'all': 1} : {'class_id': id}) as Map);
+      final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'students/bulk-edit/list',
+          query: {if (id == 0) 'all': 1 else 'class_id': id, 'who': _who}) as Map);
       final list = [for (final x in (d['students'] as List? ?? const [])) Map<String, dynamic>.from(x as Map)];
       for (final s in list) {
         _classOf[(s['id'] as num).toInt()] = id;
       }
       if (!mounted) return;
       setState(() {
-        _loaded[id] = list;
+        _loaded[k] = list;
         _loadingClass = false;
       });
     } catch (e) {
@@ -98,6 +104,66 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  int _count(Map<String, dynamic> c) {
+    int n(String k) => (c[k] as num?)?.toInt() ?? 0;
+    switch (_who) {
+      case 'graduated':
+        return n('n_graduated');
+      case 'left':
+        return n('n_left');
+      case 'everyone':
+        return n('n') + n('n_graduated') + n('n_left');
+    }
+    return n('n');
+  }
+
+  /// Numbers inside names count as numbers (JSS 2 comes before JSS 10).
+  int _nat(String a, String b) {
+    final ra = RegExp(r'\d+|\D+').allMatches(a.toLowerCase()).map((m) => m.group(0)!).toList();
+    final rb = RegExp(r'\d+|\D+').allMatches(b.toLowerCase()).map((m) => m.group(0)!).toList();
+    for (var i = 0; i < ra.length && i < rb.length; i++) {
+      final x = ra[i], y = rb[i];
+      final nx = int.tryParse(x), ny = int.tryParse(y);
+      final c = (nx != null && ny != null) ? nx.compareTo(ny) : x.compareTo(y);
+      if (c != 0) return c;
+    }
+    return ra.length.compareTo(rb.length);
+  }
+
+  List<Map<String, dynamic>> _sorted(List<Map<String, dynamic>> rows) {
+    final how = _sort == 'default' ? (_classId == 0 ? 'class' : 'az') : _sort;
+    int byName(Map<String, dynamic> a, Map<String, dynamic> b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase());
+    int missing(Map<String, dynamic> s) => _fields.where((f) => _value(s, f).isEmpty).length;
+    final out = [...rows];
+    out.sort((a, b) {
+      switch (how) {
+        case 'za':
+          return byName(b, a);
+        case 'reg':
+          return _nat('${a['reg_number']}', '${b['reg_number']}') != 0 ? _nat('${a['reg_number']}', '${b['reg_number']}') : byName(a, b);
+        case 'class':
+          {
+            final c1 = _nat('${a['class_name'] ?? ''}', '${b['class_name'] ?? ''}');
+            return c1 != 0 ? c1 : byName(a, b);
+          }
+        case 'gender':
+          {
+            final ga = _value(a, 'gender').isEmpty ? 'zzz' : _value(a, 'gender');
+            final gb = _value(b, 'gender').isEmpty ? 'zzz' : _value(b, 'gender');
+            final c2 = ga.compareTo(gb);
+            return c2 != 0 ? c2 : byName(a, b);
+          }
+        case 'missing':
+          {
+            final c3 = missing(b).compareTo(missing(a));
+            return c3 != 0 ? c3 : byName(a, b);
+          }
+      }
+      return byName(a, b);
+    });
+    return out;
   }
 
   String _orig(Map<String, dynamic> s, String f) => '${s[f] ?? ''}';
@@ -272,9 +338,14 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-          if ('${s['reg_number']}'.isNotEmpty || _classId == 0)
+          if ('${s['reg_number']}'.isNotEmpty || _classId == 0 || '${s['status'] ?? 'active'}' != 'active')
             Text(
-              [if ('${s['reg_number']}'.isNotEmpty) '${s['reg_number']}', if (_classId == 0 && '${s['class_name'] ?? ''}'.isNotEmpty) '${s['class_name']}'].join(' · '),
+              [
+                if ('${s['reg_number']}'.isNotEmpty) '${s['reg_number']}',
+                if (_classId == 0 && '${s['class_name'] ?? ''}'.isNotEmpty) '${s['class_name']}',
+                if ('${s['status']}' == 'graduated') 'Alumni',
+                if ('${s['status']}' == 'left') 'Left',
+              ].join(' · '),
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           for (final f in order) Padding(padding: const EdgeInsets.only(top: 10), child: _cell(s, f)),
@@ -288,12 +359,12 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return ListView(padding: const EdgeInsets.all(16), children: [ErrorBox(_error!)]);
     final q = _find.text.trim().toLowerCase();
-    final list = _classId == null ? <Map<String, dynamic>>[] : (_loaded[_classId] ?? <Map<String, dynamic>>[]);
-    final shown = list.where((s) {
+    final list = _classId == null ? <Map<String, dynamic>>[] : (_loaded[_key(_classId!)] ?? <Map<String, dynamic>>[]);
+    final shown = _sorted(list.where((s) {
       if (q.isNotEmpty && !('${s['name']} ${s['reg_number']}'.toLowerCase().contains(q))) return false;
       if (_onlyEmpty && !_fields.any((f) => _value(s, f).isEmpty)) return false;
       return true;
-    }).toList();
+    }).toList());
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 100), children: [
       Text('1. What do you want to fill?', style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
       const SizedBox(height: 8),
@@ -312,19 +383,52 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
           ),
       ]),
       const SizedBox(height: 14),
-      Text('2. Which class?', style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
+      Text('2. Who and which class?', style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
       const SizedBox(height: 8),
+      DropdownButtonFormField<String>(
+        value: _who,
+        isExpanded: true,
+        decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, labelText: 'Students'),
+        items: const [
+          DropdownMenuItem(value: 'active', child: Text('Current students')),
+          DropdownMenuItem(value: 'graduated', child: Text('Alumni (graduated)')),
+          DropdownMenuItem(value: 'left', child: Text('Left students')),
+          DropdownMenuItem(value: 'everyone', child: Text('Everyone')),
+        ],
+        onChanged: (v) {
+          if (v == null || v == _who) return;
+          setState(() => _who = v);
+          if (_classId != null) _openClass(_classId!);
+        },
+      ),
+      const SizedBox(height: 10),
       DropdownButtonFormField<int>(
         value: _classId,
         isExpanded: true,
         decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, labelText: 'Class'),
         items: [
-          DropdownMenuItem<int>(value: 0, child: Text('All classes (${_classes.fold<int>(0, (a, c) => a + ((c['n'] as num?)?.toInt() ?? 0))})')),
-          for (final c in _classes) DropdownMenuItem<int>(value: (c['id'] as num).toInt(), child: Text('${c['name']} (${c['n']})')),
+          DropdownMenuItem<int>(value: 0, child: Text('All classes (${_classes.fold<int>(0, (a, c) => a + _count(c))})')),
+          for (final c in _classes) DropdownMenuItem<int>(value: (c['id'] as num).toInt(), child: Text('${c['name']} (${_count(c)})')),
         ],
         onChanged: (v) {
           if (v != null) _openClass(v);
         },
+      ),
+      const SizedBox(height: 10),
+      DropdownButtonFormField<String>(
+        value: _sort,
+        isExpanded: true,
+        decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true, labelText: 'Sort by'),
+        items: const [
+          DropdownMenuItem(value: 'default', child: Text('Default')),
+          DropdownMenuItem(value: 'az', child: Text('Name A to Z')),
+          DropdownMenuItem(value: 'za', child: Text('Name Z to A')),
+          DropdownMenuItem(value: 'class', child: Text('Class')),
+          DropdownMenuItem(value: 'gender', child: Text('Gender')),
+          DropdownMenuItem(value: 'missing', child: Text('Most details missing first')),
+          DropdownMenuItem(value: 'reg', child: Text('Reg number')),
+        ],
+        onChanged: (v) => setState(() => _sort = v ?? 'default'),
       ),
       const SizedBox(height: 10),
       Row(children: [
