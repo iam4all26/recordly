@@ -337,17 +337,25 @@ class _StudentsBulkEditScreenState extends ConsumerState<StudentsBulkEditScreen>
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-          if ('${s['reg_number']}'.isNotEmpty || _classId == 0 || '${s['status'] ?? 'active'}' != 'active')
-            Text(
-              [
-                if ('${s['reg_number']}'.isNotEmpty) '${s['reg_number']}',
-                if (_classId == 0 && '${s['class_name'] ?? ''}'.isNotEmpty) '${s['class_name']}',
-                if ('${s['status']}' == 'graduated') 'Alumni',
-                if ('${s['status']}' == 'left') 'Left',
-              ].join(' · '),
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          Row(children: [
+            PersonAvatar(name: '${s['name']}', radius: 24, studentId: (s['id'] as num).toInt()),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                if ('${s['reg_number']}'.isNotEmpty || _classId == 0 || '${s['status'] ?? 'active'}' != 'active')
+                  Text(
+                    [
+                      if ('${s['reg_number']}'.isNotEmpty) '${s['reg_number']}',
+                      if (_classId == 0 && '${s['class_name'] ?? ''}'.isNotEmpty) '${s['class_name']}',
+                      if ('${s['status']}' == 'graduated') 'Alumni',
+                      if ('${s['status']}' == 'left') 'Left',
+                    ].join(' · '),
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                  ),
+              ]),
             ),
+          ]),
           for (final f in order) Padding(padding: const EdgeInsets.only(top: 10), child: _cell(s, f)),
         ]),
       ),
