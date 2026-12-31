@@ -903,7 +903,7 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
                 ),
                 const SizedBox(height: 14),
                 if (_rows.isEmpty)
-                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Text(_left ? 'No left student owes for this term.' : 'Nobody owes for this term.'))),
+                  Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(_left ? 'No left student owes for this term.' : 'Nobody owes for this term.'))),
                 for (final r in _rows)
                   Container(
                     margin: const EdgeInsets.only(bottom: 10),
