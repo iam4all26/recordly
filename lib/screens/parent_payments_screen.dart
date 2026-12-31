@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/state.dart';
 import 'fees_screen.dart' show naira;
 import 'rk_kit.dart' show RkHeader, RkCard, RkPill, RkTile, RkEmpty, RkPillTabs;
+import '../core/pdf_export.dart';
 import 'widgets.dart';
 
 num _n(dynamic v) => v is num ? v : (num.tryParse('$v') ?? 0);
@@ -163,7 +164,16 @@ class _ParentPaymentsScreenState extends ConsumerState<ParentPaymentsScreen> {
                         const Spacer(),
                         Text('${p['date']}'.split(' ').first, style: t.bodySmall),
                       ]),
-                      if ('${p['receipt_number']}'.isNotEmpty) Text('Receipt ${p['receipt_number']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                      if ('${p['receipt_number']}'.isNotEmpty && '${p['receipt_number']}' != 'null')
+                        Row(children: [
+                          Expanded(child: Text('Receipt ${p['receipt_number']}', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant))),
+                          PdfButton(
+                            path: 'parent/receipt/pdf',
+                            query: () => {'number': int.tryParse('${p['receipt_number']}') ?? 0},
+                            dialogTitle: 'Save receipt',
+                            color: cs.primary,
+                          ),
+                        ]),
                     ]),
                   ),
               ],

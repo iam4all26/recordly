@@ -692,6 +692,7 @@ class DebtorsScreen extends ConsumerStatefulWidget {
 
 class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
   int? _classId; // null = whole school
+  bool _left = false; // false = students still in school, true = students who left
   List<Map<String, dynamic>> _rows = [];
   num _total = 0;
   bool _loading = true;
@@ -714,6 +715,7 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
         'session_id': widget.sessionId,
         'term_id': widget.termId,
         if (_classId != null) 'class_id': _classId,
+        if (_left) 'left': 1,
       }) as Map);
       _total = d['total_owed'] as num;
       _rows = ((d['debtors'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -722,6 +724,73 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
       _rows = [];
     }
     if (mounted) setState(() => _loading = false);
+  }
+
+  /// Debt recovery for a student who has left (website: Debtors page, Recover).
+  Future<void> _recover(Map<String, dynamic> r) async {
+    final balance = (r['balance'] as num).toDouble();
+    final amt = TextEditingController(text: balance.toStringAsFixed(2).replaceAll(RegExp(r'\.00$'), ''));
+    String? err;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setD) => AlertDialog(
+          title: const Text('Recover debt'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${r['name']} owes ${naira(balance)}. How much was paid today?'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amt,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                decoration: const InputDecoration(labelText: 'Amount paid today', prefixText: '\u20A6 '),
+              ),
+              if (err != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(err!, style: TextStyle(color: Colors.red.shade600))),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              onPressed: () {
+                final v = double.tryParse(amt.text.trim().replaceAll(',', ''));
+                if (v == null || v <= 0) {
+                  setD(() => err = 'Enter an amount above zero.');
+                } else if (v > balance + 0.005) {
+                  setD(() => err = 'That is more than the balance.');
+                } else {
+                  Navigator.pop(c, true);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final v = double.tryParse(amt.text.trim().replaceAll(',', ''));
+    amt.dispose();
+    if (ok != true || v == null) return;
+    try {
+      await ref.read(appProvider.notifier).authed('POST', 'fees/recover', body: {
+        'student_id': r['id'],
+        'class_id': r['class_id'],
+        'session_id': widget.sessionId,
+        'term_id': widget.termId,
+        'amount': v,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Recovered ${naira(v)} from ${r['name']}.')));
+      _load();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   @override
@@ -763,6 +832,18 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Current students')),
+                  ButtonSegment(value: true, label: Text('Left students')),
+                ],
+                selected: {_left},
+                onSelectionChanged: (v) {
+                  setState(() => _left = v.first);
+                  _load();
+                },
+              ),
+              const SizedBox(height: 14),
               PickCard<int?>(
                 label: 'Class',
                 icon: Icons.school_outlined,
@@ -804,7 +885,7 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Text('${_rows.length} student${_rows.length == 1 ? '' : 's'} owing',
+                                child: Text('${_rows.length} ${_left ? 'left ' : ''}student${_rows.length == 1 ? '' : 's'} owing',
                                     style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                               ),
                               const SizedBox(width: 8),
@@ -822,7 +903,7 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
                 ),
                 const SizedBox(height: 14),
                 if (_rows.isEmpty)
-                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Nobody owes for this term.'))),
+                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Text(_left ? 'No left student owes for this term.' : 'Nobody owes for this term.'))),
                 for (final r in _rows)
                   Container(
                     margin: const EdgeInsets.only(bottom: 10),
@@ -839,6 +920,11 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(r['name'].toString(), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                           Text('${r['class_name']}', style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+                          if ('${r['parent_phone'] ?? ''}'.isNotEmpty || '${r['parent_name'] ?? ''}'.isNotEmpty)
+                            Text(
+                              [if ('${r['parent_name'] ?? ''}'.isNotEmpty) '${r['parent_name']}', if ('${r['parent_phone'] ?? ''}'.isNotEmpty) '${r['parent_phone']}'].join(' · '),
+                              style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                            ),
                           const SizedBox(height: 2),
                           Row(children: [
                             Icon(Icons.payments_outlined, size: 16, color: Colors.orange.shade700),
@@ -856,6 +942,12 @@ class _DebtorsScreenState extends ConsumerState<DebtorsScreen> {
                         decoration: BoxDecoration(color: red.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
                         child: Text(naira(r['balance'] as num), style: const TextStyle(color: red, fontWeight: FontWeight.w800, fontSize: 15)),
                       ),
+                      if (_left)
+                        IconButton(
+                          tooltip: 'Recover debt',
+                          onPressed: () => _recover(r),
+                          icon: const Icon(Icons.payments_outlined),
+                        ),
                     ]),
                   ),
               ],
