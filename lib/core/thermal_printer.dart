@@ -122,7 +122,7 @@ class ThermalPrinter {
   /// Sends ESC/POS bands. If the connection drops, it reconnects and carries on from the band that failed
   /// (it does not start the receipt again). Returns an error text, or null.
   static Future<String?> _send(String mac, List<List<int>> pieces) async {
-    final pace = await pace();
+    final delayMs = await pace();
     var next = 0;
     for (var attempt = 0; attempt < 3; attempt++) {
       if (!await _connect(mac)) {
@@ -137,7 +137,7 @@ class ThermalPrinter {
       }
       var ok = true;
       while (next < pieces.length) {
-        ok = await _write(pieces[next], pace);
+        ok = await _write(pieces[next], delayMs);
         if (!ok) break;
         next++;
       }
