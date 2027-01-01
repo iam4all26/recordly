@@ -16,9 +16,6 @@ class ThermalPrinter {
   static const _kDark = 'bt_printer_dark';
   static const _kPace = 'bt_printer_pace';
 
-  /// Bytes sent per write. Cheap printers have a tiny buffer and drop data (or hang up) when fed too fast.
-  static const int _chunk = 192;
-
   /// The printer chosen in Settings, or null.
   static Future<({String mac, String name})?> saved() async {
     try {
@@ -109,13 +106,11 @@ class ThermalPrinter {
     }
   }
 
-  /// Writes one band in small blocks, pausing between blocks so the printer can keep up.
+  /// Writes one band in a single write (splitting a band into pieces can shift the picture data on some phones),
+  /// then pauses so the printer can finish it.
   static Future<bool> _write(List<int> data, int pace) async {
-    for (var i = 0; i < data.length; i += _chunk) {
-      final end = i + _chunk > data.length ? data.length : i + _chunk;
-      if (!await PrintBluetoothThermal.writeBytes(data.sublist(i, end))) return false;
-      await Future<void>.delayed(Duration(milliseconds: pace));
-    }
+    if (!await PrintBluetoothThermal.writeBytes(data)) return false;
+    await Future<void>.delayed(Duration(milliseconds: pace));
     return true;
   }
 
@@ -150,7 +145,7 @@ class ThermalPrinter {
       } catch (_) {}
       await Future<void>.delayed(const Duration(milliseconds: 700));
     }
-    return 'The printer stopped while printing. Check that it is charged and has paper, then try again. You can also slow the sending speed in Receipt printer settings.';
+    return 'The printer stopped while printing (part ${next + 1} of ${pieces.length}). Check that it is charged and has paper, then try again.';
   }
 
   /// Prints every page of a PDF. [pdf] are the PDF bytes. Returns an error text, or null when it printed.
