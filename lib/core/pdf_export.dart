@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'api.dart';
 import 'downloads.dart';
 import 'state.dart';
 
-/// App bar button that asks the server for a PDF ({filename, pdf (base64)}) and saves it (with the Open button afterwards).
+/// App bar button that asks the server for a PDF ({filename, pdf (base64)}). A tap offers two choices: save it (with the Open button afterwards)
+/// or print it with another app on the phone (for example PrinterShare).
 class PdfButton extends ConsumerStatefulWidget {
   final String path;
   final Map<String, dynamic> Function() query;
@@ -23,7 +26,42 @@ class PdfButton extends ConsumerStatefulWidget {
 class _PdfButtonState extends ConsumerState<PdfButton> {
   bool _busy = false;
 
-  Future<void> _go() async {
+  /// Printing with another app is for the admin and the ICT officer. Everyone else just saves.
+  bool get _canPrint {
+    final roles = ref.read(appProvider).profile?.roles ?? const <String>[];
+    return roles.any(const {'admin', 'ict_officer'}.contains);
+  }
+
+  Future<void> _menu() async {
+    if (!_canPrint) {
+      await _go();
+      return;
+    }
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.save_alt),
+            title: const Text('Save as PDF', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Keep the file on this phone'),
+            onTap: () => Navigator.pop(c, 'save'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.print_outlined),
+            title: const Text('Print with another app', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Opens the PDF so you can print it, for example with PrinterShare'),
+            onTap: () => Navigator.pop(c, 'print'),
+          ),
+        ]),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    await _go(print: pick == 'print');
+  }
+
+  Future<void> _go({bool print = false}) async {
     Map<String, dynamic> extra = const {};
     if (widget.ask != null) {
       final a = await widget.ask!(context);
@@ -34,17 +72,25 @@ class _PdfButtonState extends ConsumerState<PdfButton> {
     String? err;
     try {
       final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', widget.path, query: {...widget.query(), ...extra}) as Map);
-      final saved = await saveDownload(
-        dialogTitle: widget.dialogTitle,
-        fileName: '${d['filename']}',
-        allowedExtensions: const ['pdf'],
-        bytes: base64Decode('${d['pdf']}'),
-      );
-      if (saved == null) err = 'Not saved.';
+      if (print) {
+        final dir = await getTemporaryDirectory();
+        final safe = '${d['filename']}'.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        final file = File('${dir.path}/$safe');
+        await file.writeAsBytes(base64Decode('${d['pdf']}'), flush: true);
+        err = await openDownload(file.path);
+      } else {
+        final saved = await saveDownload(
+          dialogTitle: widget.dialogTitle,
+          fileName: '${d['filename']}',
+          allowedExtensions: const ['pdf'],
+          bytes: base64Decode('${d['pdf']}'),
+        );
+        if (saved == null) err = 'Not saved.';
+      }
     } on ApiException catch (e) {
       err = e.message;
     } catch (_) {
-      err = 'The PDF could not be saved.';
+      err = print ? 'The PDF could not be opened.' : 'The PDF could not be saved.';
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -65,10 +111,10 @@ class _PdfButtonState extends ConsumerState<PdfButton> {
       );
     }
     return Tooltip(
-      message: 'Save as PDF',
+      message: _canPrint ? 'Save or print as PDF' : 'Save as PDF',
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: widget.enabled ? _go : null,
+        onTap: widget.enabled ? _menu : null,
         child: Opacity(
           opacity: widget.enabled ? 1 : 0.45,
           child: Padding(
@@ -76,7 +122,7 @@ class _PdfButtonState extends ConsumerState<PdfButton> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.picture_as_pdf_outlined, size: 20, color: color),
               const SizedBox(width: 6),
-              Text('Save as PDF', maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color)),
+              Text(_canPrint ? 'Save or print' : 'Save as PDF', maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color)),
             ]),
           ),
         ),

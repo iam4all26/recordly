@@ -51,6 +51,9 @@ class _ThermalPrintButtonState extends ConsumerState<ThermalPrintButton> {
 
   @override
   Widget build(BuildContext context) {
+    // The receipt printer is for the admin, the bursar and the store keeper (who sell and collect).
+    final roles = ref.read(appProvider).profile?.roles ?? const <String>[];
+    if (!roles.any(const {'admin', 'bursar', 'store_keeper'}.contains)) return const SizedBox.shrink();
     final color = widget.color ?? IconTheme.of(context).color ?? Theme.of(context).colorScheme.primary;
     if (_busy) {
       return Padding(
