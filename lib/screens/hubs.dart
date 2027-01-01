@@ -17,6 +17,7 @@ import 'school_settings_screens.dart';
 import 'comms_screens.dart';
 import 'parent_sms_screens.dart';
 import 'receipt_settings_screen.dart';
+import 'printer_settings_screen.dart';
 import 'find_receipt_screen.dart';
 import 'report_card_screens.dart';
 import 'results_screens.dart';
@@ -182,6 +183,7 @@ final List<Hub> adminHubs = [
     HubCard('Expenses', 'Record what the school spends', Icons.account_balance_wallet, () => const ExpensesScreen()),
     HubCard('Set up fees', 'School fee for each section and term', Icons.tune, () => const SetUpFeesScreen()),
     HubCard('Receipt design', 'Choose how receipts look and the paper size', Icons.receipt_long, () => const ReceiptSettingsScreen()),
+    HubCard('Receipt printer', 'Connect a Bluetooth receipt printer and print without another app', Icons.print_outlined, () => const PrinterSettingsScreen()),
     HubCard('Set up levies', 'Prices of each levy, per section and term', Icons.price_change, () => const SetUpFeesScreen(levies: true)),
     HubCard('Assign fees', 'Add extra charges to chosen students', Icons.request_page, () => const AssignFeesScreen()),
     HubCard('Daily collection', "Today's payments in one list", Icons.today, () => const DailyCollectionScreen()),

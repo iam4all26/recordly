@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/pdf_export.dart';
 import '../core/state.dart';
+import '../core/thermal_print_button.dart';
 import 'fees_screen.dart' show naira;
 import 'widgets.dart';
 
@@ -80,6 +81,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text('Receipt ${widget.number}'), actions: [
+        ThermalPrintButton(path: 'fees/receipt/pdf', query: () => {'number': widget.number, 'type': _type}, enabled: _r != null),
         PdfButton(path: 'fees/receipt/pdf', query: () => {'number': widget.number, 'type': _type}, dialogTitle: 'Save receipt', enabled: _r != null),
       ]),
       body: _error != null
