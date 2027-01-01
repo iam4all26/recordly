@@ -62,10 +62,10 @@ Future<bool> ensurePlan(BuildContext context, String title) async {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Center(child: PremiumCrown(size: 34)),
-      title: Text('$title needs the $tier plan'),
+      title: Text(admin ? '$title needs the $tier plan' : 'Premium feature'),
       content: Text(admin
           ? 'Your school is on the $have plan. Upgrade to $tier or higher to use $title.'
-          : 'Your school is on the $have plan. Please ask your school administrator to upgrade to $tier or higher.'),
+          : 'This is a premium feature. Please contact the admin.'),
       actions: [
         TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(admin ? 'Not now' : 'OK')),
         if (admin) FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('View plans')),
