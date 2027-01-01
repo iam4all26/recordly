@@ -14,7 +14,7 @@ class ThermalPrinter {
   static const _kMac = 'bt_printer_mac';
   static const _kName = 'bt_printer_name';
   static const _kDark = 'bt_printer_dark';
-  static const _kPace = 'bt_printer_pace';
+  static const _kPace = 'bt_printer_pace2';
 
   /// The printer chosen in Settings, or null.
   static Future<({String mac, String name})?> saved() async {
@@ -62,9 +62,9 @@ class ThermalPrinter {
   static Future<int> pace() async {
     try {
       final p = await SharedPreferences.getInstance();
-      return (p.getInt(_kPace) ?? 40).clamp(10, 90).toInt();
+      return (p.getInt(_kPace) ?? 50).clamp(10, 90).toInt();
     } catch (_) {
-      return 40;
+      return 50;
     }
   }
 
@@ -106,12 +106,18 @@ class ThermalPrinter {
     }
   }
 
-  /// Writes one band in a single write (splitting a band into pieces can shift the picture data on some phones),
-  /// then pauses so the printer can finish it.
+  /// Bytes per write: 6 rows of the picture. Small pieces keep the printer's tiny buffer from overflowing.
+  static const int _chunk = 288;
+
+  /// Writes a band in small pieces. After each piece it waits about as long as the printer needs to print it,
+  /// so no rows are lost. [pace] is the Sending speed setting (higher is slower).
   static Future<bool> _write(List<int> data, int pace) async {
-    // The plugin only understands a plain List<int>; a Uint8List makes its Android side fail.
-    if (!await PrintBluetoothThermal.writeBytes(List<int>.from(data))) return false;
-    await Future<void>.delayed(Duration(milliseconds: pace));
+    for (var i = 0; i < data.length; i += _chunk) {
+      final end = i + _chunk > data.length ? data.length : i + _chunk;
+      // The plugin only understands a plain List<int>; a Uint8List makes its Android side fail.
+      if (!await PrintBluetoothThermal.writeBytes(List<int>.from(data.sublist(i, end)))) return false;
+      await Future<void>.delayed(Duration(milliseconds: 20 + (end - i) * pace ~/ 480));
+    }
     return true;
   }
 
