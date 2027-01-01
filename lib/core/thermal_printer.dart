@@ -14,6 +14,10 @@ class ThermalPrinter {
   static const _kMac = 'bt_printer_mac';
   static const _kName = 'bt_printer_name';
   static const _kDark = 'bt_printer_dark';
+  static const _kPace = 'bt_printer_pace';
+
+  /// Bytes sent per write. Cheap printers have a tiny buffer and drop data (or hang up) when fed too fast.
+  static const int _chunk = 192;
 
   /// The printer chosen in Settings, or null.
   static Future<({String mac, String name})?> saved() async {
@@ -57,6 +61,21 @@ class ThermalPrinter {
     await p.setInt(_kDark, v.clamp(90, 220).toInt());
   }
 
+  /// Pause in milliseconds after each small block of data. 10 to 90. Higher is slower but safer.
+  static Future<int> pace() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return (p.getInt(_kPace) ?? 40).clamp(10, 90).toInt();
+    } catch (_) {
+      return 40;
+    }
+  }
+
+  static Future<void> setPace(int v) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setInt(_kPace, v.clamp(10, 90).toInt());
+  }
+
   /// Asks for the Bluetooth permission (Android 12 and newer). Returns an error text, or null when all is well.
   static Future<String?> check() async {
     try {
@@ -90,30 +109,48 @@ class ThermalPrinter {
     }
   }
 
-  /// Sends ESC/POS bytes in small pieces (cheap printers choke on one big block). Returns an error text, or null.
+  /// Writes one band in small blocks, pausing between blocks so the printer can keep up.
+  static Future<bool> _write(List<int> data, int pace) async {
+    for (var i = 0; i < data.length; i += _chunk) {
+      final end = i + _chunk > data.length ? data.length : i + _chunk;
+      if (!await PrintBluetoothThermal.writeBytes(data.sublist(i, end))) return false;
+      await Future<void>.delayed(Duration(milliseconds: pace));
+    }
+    return true;
+  }
+
+  /// Sends ESC/POS bands. If the connection drops, it reconnects and carries on from the band that failed
+  /// (it does not start the receipt again). Returns an error text, or null.
   static Future<String?> _send(String mac, List<List<int>> pieces) async {
-    for (var attempt = 0; attempt < 2; attempt++) {
+    final pace = await pace();
+    var next = 0;
+    for (var attempt = 0; attempt < 3; attempt++) {
       if (!await _connect(mac)) {
-        if (attempt == 0) {
-          try {
-            await PrintBluetoothThermal.disconnect;
-          } catch (_) {}
-          continue;
+        try {
+          await PrintBluetoothThermal.disconnect;
+        } catch (_) {}
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        if (attempt == 2) {
+          return 'Could not connect to the printer. Make sure it is on, charged, close to the phone, and not connected to another app.';
         }
-        return 'Could not connect to the printer. Make sure it is on, close to the phone, and not connected to another app.';
+        continue;
       }
       var ok = true;
-      for (final p in pieces) {
-        ok = await PrintBluetoothThermal.writeBytes(p);
+      while (next < pieces.length) {
+        ok = await _write(pieces[next], pace);
         if (!ok) break;
-        await Future<void>.delayed(const Duration(milliseconds: 120));
+        next++;
       }
-      if (ok) return null;
+      if (ok) {
+        await Future<void>.delayed(const Duration(milliseconds: 400)); // let the last lines print before the app moves on
+        return null;
+      }
       try {
-        await PrintBluetoothThermal.disconnect; // stale connection: reconnect and try once more
+        await PrintBluetoothThermal.disconnect; // stale connection: reconnect and continue
       } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 700));
     }
-    return 'The printer stopped while printing. Check the paper and try again.';
+    return 'The printer stopped while printing. Check that it is charged and has paper, then try again. You can also slow the sending speed in Receipt printer settings.';
   }
 
   /// Prints every page of a PDF. [pdf] are the PDF bytes. Returns an error text, or null when it printed.
@@ -224,7 +261,7 @@ class ThermalPrinter {
     return rec.endRecording().toImage(dots, dh);
   }
 
-  /// One-bit picture in ESC/POS "GS v 0" bands of 64 rows.
+  /// One-bit picture in ESC/POS "GS v 0" bands of 24 rows (small bands are easier for cheap printers).
   static Future<List<List<int>>> _raster(ui.Image img, int threshold) async {
     final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
     if (bd == null) return const [];
@@ -232,7 +269,7 @@ class ThermalPrinter {
     final px = bd.buffer.asUint8List();
     final bytesPerRow = (w + 7) ~/ 8;
     final out = <List<int>>[];
-    const band = 64;
+    const band = 24;
     for (var y0 = 0; y0 < h; y0 += band) {
       final rows = (y0 + band <= h) ? band : h - y0;
       final data = Uint8List(8 + rows * bytesPerRow);
