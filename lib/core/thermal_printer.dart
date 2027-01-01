@@ -14,7 +14,7 @@ class ThermalPrinter {
   static const _kMac = 'bt_printer_mac';
   static const _kName = 'bt_printer_name';
   static const _kDark = 'bt_printer_dark';
-  static const _kPace = 'bt_printer_pace2';
+  static const _kPace = 'bt_printer_pace3';
 
   /// The printer chosen in Settings, or null.
   static Future<({String mac, String name})?> saved() async {
@@ -62,9 +62,9 @@ class ThermalPrinter {
   static Future<int> pace() async {
     try {
       final p = await SharedPreferences.getInstance();
-      return (p.getInt(_kPace) ?? 50).clamp(10, 90).toInt();
+      return (p.getInt(_kPace) ?? 60).clamp(10, 90).toInt();
     } catch (_) {
-      return 50;
+      return 60;
     }
   }
 
@@ -106,18 +106,13 @@ class ThermalPrinter {
     }
   }
 
-  /// Bytes per write: 6 rows of the picture. Small pieces keep the printer's tiny buffer from overflowing.
-  static const int _chunk = 288;
-
-  /// Writes a band in small pieces. After each piece it waits about as long as the printer needs to print it,
-  /// so no rows are lost. [pace] is the Sending speed setting (higher is slower).
+  /// Writes one complete ESC/POS command in a single write (never cut a picture command into pieces:
+  /// each write can add its own extra byte on the way, which shifts the picture and garbles the print).
+  /// Then it waits about as long as the printer needs to print it. [pace] is the Sending speed setting (higher is slower).
   static Future<bool> _write(List<int> data, int pace) async {
-    for (var i = 0; i < data.length; i += _chunk) {
-      final end = i + _chunk > data.length ? data.length : i + _chunk;
-      // The plugin only understands a plain List<int>; a Uint8List makes its Android side fail.
-      if (!await PrintBluetoothThermal.writeBytes(List<int>.from(data.sublist(i, end)))) return false;
-      await Future<void>.delayed(Duration(milliseconds: 20 + (end - i) * pace ~/ 480));
-    }
+    // The plugin only understands a plain List<int>; a Uint8List makes its Android side fail.
+    if (!await PrintBluetoothThermal.writeBytes(List<int>.from(data))) return false;
+    await Future<void>.delayed(Duration(milliseconds: 40 + data.length * pace ~/ 1200));
     return true;
   }
 
@@ -141,6 +136,7 @@ class ThermalPrinter {
       while (next < pieces.length) {
         ok = await _write(pieces[next], delayMs);
         if (!ok) break;
+        if (next == 0) await Future<void>.delayed(const Duration(milliseconds: 300)); // let the printer finish resetting
         next++;
       }
       if (ok) {
@@ -163,7 +159,7 @@ class ThermalPrinter {
     if (sel == null) return 'No printer chosen yet.';
     final dark = await darkness();
     final pieces = <List<int>>[
-      [0x1B, 0x40], // reset the printer
+      [0x1B, 0x40, 0x1B, 0x33, 0x00], // reset the printer, line spacing 0 (so no gap can appear between bands)
     ];
     PdfDocument? doc;
     try {
@@ -187,7 +183,7 @@ class ThermalPrinter {
       await doc?.close();
     }
     if (pieces.length < 2) return 'Nothing to print.';
-    pieces.add([0x1B, 0x64, 0x04]); // feed 4 lines so the receipt clears the tear bar
+    pieces.add([0x1B, 0x4A, 80]); // feed 80 dots (10 mm) so the receipt clears the tear bar
     return _send(sel.mac, pieces);
   }
 
@@ -214,9 +210,9 @@ class ThermalPrinter {
     line('your printer is ready.', 190, 20, FontWeight.w500);
     final img = await rec.endRecording().toImage(dots, 230);
     final pieces = <List<int>>[
-      [0x1B, 0x40],
+      [0x1B, 0x40, 0x1B, 0x33, 0x00],
       ...await _raster(img, dark),
-      [0x1B, 0x64, 0x04],
+      [0x1B, 0x4A, 80],
     ];
     return _send(sel.mac, pieces);
   }
@@ -263,7 +259,7 @@ class ThermalPrinter {
     return rec.endRecording().toImage(dots, dh);
   }
 
-  /// One-bit picture in ESC/POS "GS v 0" bands of 24 rows (small bands are easier for cheap printers).
+  /// One-bit picture in ESC/POS "GS v 0" bands of 120 rows (each band is one complete command sent in one write).
   static Future<List<List<int>>> _raster(ui.Image img, int threshold) async {
     final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
     if (bd == null) return const [];
@@ -271,7 +267,7 @@ class ThermalPrinter {
     final px = bd.buffer.asUint8List();
     final bytesPerRow = (w + 7) ~/ 8;
     final out = <List<int>>[];
-    const band = 24;
+    const band = 120;
     for (var y0 = 0; y0 < h; y0 += band) {
       final rows = (y0 + band <= h) ? band : h - y0;
       final data = Uint8List(8 + rows * bytesPerRow);
