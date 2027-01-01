@@ -109,7 +109,8 @@ class ThermalPrinter {
   /// Writes one band in a single write (splitting a band into pieces can shift the picture data on some phones),
   /// then pauses so the printer can finish it.
   static Future<bool> _write(List<int> data, int pace) async {
-    if (!await PrintBluetoothThermal.writeBytes(data)) return false;
+    // The plugin only understands a plain List<int>; a Uint8List makes its Android side fail.
+    if (!await PrintBluetoothThermal.writeBytes(List<int>.from(data))) return false;
     await Future<void>.delayed(Duration(milliseconds: pace));
     return true;
   }
