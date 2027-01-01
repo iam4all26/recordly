@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../core/thermal_printer.dart';
 
@@ -86,6 +87,33 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
     _say(err ?? 'Test page sent to the printer.');
   }
 
+  Future<void> _resetDefaults() async {
+    await ThermalPrinter.setDarkness(160);
+    await ThermalPrinter.setPace(60);
+    if (!mounted) return;
+    setState(() {
+      _dark = 160;
+      _pace = 60;
+    });
+    _say('Darkness and sending speed are back to the default.');
+  }
+
+  /// Prints a PDF saved on this phone (for example a receipt downloaded from the website).
+  Future<void> _printFile() async {
+    final res = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf'], withData: true);
+    if (res == null || res.files.isEmpty) return;
+    final bytes = res.files.first.bytes;
+    if (bytes == null) {
+      _say('That file could not be read.');
+      return;
+    }
+    setState(() => _printing = true);
+    final err = await ThermalPrinter.printPdf(bytes);
+    if (!mounted) return;
+    setState(() => _printing = false);
+    _say(err ?? 'Sent to the printer.');
+  }
+
   Future<void> _choose(({String name, String mac}) p) async {
     await ThermalPrinter.save(p.mac, p.name.isEmpty ? p.mac : p.name);
     _say('Printer chosen: ${p.name}');
@@ -151,6 +179,19 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
             icon: _printing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)) : const Icon(Icons.receipt_long),
             label: const Text('Print a test page'),
           ),
+        if (_mac != null) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: _printing ? null : _printFile,
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            label: const Text('Print a PDF from this phone'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+            child: Text('Choose a receipt PDF you downloaded, for example from the website. Every page is printed.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+          ),
+        ],
         const SizedBox(height: 18),
         Text('Print darkness', style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
         Slider(
@@ -175,6 +216,13 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
           onChangeEnd: (v) => ThermalPrinter.setPace(v.round()),
         ),
         Text('If the printer stops halfway or prints garbage, move this to the right (slower) and test again.', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
+          onPressed: _resetDefaults,
+          icon: const Icon(Icons.restart_alt),
+          label: const Text('Reset darkness and speed to default'),
+        ),
         const SizedBox(height: 18),
         Text('Printers', style: TextStyle(fontWeight: FontWeight.w800, color: cs.onSurfaceVariant)),
         const SizedBox(height: 6),
