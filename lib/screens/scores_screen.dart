@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'score_lock_banner.dart' show showResultsLockedDialog;
 import 'widgets.dart';
 
 class _Row {
@@ -188,6 +189,8 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
       final m = Map<String, dynamic>.from(d as Map);
       _applyLimits(m['limits']);
       _cbtLocked = m['cbt_locked'] == true;
+      _locked = m['locked'] == true;
+      _lockMsg = m['lock_message']?.toString();
       _rows = ((m['students'] as List?) ?? const []).map((e) {
         final r = Map<String, dynamic>.from(e as Map);
         return _Row(r['id'] as int, r['name'].toString(), (r['ca1'] as num?)?.toInt(),
@@ -288,17 +291,23 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
   // true when teachers may not change marks recorded by a CBT
   bool _cbtLocked = false;
 
+  // true when the administrator has locked this class for the term: the boxes cannot be changed
+  bool _locked = false;
+  String? _lockMsg;
+
   Widget _field(TextEditingController c, String label, int max, {bool cbt = false}) {
     final locked = cbt && _cbtLocked;
     return Expanded(
       child: TextField(
         controller: c,
         enabled: !_saving && !locked,
+        readOnly: _locked,
+        onTap: _locked ? () => showResultsLockedDialog(context, _lockMsg) : null,
         keyboardType: TextInputType.number,
         textInputAction: TextInputAction.next,
         textAlign: TextAlign.center,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly, _MaxValueFormatter(max)],
-        onChanged: (_) => setState(() => _dirty = true),
+        onChanged: _locked ? null : (_) => setState(() => _dirty = true),
         decoration: InputDecoration(
           labelText: label,
           suffixText: '/$max',
@@ -568,7 +577,7 @@ class _ScoresScreenState extends ConsumerState<ScoresScreen> {
                   boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.2), blurRadius: 22, offset: const Offset(0, 8))],
                 ),
                 child: FilledButton(
-                  onPressed: _saving ? null : _save,
+                  onPressed: _saving ? null : (_locked ? () => showResultsLockedDialog(context, _lockMsg) : _save),
                   child: _saving
                       ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
                       : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [

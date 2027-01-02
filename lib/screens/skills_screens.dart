@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'score_lock_banner.dart' show showResultsLockedDialog;
 import 'rk_kit.dart';
 import 'widgets.dart';
 
@@ -26,6 +27,9 @@ class SkillsScreen extends ConsumerStatefulWidget {
 }
 
 class _SkillsScreenState extends ConsumerState<SkillsScreen> {
+  // true when the administrator has locked this class for the term
+  bool _locked = false;
+  String? _lockMsg;
   List<Map<String, dynamic>> _sessions = [], _terms = [], _classes = [], _domains = [], _students = [];
   int? _sid, _tid, _cid;
   bool _canPick = false, _loading = true, _loadingClass = false;
@@ -88,6 +92,8 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
       final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'domains/ratings', query: {'class_id': _cid, if (_canPick) 'session_id': _sid, if (_canPick) 'term_id': _tid}) as Map);
       _domains = _maps(d['domains']);
       _students = _maps(d['students']);
+      _locked = d['locked'] == true;
+      _lockMsg = d['lock_message']?.toString();
       _error = null;
     } on ApiException catch (e) {
       _error = e.message;
@@ -220,7 +226,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                     padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                     onTap: () async {
                       final saved = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
-                        builder: (_) => RateStudentScreen(classId: _cid!, sessionId: _canPick ? _sid : null, termId: _canPick ? _tid : null, student: s, domains: _domains, info: info),
+                        builder: (_) => RateStudentScreen(classId: _cid!, sessionId: _canPick ? _sid : null, termId: _canPick ? _tid : null, student: s, domains: _domains, info: info, locked: _locked, lockMessage: _lockMsg),
                       ));
                       if (saved == true) _fetch();
                     },
@@ -261,7 +267,9 @@ class RateStudentScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> student;
   final List<Map<String, dynamic>> domains;
   final String info;
-  const RateStudentScreen({super.key, required this.classId, this.sessionId, this.termId, required this.student, required this.domains, this.info = ''});
+  const RateStudentScreen({super.key, required this.classId, this.sessionId, this.termId, required this.student, required this.domains, this.info = '', this.locked = false, this.lockMessage});
+  final bool locked;
+  final String? lockMessage;
 
   @override
   ConsumerState<RateStudentScreen> createState() => _RateStudentScreenState();
@@ -279,6 +287,10 @@ class _RateStudentScreenState extends ConsumerState<RateStudentScreen> {
   }
 
   Future<void> _save() async {
+    if (widget.locked) {
+      showResultsLockedDialog(context, widget.lockMessage);
+      return;
+    }
     setState(() => _saving = true);
     try {
       await ref.read(appProvider.notifier).authed('POST', 'domains/ratings/save', body: {
@@ -302,7 +314,13 @@ class _RateStudentScreenState extends ConsumerState<RateStudentScreen> {
     final cs = Theme.of(context).colorScheme;
     final on = _r[domainId] == n;
     return GestureDetector(
-      onTap: () => setState(() => _r[domainId] = on ? null : n),
+      onTap: () {
+        if (widget.locked) {
+          showResultsLockedDialog(context, widget.lockMessage);
+          return;
+        }
+        setState(() => _r[domainId] = on ? null : n);
+      },
       child: Container(
         width: 34,
         height: 34,

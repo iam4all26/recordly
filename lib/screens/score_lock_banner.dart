@@ -38,3 +38,18 @@ class ScoreLockBanner extends ConsumerWidget {
     );
   }
 }
+
+/// Shown the moment anyone touches a locked box or tries to save.
+Future<void> showResultsLockedDialog(BuildContext context, [String? message]) {
+  return showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      icon: const Icon(Icons.lock, size: 32),
+      title: const Text('Results are locked'),
+      content: Text(
+        (message == null || message.isEmpty) ? 'Scores are locked for this term. The administrator must unlock them before anything can be changed.' : message,
+      ),
+      actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+    ),
+  );
+}
