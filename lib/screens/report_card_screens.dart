@@ -7,6 +7,7 @@ import '../core/api.dart';
 import '../core/downloads.dart';
 import '../core/state.dart';
 import 'rk_kit.dart' show RkHeader, RkCard;
+import 'score_lock_banner.dart' show showResultsLockedDialog;
 import 'widgets.dart';
 
 List<Map<String, dynamic>> _maps(dynamic l) =>
@@ -148,6 +149,18 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
   bool _configured = true, _loading = true, _saving = false, _sampling = false;
   String? _error;
 
+  // true when the administrator has locked results for this term: its settings cannot be changed
+  bool _locked = false;
+  String? _lockMsg;
+
+  Widget _gate(Widget child) => !_locked
+      ? child
+      : GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => showResultsLockedDialog(context, _lockMsg),
+          child: AbsorbPointer(child: Opacity(opacity: 0.6, child: child)),
+        );
+
   AppController get _ctrl => ref.read(appProvider.notifier);
 
   @override
@@ -181,6 +194,8 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
       _sid = _i(d['session_id']);
       _tid = _i(d['term_id']);
       _configured = d['configured'] == true;
+      _locked = d['locked'] == true;
+      _lockMsg = d['lock_message']?.toString();
       final s = Map<String, dynamic>.from(d['settings'] as Map);
       _days.text = '${s['days_open']}';
       _resumption = s['resumption_date'] as String?;
@@ -492,9 +507,10 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
                   ),
                 ]),
                 const SizedBox(height: 14),
+                if (_locked) Padding(padding: const EdgeInsets.only(bottom: 12), child: ErrorBox(_lockMsg ?? 'Results are locked for this term.')),
                 if (!_configured) const ErrorBox('Not set for this term yet. Fill this in and save before printing report cards.'),
                 if (!_configured) const SizedBox(height: 12),
-                _rcSection(
+                _gate(_rcSection(
                   context,
                   Icons.tune,
                   'General settings',
@@ -534,9 +550,9 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
                     const SizedBox(height: 6),
                     Text('Signatures are always the last thing on the page.', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                   ]),
-                ),
+                )),
                 _rcSection(context, Icons.palette_outlined, 'Report sheet design', _designPicker(t)),
-                _rcSection(
+                _gate(_rcSection(
                   context,
                   Icons.payments_outlined,
                   'Next term fees by section',
@@ -551,9 +567,9 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
                             decoration: InputDecoration(labelText: '${s['name']}', prefixText: 'NGN ')),
                       ),
                   ]),
-                ),
+                )),
                 FilledButton(
-                    onPressed: _saving ? null : _save,
+                    onPressed: _saving ? null : ((_locked && _design == _savedDesign) ? () => showResultsLockedDialog(context, _lockMsg) : _save),
                     child: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save settings')),
               ],
             ]),
