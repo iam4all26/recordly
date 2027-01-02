@@ -224,6 +224,7 @@ class AppController extends Notifier<AppState> {
   }
 
   Future<void> changeSchool() async {
+    await _dropAllStash();
     await _removeDevice();
     try {
       await _api.request('POST', state.school?.apiBase ?? '', 'auth/logout',
@@ -282,6 +283,121 @@ class AppController extends Notifier<AppState> {
     _refreshBranding();
   }
 
+  // ---------- school switcher ----------
+  // The schools an admin has linked (Settings > Switch school). When the admin leaves a school, that school's sign-in stays on the phone
+  // (token in secure storage, profile and school details in preferences, all under the school code), so going back is instant and nothing
+  // is lost. Saved offline data is already tagged with the school code, so one school's data never shows in another.
+  // Signing out removes every kept session.
+  static const _kStash = 'stash_codes_v1';
+
+  List<String> get _stashCodes => List<String>.from(_prefs.getStringList(_kStash) ?? const <String>[]);
+
+  /// Keeps the current school's sign-in so the admin can come back to it without a ticket.
+  Future<void> _stashCurrent() async {
+    final s = state.school;
+    final t = _token;
+    final p = _prefs.getString(_kProfile);
+    if (s == null || t == null || p == null) return;
+    try {
+      await _secure.write(key: 'token_v1:${s.code}', value: t);
+    } catch (_) {
+      return;
+    }
+    await _prefs.setString('profile_v1:${s.code}', p);
+    await _prefs.setString('school_v1:${s.code}', jsonEncode(s.toJson()));
+    final codes = _stashCodes.where((c) => c != s.code).toList()..add(s.code);
+    await _prefs.setStringList(_kStash, codes);
+  }
+
+  /// Forgets one kept session. With [revoke] the server is told to end it too (best effort).
+  Future<void> _dropStash(String code, {bool revoke = false}) async {
+    String? tok;
+    try {
+      tok = await _secure.read(key: 'token_v1:$code');
+    } catch (_) {}
+    if (revoke && tok != null) {
+      try {
+        final sj = _prefs.getString('school_v1:$code');
+        if (sj != null) {
+          final sc = School.fromJson(Map<String, dynamic>.from(jsonDecode(sj) as Map));
+          await _api.request('POST', sc.apiBase, 'auth/logout', body: {}, token: tok);
+        }
+      } catch (_) {}
+    }
+    try {
+      await _secure.delete(key: 'token_v1:$code');
+    } catch (_) {}
+    await _prefs.remove('profile_v1:$code');
+    await _prefs.remove('school_v1:$code');
+    await _prefs.setStringList(_kStash, _stashCodes.where((c) => c != code).toList());
+  }
+
+  Future<void> _dropAllStash() async {
+    for (final c in _stashCodes) {
+      await _dropStash(c, revoke: true);
+    }
+  }
+
+  /// Forgets the kept sign-in of a school the admin took off the list.
+  Future<void> forgetLinkedSession(String code) => _dropStash(code.trim().toLowerCase(), revoke: true);
+
+  /// Opens another linked school as its admin. Uses the sign-in kept on this phone when there is one; otherwise asks the school we are in
+  /// for a one-time ticket (POST schools/switch) and signs in with it (POST auth/switch). The school we leave stays signed in on the phone.
+  Future<void> switchToSchool(String code) async {
+    code = code.trim().toLowerCase();
+    final oldSchool = state.school;
+    if (oldSchool == null || oldSchool.code == code) return;
+
+    School? school;
+    String? token;
+    Map<String, dynamic>? raw;
+
+    // 1. a sign-in kept on this phone (checked with the server first)
+    try {
+      final kept = await _secure.read(key: 'token_v1:$code');
+      final sj = _prefs.getString('school_v1:$code');
+      if (kept != null && sj != null) {
+        final sc = School.fromJson(Map<String, dynamic>.from(jsonDecode(sj) as Map));
+        final me = await _api.request('GET', sc.apiBase, 'me', token: kept);
+        school = sc;
+        token = kept;
+        raw = Map<String, dynamic>.from(me as Map);
+      }
+    } catch (_) {
+      school = null;
+      token = null;
+      raw = null;
+    }
+
+    // 2. otherwise a one-time ticket from the school we are in
+    if (token == null) {
+      final d = Map<String, dynamic>.from(await authed('POST', 'schools/switch', body: {'code': code}) as Map);
+      school = await lookupSchool('${d['code']}');
+      final r = await _api.request('POST', school.apiBase, 'auth/switch', body: {
+        'ticket': '${d['ticket']}',
+        'device_name': 'Recordly app',
+        'device_id': _deviceId(),
+      });
+      final m = Map<String, dynamic>.from(r as Map);
+      token = m['token'].toString();
+      raw = Map<String, dynamic>.from(m['profile'] as Map);
+    }
+
+    await _removeDevice(); // push notices of the school we are leaving stop on this phone
+    await _stashCurrent(); // keep that school's sign-in for the way back
+    await _dropStash(code); // the school we enter is now the current one
+    _token = token;
+    try {
+      await _secure.write(key: _kToken, value: token);
+    } catch (_) {}
+    await _saveSchool(school!);
+    await _saveProfile(raw!);
+    state = AppState(phase: Phase.ready, school: school, profile: Profile(raw));
+    checkSubscription();
+    _registerDevice();
+    _refreshBranding();
+  }
+
   Future<void> _registerDevice() async {
     try {
       final t = _prefs.getString('fcm_token_v1');
@@ -311,6 +427,7 @@ class AppController extends Notifier<AppState> {
 
   Future<void> logout({bool all = false}) async {
     final school = state.school;
+    await _dropAllStash(); // the other linked schools are signed out of this phone too
     await _removeDevice();
     if (school != null && _token != null) {
       try {

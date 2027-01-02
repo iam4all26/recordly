@@ -14,6 +14,7 @@ import 'subscription_screen.dart';
 import 'parent_results_settings_screen.dart';
 import 'referral_screen.dart';
 import 'microsite_screens.dart';
+import 'switch_school_screen.dart';
 
 /// Admin hub: every school setting opens from here, in the same layout as the other hubs.
 class SettingsHubScreen extends StatelessWidget {
@@ -38,6 +39,7 @@ class SettingsHubScreen extends StatelessWidget {
       HubCard('Appearance', 'School colour', Icons.palette, () => const SettingsAppearanceScreen()),
       HubCard('Subscription', 'Renew or upgrade your school plan and pay in the app', Icons.workspace_premium, () => const SubscriptionScreen()),
       HubCard('Referral and rewards', 'Wallet, coupons and referrals', Icons.card_giftcard, () => const ReferralScreen()),
+      HubCard('Switch school', 'Run more than one school? Link them and move between them', Icons.swap_horiz, () => const SwitchSchoolScreen()),
     ]);
     return HubScreen(hub: hub, color: Theme.of(context).colorScheme.primary);
   }

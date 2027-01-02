@@ -10,6 +10,7 @@ import 'core/theme.dart';
 import 'core/theme_mode.dart';
 import 'core/version_gate.dart';
 import 'screens/expired_screen.dart';
+import 'screens/expired_home_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -160,7 +161,9 @@ class _RecordlyAppState extends ConsumerState<RecordlyApp> with WidgetsBindingOb
                 ),
           Phase.needLogin => const LoginScreen(key: ValueKey('login')),
           Phase.ready => app.lock != null
-              ? const ExpiredScreen(key: ValueKey('expired'))
+              ? (app.lock?['audience'] == 'admin'
+                  ? const ExpiredHomeScreen(key: ValueKey('expired_home'))
+                  : const ExpiredScreen(key: ValueKey('expired')))
               : const HomeScreen(key: ValueKey('home')),
         },
       ),
