@@ -482,37 +482,38 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
         for (var i = 0; i < _scaleRows.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Row(children: [
-              SizedBox(
-                  width: 56,
-                  child: TextField(
-                      controller: _scaleRows[i][0],
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      decoration: const InputDecoration(labelText: 'From', isDense: true))),
-              const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('to')),
-              SizedBox(
-                  width: 56,
-                  child: TextField(
-                      controller: _scaleRows[i][1],
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      decoration: const InputDecoration(labelText: 'To', isDense: true))),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: TextField(
-                      controller: _scaleRows[i][2],
-                      maxLength: 40,
-                      decoration: const InputDecoration(labelText: 'Remark', isDense: true, counterText: ''))),
-              IconButton(
-                  tooltip: 'Remove',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => setState(() {
-                        for (final c in _scaleRows[i]) {
-                          c.dispose();
-                        }
-                        _scaleRows.removeAt(i);
-                      })),
+            child: Column(children: [
+              Row(children: [
+                Expanded(
+                    child: TextField(
+                        controller: _scaleRows[i][0],
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'From %', isDense: true))),
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('to')),
+                Expanded(
+                    child: TextField(
+                        controller: _scaleRows[i][1],
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'To %', isDense: true))),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                    child: TextField(
+                        controller: _scaleRows[i][2],
+                        maxLength: 40,
+                        decoration: const InputDecoration(labelText: 'Remark', isDense: true, counterText: ''))),
+                IconButton(
+                    tooltip: 'Remove',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => setState(() {
+                          for (final c in _scaleRows[i]) {
+                            c.dispose();
+                          }
+                          _scaleRows.removeAt(i);
+                        })),
+              ]),
+              if (i < _scaleRows.length - 1) const Divider(height: 22),
             ]),
           ),
         Align(
@@ -658,7 +659,10 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
                         child: TextField(
                             controller: _fees[_i(s['id'])],
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            decoration: InputDecoration(labelText: '${s['name']}', prefixText: 'NGN ')),
+                            decoration: InputDecoration(
+                                labelText: '${s['name']}',
+                                prefixText: 'NGN ',
+                                helperText: s['suggested'] == true ? "Filled from this term's school fee. Change it if needed, then save." : null)),
                       ),
                   ]),
                 )),
