@@ -46,6 +46,7 @@ import 'manage_students_screen.dart';
 import 'promote_students_screen.dart';
 import 'settings_calendar_screen.dart';
 import 'linked_schools.dart';
+import 'score_lock_banner.dart';
 import 'term_reminder.dart';
 import 'widgets.dart';
 
@@ -534,6 +535,7 @@ class _HomeTab extends ConsumerWidget {
         ref.invalidate(_myDutyProvider);
         ref.invalidate(parentChildrenProvider);
         ref.invalidate(linkedSchoolsProvider);
+        ref.invalidate(scoreLockBannerProvider);
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -667,6 +669,7 @@ class _HomeTab extends ConsumerWidget {
               if (isStaff) const HomeCelebrations(),
               if (isStaff && profile.can('admin.overview')) const _AdminStats(),
               if (isStaff && profile.isAdmin) const TermOverdueBanner(),
+              if (isStaff) const ScoreLockBanner(),
               const SyncBanner(),
               if (isStaff) const _SetupBanner(),
               if (isStaff && !profile.isAdmin) const _RulesNotice(),
