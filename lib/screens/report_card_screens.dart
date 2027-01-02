@@ -137,6 +137,14 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
   String? _resumption;
   bool _pos = true, _att = true, _psy = true, _aff = true, _pp = false;
   bool _fee = true, _head = true;
+  // remark and position for each subject
+  bool _srem = false, _spos = false;
+  bool _canEditScale = false, _scaleCustom = false;
+  // remark ranges being edited: from, to, remark
+  List<List<TextEditingController>> _scaleRows = [];
+
+  List<TextEditingController> _newScaleRow([String a = '', String b = '', String c = '']) =>
+      [TextEditingController(text: a), TextEditingController(text: b), TextEditingController(text: c)];
   String _feesPos = 'bottom';
   String _design = 'classic'; // the one highlighted in the picker
   String _savedDesign = 'classic'; // the one the school is using now
@@ -175,6 +183,11 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
     for (final c in _fees.values) {
       c.dispose();
     }
+    for (final r in _scaleRows) {
+      for (final c in r) {
+        c.dispose();
+      }
+    }
     super.dispose();
   }
 
@@ -206,6 +219,19 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
       _pp = s['show_passport'] == true;
       _fee = s['show_fees'] != false;
       _head = s['show_head_comment'] != false;
+      final so = d['subject_options'] is Map ? Map<String, dynamic>.from(d['subject_options'] as Map) : <String, dynamic>{};
+      _srem = so['remarks'] == true;
+      _spos = so['position'] == true;
+      _canEditScale = d['can_edit_scale'] == true;
+      _scaleCustom = d['remark_scale_custom'] == true;
+      for (final r in _scaleRows) {
+        for (final c in r) {
+          c.dispose();
+        }
+      }
+      _scaleRows = [
+        for (final r in _maps(d['remark_scale'])) _newScaleRow('${r['min']}', '${r['max']}', '${r['remark']}'),
+      ];
       _feesPos = s['fees_position'] == 'top' ? 'top' : 'bottom';
       _designs = _maps(d['designs']);
       _design = '${d['design'] ?? 'classic'}';
@@ -239,7 +265,7 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
     setState(() => _sampling = true);
     try {
       final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'report-cards/design/preview', query: {
-        'design': _design, 'fees': _fee ? 1 : 0, 'head': _head ? 1 : 0, 'pos': _feesPos, 'att': _att ? 1 : 0,
+        'design': _design, 'fees': _fee ? 1 : 0, 'head': _head ? 1 : 0, 'pos': _feesPos, 'att': _att ? 1 : 0, 'srem': _srem ? 1 : 0, 'spos': _spos ? 1 : 0,
       }) as Map);
       final saved = await saveDownload(
         dialogTitle: 'Save sample report sheet',
@@ -256,7 +282,7 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
     if (mounted) setState(() => _sampling = false);
   }
 
-  String get _previewKeyNow => '$_design|${_fee ? 1 : 0}|${_head ? 1 : 0}|$_feesPos|${_att ? 1 : 0}';
+  String get _previewKeyNow => '$_design|${_fee ? 1 : 0}|${_head ? 1 : 0}|$_feesPos|${_att ? 1 : 0}|${_srem ? 1 : 0}|${_spos ? 1 : 0}';
 
   static const Map<String, List<Color>> _swatches = {
     'classic': [Color(0xFF4A6BFF), Color(0xFF323232)],
@@ -285,7 +311,7 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
     });
     try {
       final d = Map<String, dynamic>.from(await _ctrl.authed('GET', 'report-cards/design/preview', query: {
-        'design': _design, 'fees': _fee ? 1 : 0, 'head': _head ? 1 : 0, 'pos': _feesPos, 'att': _att ? 1 : 0,
+        'design': _design, 'fees': _fee ? 1 : 0, 'head': _head ? 1 : 0, 'pos': _feesPos, 'att': _att ? 1 : 0, 'srem': _srem ? 1 : 0, 'spos': _spos ? 1 : 0,
       }) as Map);
       final bytes = base64Decode('${d['pdf']}');
       final doc = await PdfDocument.openData(bytes);
@@ -441,6 +467,65 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
     ]);
   }
 
+  Widget _remarkScaleEditor(TextTheme t, ColorScheme cs) {
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: cs.surfaceContainerHighest.withOpacity(0.4), borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Remark ranges', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 2),
+        Text(
+            'Percent of the subject total. ${_scaleCustom ? 'This is your own list.' : 'This is a suggested list; change it to suit your school.'} It applies to all terms. Tap Save settings to keep changes.',
+            style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        const SizedBox(height: 10),
+        for (var i = 0; i < _scaleRows.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              SizedBox(
+                  width: 56,
+                  child: TextField(
+                      controller: _scaleRows[i][0],
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      decoration: const InputDecoration(labelText: 'From', isDense: true))),
+              const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('to')),
+              SizedBox(
+                  width: 56,
+                  child: TextField(
+                      controller: _scaleRows[i][1],
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      decoration: const InputDecoration(labelText: 'To', isDense: true))),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: TextField(
+                      controller: _scaleRows[i][2],
+                      maxLength: 40,
+                      decoration: const InputDecoration(labelText: 'Remark', isDense: true, counterText: ''))),
+              IconButton(
+                  tooltip: 'Remove',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => setState(() {
+                        for (final c in _scaleRows[i]) {
+                          c.dispose();
+                        }
+                        _scaleRows.removeAt(i);
+                      })),
+            ]),
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+              onPressed: _scaleRows.length >= 15 ? null : () => setState(() => _scaleRows.add(_newScaleRow())),
+              icon: const Icon(Icons.add),
+              label: const Text('Add a remark')),
+        ),
+      ]),
+    );
+  }
+
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
@@ -456,6 +541,12 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
         'show_passport': _pp,
         'show_fees': _fee,
         'show_head_comment': _head,
+        'show_subject_remarks': _srem,
+        'show_subject_pos': _spos,
+        if (_canEditScale && !_locked)
+          'remark_scale': [
+            for (final r in _scaleRows) {'min': r[0].text.trim(), 'max': r[1].text.trim(), 'remark': r[2].text.trim()},
+          ],
         'fees_position': _feesPos,
         'design': _design,
         'section_fees': {for (final e in _fees.entries) '${e.key}': double.tryParse(e.value.text.trim().replaceAll(',', '')) ?? 0},
@@ -536,6 +627,9 @@ class _ReportSettingsScreenState extends ConsumerState<ReportSettingsScreen> {
                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show passport photo'), value: _pp, onChanged: (v) => setState(() => _pp = v)),
                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text("Show head teacher's / principal's remark"), value: _head, onChanged: (v) => setState(() => _head = v)),
                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show next term fees'), value: _fee, onChanged: (v) => setState(() => _fee = v)),
+                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show a remark for each subject'), value: _srem, onChanged: (v) => setState(() => _srem = v)),
+                    SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show position in each subject'), value: _spos, onChanged: (v) => setState(() => _spos = v)),
+                    if (_srem && _canEditScale) _remarkScaleEditor(t, cs),
                     const SizedBox(height: 6),
                     PickCard<String>(
                       label: 'Fees and resumption line',
@@ -986,6 +1080,8 @@ class _ReportCardPreviewScreenState extends ConsumerState<ReportCardPreviewScree
                 const DataColumn(label: Text('Exam'), numeric: true),
                 DataColumn(label: Text('Total (${_n(d['total_obtainable'])})'), numeric: true),
                 const DataColumn(label: Text('Grade')),
+                if (d['show_subject_pos'] == true) const DataColumn(label: Text('Pos')),
+                if (d['show_subject_remarks'] == true) const DataColumn(label: Text('Remark')),
               ],
               rows: [
                 for (final r in _maps(d['rows']))
@@ -996,6 +1092,8 @@ class _ReportCardPreviewScreenState extends ConsumerState<ReportCardPreviewScree
                     DataCell(Text(_n(r['exam']))),
                     DataCell(Text(_n(r['total']), style: const TextStyle(fontWeight: FontWeight.w800))),
                     DataCell(Text(r['grade'] == null ? '-' : '${r['grade']}', style: TextStyle(fontWeight: FontWeight.w800, color: _gradeColor(r['grade'] as String?)))),
+                    if (d['show_subject_pos'] == true) DataCell(Text(r['subject_position'] == null ? '-' : '${r['subject_position']}')),
+                    if (d['show_subject_remarks'] == true) DataCell(Text('${r['remark'] ?? '-'}')),
                   ]),
               ],
             ),
