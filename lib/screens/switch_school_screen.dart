@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/state.dart';
+import 'linked_schools.dart';
 import 'school_switch_overlay.dart';
 
 /// For owners who run more than one school: link the schools once, then open any of them as its admin. Admin only.
@@ -41,6 +42,7 @@ class _SwitchSchoolScreenState extends ConsumerState<SwitchSchoolScreen> {
     try {
       final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'schools/linked') as Map);
       if (!mounted) return;
+      ref.invalidate(linkedSchoolsProvider); // the home screen button follows this list
       final cur = Map<String, dynamic>.from((d['current'] ?? {}) as Map);
       setState(() {
         _currentName = '${cur['name'] ?? ''}';

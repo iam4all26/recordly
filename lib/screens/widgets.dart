@@ -360,7 +360,7 @@ class PhotoBook {
 
 final photoBookProvider = FutureProvider<PhotoBook>((ref) async {
   // Starts again whenever a different person signs in.
-  ref.watch(appProvider.select((s) => '${s.profile?.raw['type']}-${s.profile?.raw['id']}'));
+  ref.watch(appProvider.select((s) => '${s.school?.code}-${s.profile?.raw['type']}-${s.profile?.raw['id']}'));
   if (ref.read(appProvider).profile == null) return PhotoBook.empty;
   try {
     final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).cachedGet('photos') as Map);

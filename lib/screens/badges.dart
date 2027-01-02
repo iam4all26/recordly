@@ -4,6 +4,7 @@ import '../core/state.dart';
 
 /// Red counters (GET badges). Admin: work waiting per hub and per page. Other staff: answers not looked at yet.
 final badgesProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   try {
     final d = await ref.read(appProvider.notifier).authed('GET', 'badges');
     return Map<String, dynamic>.from(d as Map);

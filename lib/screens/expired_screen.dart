@@ -8,7 +8,10 @@ import 'subscription_screen.dart';
 /// Shown instead of the home screen when the school's subscription has expired.
 /// The wording changes with who is signed in: admins get renew and contact options, everyone else a plain message.
 class ExpiredScreen extends ConsumerStatefulWidget {
-  const ExpiredScreen({super.key});
+  const ExpiredScreen({super.key, this.asPage = false});
+
+  /// true when opened from the admin's locked home (adds a back arrow and closes itself once renewed)
+  final bool asPage;
 
   @override
   ConsumerState<ExpiredScreen> createState() => _ExpiredScreenState();
@@ -29,6 +32,9 @@ class _ExpiredScreenState extends ConsumerState<ExpiredScreen> {
       _busy = false;
       if (ref.read(appProvider).lock != null) _note = 'The subscription is still not active.';
     });
+    if (ref.read(appProvider).lock == null && widget.asPage && mounted) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    }
   }
 
   Future<void> _open(String url, String fallbackText) async {
@@ -76,6 +82,7 @@ class _ExpiredScreenState extends ConsumerState<ExpiredScreen> {
     }
 
     return Scaffold(
+      appBar: widget.asPage ? AppBar(title: const Text('Renew subscription')) : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

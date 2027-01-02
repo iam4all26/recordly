@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/state.dart';
 import 'hubs.dart';
 import 'school_switch_overlay.dart';
-import 'subscription_screen.dart';
+import 'expired_screen.dart';
 import 'widgets.dart';
 
 /// What the ADMIN of an expired school sees instead of the home screen: every hub is locked, and there are two ways out,
@@ -50,7 +50,7 @@ class _ExpiredHomeScreenState extends ConsumerState<ExpiredHomeScreen> {
     });
   }
 
-  void _renew() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SubscriptionScreen()));
+  void _renew() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpiredScreen(asPage: true)));
 
   Future<void> _pickSchool() async {
     final pick = await showModalBottomSheet<Map<String, dynamic>>(

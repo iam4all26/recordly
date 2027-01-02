@@ -9,6 +9,7 @@ import 'staff_rules_screen.dart';
 /// Messages from the platform (Super Admin) to the school admin. Shown on the admin's home as coloured cards.
 /// A "must read" message opens by itself once, and its button stays locked for a few seconds.
 final platformMessagesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   try {
     final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'platform-messages') as Map);
     return ((d['messages'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();

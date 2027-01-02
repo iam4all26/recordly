@@ -14,6 +14,7 @@ String _when(dynamic raw) {
 
 /// The unread count for the badge on the parent home.
 final parentUnreadProvider = FutureProvider.autoDispose<int>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   try {
     final d = await ref.read(appProvider.notifier).authed('GET', 'parent/messages');
     return d is Map ? _n(d['unread']).toInt() : 0;

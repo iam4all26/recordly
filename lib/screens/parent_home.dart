@@ -14,6 +14,7 @@ import 'widgets.dart';
 
 /// The parent's children with this term's fee figures (GET parent/children).
 final parentChildrenProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   final d = await ref.read(appProvider.notifier).authed('GET', 'parent/children');
   return Map<String, dynamic>.from(d as Map);
 });

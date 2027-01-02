@@ -5,6 +5,7 @@ import 'settings_sessions_screen.dart';
 
 /// Term status for the administrator: tells whether the current term has already ended.
 final termStatusProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   final d = await ref.read(appProvider.notifier).authed('GET', 'academics/term-status');
   return Map<String, dynamic>.from(d as Map);
 });

@@ -52,6 +52,7 @@ final appProvider = NotifierProvider<AppController, AppState>(AppController.new)
 
 /// Steps the admin still has to finish on the website (needs a signed-in user).
 final setupStatusProvider = FutureProvider.autoDispose<SetupStatus>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   final ctrl = ref.read(appProvider.notifier);
   final data = await ctrl.authed('GET', 'setup-status');
   return SetupStatus.fromJson(Map<String, dynamic>.from(data as Map));

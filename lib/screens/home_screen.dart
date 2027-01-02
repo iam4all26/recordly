@@ -45,6 +45,7 @@ import 'manage_staff_screen.dart';
 import 'manage_students_screen.dart';
 import 'promote_students_screen.dart';
 import 'settings_calendar_screen.dart';
+import 'linked_schools.dart';
 import 'term_reminder.dart';
 import 'widgets.dart';
 
@@ -236,11 +237,13 @@ List<_Tile> _shortcutsFor(Profile p, List<_Tile> tiles, bool isStaff) {
 num _num(dynamic v) => v is num ? v : (num.tryParse('$v') ?? 0);
 
 final _adminSummaryProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   final d = await ref.read(appProvider.notifier).cachedGet('admin/summary');
   return Map<String, dynamic>.from(d as Map);
 });
 
 final _myClassesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   final d = await ref
       .read(appProvider.notifier)
       .cachedGet('staff/classes', query: {'feature': 'attendance'});
@@ -249,6 +252,7 @@ final _myClassesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>
 });
 
 final _myDutyProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   try {
     final d = await ref.read(appProvider.notifier).cachedGet('me/duty');
     return d is Map ? Map<String, dynamic>.from(d) : <String, dynamic>{};
@@ -529,6 +533,7 @@ class _HomeTab extends ConsumerWidget {
         ref.invalidate(_myClassesProvider);
         ref.invalidate(_myDutyProvider);
         ref.invalidate(parentChildrenProvider);
+        ref.invalidate(linkedSchoolsProvider);
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -577,6 +582,14 @@ class _HomeTab extends ConsumerWidget {
                         icon: const Icon(Icons.notifications_none, size: 26),
                         onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                      ),
+                    if (isStaff && profile.isAdmin && (ref.watch(linkedSchoolsProvider).valueOrNull ?? const []).isNotEmpty)
+                      IconButton(
+                        tooltip: 'Switch school',
+                        visualDensity: VisualDensity.compact,
+                        color: Colors.white,
+                        icon: const Icon(Icons.swap_horiz, size: 26),
+                        onPressed: () => showSwitchSchoolSheet(context, ref, ref.read(linkedSchoolsProvider).valueOrNull ?? const []),
                       ),
                     if (isStaff && profile.isAdmin)
                       IconButton(
@@ -966,6 +979,7 @@ class _DutyCard extends ConsumerWidget {
 
 /// Shown to non-admin staff when the school has rules they have not acknowledged yet.
 final _rulesPendingProvider = FutureProvider.autoDispose<bool>((ref) async {
+  ref.watch(appProvider.select((s) => s.school?.code)); // a different school means fresh data
   try {
     final d = Map<String, dynamic>.from(await ref.read(appProvider.notifier).authed('GET', 'staff-rules') as Map);
     final rules = (d['rules'] as List?) ?? const [];
